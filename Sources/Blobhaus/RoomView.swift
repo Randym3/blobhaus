@@ -5,33 +5,38 @@ import SwiftUI
 /// Puts the room on screen as big as the window allows.
 struct RoomView: NSViewRepresentable {
     let office: Office
+    let options: StageOptions
 
-    func makeNSView(context: Context) -> CanvasView { CanvasView(office: office) }
-    func updateNSView(_ view: CanvasView, context: Context) {}
+    func makeNSView(context: Context) -> StageView { StageView(office: office) }
+    func updateNSView(_ view: StageView, context: Context) { view.options = options }
 }
 
-final class CanvasView: NSView {
-    private static let framesPerSecond: TimeInterval = 15
-    private static let fontName = "Menlo-Bold"
-    private static let lineSpacing: CGFloat = 1.2
-    private static let margin: CGFloat = 12
+/// Shows each frame with Core Animation layers, so the graphics chip does the work.
+final class StageView: NSView {
+    private static let framesPerSecond: TimeInterval = 60
 
+    var options = StageOptions()
     private let office: Office
-    private var canvas: AsciiCanvas
+    private let art = ArtLibrary.shared
+    private let stage = CALayer()
+    private var pictureLayers: [CALayer] = []
+    private var captionLayers: [CaptionLayer] = []
     private var timer: Timer?
-    private var colors: [Ink: NSColor] = [:]
 
     init(office: Office) {
         self.office = office
-        canvas = office.nextFrame()
         super.init(frame: .zero)
+        wantsLayer = true
+        layer?.masksToBounds = true
+        stage.bounds = CGRect(x: 0, y: 0, width: StageScene.width, height: StageScene.height)
+        layer?.addSublayer(stage)
     }
 
     @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError("CanvasView is only made in code") }
+    required init?(coder: NSCoder) { fatalError("StageView is only made in code") }
 
+    /// The stage counts down from the top, like the scene does.
     override var isFlipped: Bool { true }
-    override var isOpaque: Bool { true }
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
@@ -45,60 +50,59 @@ final class CanvasView: NSView {
     }
 
     private func showNextFrame() {
-        canvas = office.nextFrame()
-        needsDisplay = true
+        let scene = office.nextFrame(options)
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        layer?.backgroundColor = .make(.backdrop(options.lighting))
+        fitStage()
+        show(scene.pictures)
+        show(scene.captions)
+        CATransaction.commit()
     }
 
-    override func draw(_ dirtyRect: NSRect) {
-        nsColor(.night).setFill()
-        bounds.fill()
+    private var zoom: CGFloat { min(bounds.width / StageScene.width, bounds.height / StageScene.height) }
 
-        let font = fittingFont()
-        let lineHeight = font.pointSize * Self.lineSpacing
-        let left = (bounds.width - width(of: font) * CGFloat(canvas.columns)) / 2
-        let top = (bounds.height - lineHeight * CGFloat(canvas.rows)) / 2
-        for (row, line) in canvas.lines.enumerated() {
-            attributed(line, font: font).draw(at: NSPoint(x: left, y: top + CGFloat(row) * lineHeight))
+    private func fitStage() {
+        stage.position = CGPoint(x: bounds.midX, y: bounds.midY)
+        stage.setAffineTransform(CGAffineTransform(scaleX: zoom, y: zoom))
+    }
+
+    private func show(_ pictures: [Picture]) {
+        while pictureLayers.count < pictures.count {
+            let layer = CALayer()
+            layer.zPosition = CGFloat(pictureLayers.count)
+            stage.addSublayer(layer)
+            pictureLayers.append(layer)
+        }
+        for (index, layer) in pictureLayers.enumerated() {
+            let picture = index < pictures.count ? pictures[index] : nil
+            guard let picture, let (frame, image) = art.picture(picture.name) else {
+                layer.isHidden = true
+                continue
+            }
+            layer.isHidden = false
+            layer.contents = image
+            layer.opacity = Float(picture.opacity)
+            layer.frame = CGRect(
+                x: picture.place.x - frame.x * picture.stretch.across,
+                y: picture.place.y - frame.y * picture.stretch.up,
+                width: frame.width * picture.stretch.across,
+                height: frame.height * picture.stretch.up
+            )
         }
     }
 
-    private func fittingFont() -> NSFont {
-        let sample = font(size: 100)
-        let widthPerPoint = width(of: sample) / 100 * CGFloat(canvas.columns)
-        let heightPerPoint = Self.lineSpacing * CGFloat(canvas.rows)
-        let size = min((bounds.width - 2 * Self.margin) / widthPerPoint, (bounds.height - 2 * Self.margin) / heightPerPoint)
-        return font(size: max(size, 4))
-    }
-
-    private func font(size: CGFloat) -> NSFont {
-        NSFont(name: Self.fontName, size: size) ?? .monospacedSystemFont(ofSize: size, weight: .bold)
-    }
-
-    private func width(of font: NSFont) -> CGFloat {
-        NSAttributedString(string: "M", attributes: [.font: font]).size().width
-    }
-
-    /// Neighbors of the same color become one run, which draws much faster than single characters.
-    private func attributed(_ line: [AsciiCanvas.Glyph], font: NSFont) -> NSAttributedString {
-        let text = NSMutableAttributedString(string: "")
-        var remaining = line[...]
-        while let color = remaining.first?.color {
-            let run = remaining.prefix { $0.color == color }
-            text.append(NSAttributedString(
-                string: String(run.map(\.character)),
-                attributes: [.font: font, .foregroundColor: nsColor(color), .ligature: 0]
-            ))
-            remaining = remaining.dropFirst(run.count)
+    private func show(_ captions: [Caption]) {
+        while captionLayers.count < captions.count {
+            let layer = CaptionLayer()
+            layer.zPosition = 10_000 + CGFloat(captionLayers.count)
+            stage.addSublayer(layer)
+            captionLayers.append(layer)
         }
-        return text
-    }
-
-    private func nsColor(_ color: Ink) -> NSColor {
-        if let known = colors[color] { return known }
-        let made = NSColor(
-            srgbRed: CGFloat(color.red) / 255, green: CGFloat(color.green) / 255, blue: CGFloat(color.blue) / 255, alpha: 1
-        )
-        colors[color] = made
-        return made
+        let sharpness = (window?.backingScaleFactor ?? 2) * max(zoom, 1)
+        for (index, layer) in captionLayers.enumerated() {
+            layer.isHidden = index >= captions.count
+            if index < captions.count { layer.show(captions[index], sharpness: sharpness) }
+        }
     }
 }

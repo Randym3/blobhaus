@@ -1,6 +1,6 @@
 # Blobhaus
 
-A Mac app that shows your coding agents as ASCII blobs in an office. Start Claude Code, Codex, or OpenCode in any terminal and a blob walks in.
+A Mac app that shows your coding agents as little round blobs in a dim 3D office. Start Claude Code, Codex, or OpenCode in any terminal and a blob walks in.
 
 | What the agent does | What its blob does |
 | --- | --- |
@@ -12,7 +12,9 @@ A Mac app that shows your coding agents as ASCII blobs in an office. Start Claud
 | Finishes its turn | Naps in the lounge |
 | Ends the session | Walks out the door |
 
-Every blob is the same drawing with its own name and color. Helpers (subagents) get blobs too.
+Every blob is the same ball with two eyes, with its own name and shade of green. Code sprinkles out of the laptop while it types. Helpers (subagents) get blobs too.
+
+The sidebar says the same in words: who needs you, who is working on what, and what happened lately. Pick an agent there to point out its blob and see only its steps. At the bottom are Settings and the switch between the dark room and the light one.
 
 ## Build it
 
@@ -41,25 +43,36 @@ Press Command-N to start an agent. It opens in Terminal, so you can talk to it t
 ## How it works
 
 ```
-agent's hook -> ~/.blobhaus/mailbox -> HookReport -> AgentEvent -> World -> AsciiCanvas -> window
+agent's hook -> ~/.blobhaus/mailbox -> HookReport -> AgentEvent -> World -> StageScene -> window
 ```
 
-- `Sources/BlobhausCore` is the office: who is at work (`Crew`), where things stand (`Room`), how blobs and roaches move (`World`), and how it all looks (`Art`). It has no Mac code, so it also runs and gets tested on Linux.
+- `Sources/BlobhausCore` is the office: who is at work (`Crew`), where things stand (`Room`), how blobs and roaches move (`World`), and which picture goes where in each frame (`Stage`). It has no Mac code, so it also runs and gets tested on Linux.
 - `Sources/BlobhausConnections` is the only part that knows the agents' tools: their hook formats, settings files, and commands.
 - `Sources/Blobhaus` is the Mac window.
 
 Hook reports contain what your agent is working on. They stay in a folder only you can read, and each is deleted as soon as it is read. Agents write nothing while the app is closed.
 
-To change the look, edit the drawings in `Sources/BlobhausCore/Art`. To change names and colors, edit `Persona.swift`. To move furniture, edit `FloorPlan.swift`. The tests check that every seat can still be reached.
+## How the art works
+
+The pictures in `Resources/Art` are 3D models, rendered ahead of time with Blender. The app only stacks them, so it stays light. The models are Python code in `Tools/art`: `room.py` builds the furniture, `characters.py` builds the blobs and roaches, and `studio.py` has the camera and lights.
+
+The floor plan and the blobs' colors come from Swift: `FloorPlan.swift` and `Persona.swift`. After changing those or a model, render the art again. This takes about half an hour, and needs Python 3.13:
+
+```sh
+pip install bpy pillow
+Tools/art/bake.sh
+```
+
+To render only a part, name it, such as `Tools/art/bake.sh critters manifest`.
 
 The tests need the full Xcode app.
 
 ```sh
 swift test
-swift run blobhaus-frames 60 10 | python3 Tools/render_frames.py /tmp/frames
+swift run blobhaus-frames demo 60 30 | python3 Tools/render_demo.py /tmp/frames
 ```
 
-The second command turns the demo into pictures. It needs Python with Pillow.
+The second command turns the demo into pictures. It needs Python with Pillow, and the DejaVu font. Add `day` after the two numbers for the light room.
 
 ## Known limits
 

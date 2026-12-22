@@ -69,7 +69,7 @@ struct AddToolsSheet: View {
     }
 }
 
-private struct ToolRow: View {
+struct ToolRow: View {
     let provider: Provider
     @ObservedObject var office: Office
 

@@ -13,6 +13,11 @@ final class Office: ObservableObject {
 
     @Published var sheet: Sheet?
     @Published var problem: String?
+    /// The agent picked in the sidebar.
+    @Published var selected: AgentID?
+    /// Lags the world a little, so the sidebar isn't rebuilt for every frame.
+    @Published private(set) var crew = Crew()
+    private var nextCrewUpdate = Date()
     @Published private(set) var connected: Set<Provider> = []
     @Published private(set) var readiness: [Provider: Readiness] = [:]
 
@@ -35,7 +40,7 @@ final class Office: ObservableObject {
         if connected.isEmpty { sheet = .addTools }
     }
 
-    func nextFrame() -> AsciiCanvas {
+    func nextFrame(_ options: StageOptions) -> StageScene {
         let now = Date()
         let step = min(now.timeIntervalSince(lastTick), Self.longestStep)
         lastTick = now
@@ -43,7 +48,15 @@ final class Office: ObservableObject {
         for event in demo?.advance(by: step) ?? [] { world.hear(event) }
         if demo?.isOver == true { demo = nil }
         world.advance(by: step)
-        return world.painted()
+        updateSidebar(now: now)
+        return world.scene(options)
+    }
+
+    private func updateSidebar(now: Date) {
+        guard now >= nextCrewUpdate else { return }
+        nextCrewUpdate = now.addingTimeInterval(0.25)
+        if crew != world.crew { crew = world.crew }
+        if let gone = selected, crew[gone] == nil { selected = nil }
     }
 
     func playDemo() {

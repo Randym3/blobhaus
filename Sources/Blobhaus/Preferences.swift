@@ -1,0 +1,32 @@
+import AppKit
+
+/// The names under which the person's choices are saved.
+enum Preference {
+    static let appearance = "appearance"
+    static let showsNames = "showsNames"
+    static let showsCode = "showsCode"
+}
+
+enum Appearance: String, CaseIterable, Identifiable {
+    case system, light, dark
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .system: return "Match my Mac"
+        case .light: return "Light"
+        case .dark: return "Dark"
+        }
+    }
+
+    /// Changes every window at once, sheets and settings included.
+    @MainActor
+    func apply() {
+        switch self {
+        case .system: NSApplication.shared.appearance = nil
+        case .light: NSApplication.shared.appearance = NSAppearance(named: .aqua)
+        case .dark: NSApplication.shared.appearance = NSAppearance(named: .darkAqua)
+        }
+    }
+}

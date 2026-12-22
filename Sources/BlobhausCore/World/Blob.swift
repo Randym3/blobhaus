@@ -8,29 +8,37 @@ struct Blob: Identifiable, Sendable {
 
     let id: AgentID
     let persona: Persona
-    var position = Position(FloorPlan.door)
+    var position = FloorPlan.door
     var destination: Destination = .door
-    var route: [Cell] = []
-    var facesLeft = false
+    var route: [Position] = []
+    var facing = Direction.southEast
+    private(set) var stop = Spot(position: FloorPlan.door, facing: .northWest)
     var arrivedAt: Double?
     var routedAt = 0.0
 
     var isWalking: Bool { !route.isEmpty }
 
-    mutating func head(to destination: Destination, at cell: Cell, now: Double) {
+    /// How high the blob is above the floor. It climbs onto a seat during the last steps.
+    var height: Double {
+        stop.height * max(0, 1 - position.distance(to: stop.position) / 0.7)
+    }
+
+    mutating func head(to destination: Destination, at spot: Spot, now: Double) {
         self.destination = destination
-        route = Route.from(position.cell, to: cell)
+        stop = spot
+        route = Route.from(position, to: spot.position)
         arrivedAt = nil
         routedAt = now
     }
 
     mutating func walk(_ distance: Double, now: Double) {
         guard let corner = route.first else { return }
-        let target = Position(corner)
-        if abs(target.x - position.x) > 0.5 { facesLeft = target.x < position.x }
-        position = position.moved(toward: target, by: distance)
-        guard position == target else { return }
+        if corner.distance(to: position) > 0.05 { facing = Direction(from: position, to: corner) }
+        position = position.moved(toward: corner, by: distance)
+        guard position == corner else { return }
         route.removeFirst()
-        if route.isEmpty { arrivedAt = now }
+        guard route.isEmpty else { return }
+        arrivedAt = now
+        if case .spot = destination { facing = stop.facing }
     }
 }

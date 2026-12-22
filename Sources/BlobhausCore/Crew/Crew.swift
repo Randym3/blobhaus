@@ -1,19 +1,25 @@
+import Foundation
+
 /// Everyone at work right now, and what each of them is doing. Knows nothing about the room.
-public struct Crew: Sendable {
+public struct Crew: Equatable, Sendable {
     public private(set) var agents: [Agent] = []
+    public private(set) var log = Log()
     private var bugsSoFar = 0
+
+    public init() {}
 
     static let mostBugsPerCheck = 3
     static let silenceBeforeLeaving = 30.0 * 60
 
     public subscript(id: AgentID) -> Agent? { agents.first { $0.id == id } }
 
-    mutating func hear(_ event: AgentEvent, at now: Double) {
+    mutating func hear(_ event: AgentEvent, at now: Double, on date: Date) {
         let known = agents.firstIndex { $0.id == event.agent }
         if known == nil && event.happening.isFarewell { return }
         let index = known ?? hire(event, at: now)
         agents[index].project = event.project
         agents[index].lastHeardFrom = now
+        log.write(event, by: agents[index], on: date)
 
         switch event.happening {
         case .arrived:

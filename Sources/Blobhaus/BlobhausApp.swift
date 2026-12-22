@@ -7,9 +7,8 @@ struct BlobhausApp: App {
     var body: some Scene {
         Window("Blobhaus", id: "office") {
             OfficeWindow(office: office)
-                .preferredColorScheme(.dark)
         }
-        .defaultSize(width: 1180, height: 860)
+        .defaultSize(width: 1380, height: 820)
         .commands {
             CommandGroup(replacing: .newItem) {
                 Button("New Agent…") { office.sheet = .newAgent }
@@ -20,5 +19,7 @@ struct BlobhausApp: App {
                     .keyboardShortcut("d")
             }
         }
+
+        Settings { SettingsView(office: office) }
     }
 }

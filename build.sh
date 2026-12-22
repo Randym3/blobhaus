@@ -18,6 +18,7 @@ mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$(swift build -c release --show-bin-path)/Blobhaus" "$app/Contents/MacOS/"
 cp Resources/Info.plist "$app/Contents/"
 cp Resources/Blobhaus.icns "$app/Contents/Resources/"
+cp -R Resources/Art "$app/Contents/Resources/"
 codesign --force --sign - "$app"
 
 echo "Built $app. Drag it to Applications to keep it."

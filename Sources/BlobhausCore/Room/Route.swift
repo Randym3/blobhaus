@@ -1,12 +1,12 @@
 /// Finds a way around the furniture.
 enum Route {
     /// Straight legs from `start` to `goal`. Empty when there is no way through.
-    static func from(_ start: Cell, to goal: Cell) -> [Cell] {
-        let steps = shortestSteps(from: start, to: goal)
+    static func from(_ start: Position, to goal: Position) -> [Position] {
+        let steps = shortestSteps(from: start.cell, to: goal.cell)
         guard var corner = steps.first else { return [] }
-        var legs: [Cell] = []
+        var legs: [Position] = []
         for (step, next) in zip(steps, steps.dropFirst()) where !hasClearWalk(from: corner, to: next) {
-            legs.append(step)
+            legs.append(step.center)
             corner = step
         }
         return legs + [goal]
@@ -42,11 +42,11 @@ enum Route {
         guard strides > 0 else { return true }
         return (0...strides).allSatisfy { stride in
             let share = Double(stride) / Double(strides)
-            let position = Position(
-                x: Double(start.column) + Double(end.column - start.column) * share,
-                y: Double(start.row) + Double(end.row - start.row) * share
+            let stride = Position(
+                x: start.center.x + (end.center.x - start.center.x) * share,
+                y: start.center.y + (end.center.y - start.center.y) * share
             )
-            return FloorPlan.walkableCells.contains(position.cell)
+            return FloorPlan.walkableCells.contains(stride.cell)
         }
     }
 }
