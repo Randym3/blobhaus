@@ -1,0 +1,57 @@
+import BlobhausCore
+import SwiftUI
+
+struct NewAgentSheet: View {
+    let office: Office
+    @Environment(\.dismiss) private var dismiss
+    @AppStorage("lastProvider") private var providerName = Provider.claude.rawValue
+    @AppStorage("lastProject") private var projectPath = ""
+    @State private var task = ""
+    @State private var isChoosingFolder = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text("Start an agent").font(.title2.bold())
+            Picker("Agent", selection: $providerName) {
+                ForEach(Provider.allCases, id: \.self) { Text($0.displayName).tag($0.rawValue) }
+            }
+            .pickerStyle(.segmented)
+            HStack {
+                Text(projectPath.isEmpty ? "No folder chosen" : projectPath)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .foregroundStyle(projectPath.isEmpty ? .secondary : .primary)
+                Spacer()
+                Button("Choose Folder…") { isChoosingFolder = true }
+            }
+            TextField("What should it do? Leave empty to just open it.", text: $task, axis: .vertical)
+                .lineLimit(3...8)
+            if let provider, !office.connected.contains(provider) {
+                Text("\(provider.displayName) isn't connected yet, so no blob will appear. Turn it on in Connections.")
+                    .font(.callout)
+                    .foregroundStyle(.orange)
+            }
+            HStack {
+                Spacer()
+                Button("Cancel", role: .cancel) { dismiss() }
+                    .keyboardShortcut(.cancelAction)
+                Button("Start in Terminal", action: start)
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(projectPath.isEmpty)
+            }
+        }
+        .padding(24)
+        .frame(width: 520)
+        .fileImporter(isPresented: $isChoosingFolder, allowedContentTypes: [.folder]) { choice in
+            if case .success(let folder) = choice { projectPath = folder.path }
+        }
+    }
+
+    private var provider: Provider? { Provider(rawValue: providerName) }
+
+    private func start() {
+        guard let provider else { return }
+        office.startAgent(provider, in: URL(fileURLWithPath: projectPath), task: task)
+        dismiss()
+    }
+}

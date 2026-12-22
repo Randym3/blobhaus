@@ -1,0 +1,131 @@
+import XCTest
+@testable import BlobhausCore
+
+final class WorldTests: XCTestCase {
+    private let mochi = AgentID(provider: .claude, session: "mochi")
+    private let pickle = AgentID(provider: .codex, session: "pickle")
+    private let npmTest = ToolUse(kind: .running, subject: "npm test")
+
+    private var world = World()
+
+    override func setUp() { world = World() }
+
+    private func tell(_ agent: AgentID, _ happening: Happening, parent: AgentID? = nil) {
+        world.hear(AgentEvent(agent: agent, parent: parent, project: "demo", happening: happening))
+    }
+
+    private func wait(_ seconds: Double) {
+        for _ in 0..<Int(seconds * 15) { world.advance(by: 1.0 / 15) }
+    }
+
+    private func station(of id: AgentID) -> Station? {
+        guard let blob = world.blobs.first(where: { $0.id == id }), !blob.isWalking,
+              case .spot(let station, _) = blob.destination else { return nil }
+        return station
+    }
+
+    func testEachActivityHasItsPlace() {
+        let places: [(Happening, Station)] = [
+            (.startedTool(ToolUse(kind: .coding, subject: "a.swift")), .desk),
+            (.startedTool(ToolUse(kind: .researching, subject: "README.md")), .bookshelf),
+            (.neededYou("run git push?"), .meetingTable),
+            (.finishedTurn, .lounge),
+        ]
+        for (happening, place) in places {
+            tell(mochi, happening)
+            wait(15)
+            XCTAssertEqual(station(of: mochi), place)
+        }
+    }
+
+    func testAgentsGetDifferentNamesColorsAndSeats() {
+        let everyone = (0..<8).map { AgentID(provider: .claude, session: "\($0)") }
+        everyone.forEach { tell($0, .gotNewTask) }
+        wait(15)
+        XCTAssertEqual(Set(world.crew.agents.map(\.persona.name)).count, 8)
+        XCTAssertEqual(Set(world.crew.agents.map(\.persona.color)).count, 8)
+        XCTAssertEqual(Set(world.blobs.map(\.position.cell)).count, 8)
+    }
+
+    func testAFailureReleasesARoachThatIsChasedUntilTheSameCheckPasses() {
+        tell(mochi, .gotNewTask)
+        tell(mochi, .failedTool(npmTest))
+        wait(20)
+        XCTAssertEqual(world.roaches.map(\.state), [.loose])
+        XCTAssertTrue(world.painted().text.contains("chasing a bug: npm test"))
+
+        tell(mochi, .finishedTool(ToolUse(kind: .running, subject: "npm run lint")))
+        wait(20)
+        XCTAssertEqual(world.roaches.map(\.state), [.loose])
+
+        tell(mochi, .finishedTool(npmTest))
+        wait(20)
+        XCTAssertTrue(world.roaches.isEmpty)
+        XCTAssertEqual(station(of: mochi), .desk)
+    }
+
+    func testRepeatedFailuresDoNotFloodTheRoom() {
+        for _ in 0..<50 { tell(mochi, .failedTool(npmTest)) }
+        wait(1)
+        XCTAssertEqual(world.roaches.count, Crew.mostBugsPerCheck)
+    }
+
+    func testAnAgentWaitsAtTheTableForItsHelperWhichReportsBackAndLeaves() {
+        tell(mochi, .gotNewTask)
+        tell(pickle, .arrived, parent: mochi)
+        tell(mochi, .finishedTurn)
+        wait(15)
+        XCTAssertEqual(station(of: mochi), .meetingTable)
+        XCTAssertEqual(station(of: pickle), .desk)
+
+        tell(pickle, .reportedBack, parent: mochi)
+        wait(30)
+        XCTAssertEqual(world.blobs.map(\.id), [mochi])
+        XCTAssertEqual(station(of: mochi), .lounge)
+    }
+
+    func testLeavingEmptiesTheRoomIncludingRoachesAndHelpers() {
+        tell(mochi, .gotNewTask)
+        tell(pickle, .arrived, parent: mochi)
+        tell(mochi, .failedTool(npmTest))
+        wait(10)
+        tell(mochi, .left)
+        wait(20)
+        XCTAssertTrue(world.blobs.isEmpty)
+        XCTAssertTrue(world.roaches.isEmpty)
+    }
+
+    func testSilentAgentsEventuallyLeave() {
+        tell(mochi, .gotNewTask)
+        world.advance(by: Crew.silenceBeforeLeaving - 1)
+        XCTAssertEqual(world.crew.agents.count, 1)
+        world.advance(by: 2)
+        XCTAssertTrue(world.crew.agents.isEmpty)
+    }
+
+    func testEverySpotCanBeReachedFromTheDoor() {
+        for station in Station.allCases {
+            for spot in FloorPlan.spots(at: station) {
+                XCTAssertTrue(FloorPlan.walkableCells.contains(spot), "\(station) \(spot)")
+                XCTAssertFalse(Route.from(FloorPlan.door, to: spot).isEmpty, "\(station) \(spot)")
+            }
+        }
+        for hidingPlace in FloorPlan.roachTerritory {
+            XCTAssertTrue(FloorPlan.walkableCells.contains(hidingPlace))
+        }
+    }
+
+    func testDemoStaysASCIIAndEndsWithAnEmptyRoom() {
+        var demo = DemoShift()
+        var mostBlobs = 0
+        for _ in 0..<(90 * 5) {
+            demo.advance(by: 0.2).forEach { world.hear($0) }
+            world.advance(by: 0.2)
+            mostBlobs = max(mostBlobs, world.blobs.count)
+            XCTAssertTrue(world.painted().text.allSatisfy(\.isASCII))
+        }
+        XCTAssertEqual(mostBlobs, 4)
+        XCTAssertTrue(demo.isOver)
+        XCTAssertTrue(world.blobs.isEmpty)
+    }
+}

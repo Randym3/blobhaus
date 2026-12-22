@@ -1,0 +1,65 @@
+# Blobhaus
+
+A Mac app that shows your coding agents as ASCII blobs in an office. Start Claude Code, Codex, or OpenCode in any terminal and a blob walks in.
+
+| What the agent does | What its blob does |
+| --- | --- |
+| Edits files or runs commands | Types at a desk |
+| Reads, searches, or browses | Reads at the bookshelf |
+| Waits for its helpers, or needs your answer | Sits at the meeting table |
+| Fails a command or an edit | A roach appears, and the blob chases it with a broom |
+| Passes the same command later | The blob squashes the roach |
+| Finishes its turn | Naps in the lounge |
+| Ends the session | Walks out the door |
+
+Every blob is the same drawing with its own name and color. Helpers (subagents) get blobs too.
+
+## Build it
+
+You need macOS 14 or newer and Xcode 16 or newer, or its free command line tools.
+
+```sh
+./build.sh
+```
+
+This makes `dist/Blobhaus.app` and opens it. Press Command-D to watch a pretend work day first.
+
+## Connect your subscriptions
+
+Open Connections (Command-K) and switch on the tools you use. Each one signs in through its own official command line tool. Blobhaus never sees a password or token, and never talks to a model.
+
+- **Claude Code** uses your Claude subscription. Blobhaus adds hooks to `~/.claude/settings.json`.
+- **Codex** uses your ChatGPT subscription. Blobhaus adds hooks to `~/.codex/hooks.json`. Codex asks you to approve new hooks: type `/hooks` in Codex once and trust them.
+- **OpenCode** uses whichever model you set up there. Blobhaus adds `~/.config/opencode/plugins/blobhaus.js`.
+
+Restart any agent that was already running. The first time it changes a settings file, Blobhaus saves a copy next to it ending in `.before-blobhaus`. Switching a tool off removes what was added.
+
+Press Command-N to start an agent. It opens in Terminal, so you can talk to it there.
+
+## How it works
+
+```
+agent's hook -> ~/.blobhaus/mailbox -> HookReport -> AgentEvent -> World -> Canvas -> window
+```
+
+- `Sources/BlobhausCore` is the office: who is at work (`Crew`), where things stand (`Room`), how blobs and roaches move (`World`), and how it all looks (`Art`). It has no Mac code, so it also runs and gets tested on Linux.
+- `Sources/BlobhausConnections` is the only part that knows the agents' tools: their hook formats, settings files, and commands.
+- `Sources/Blobhaus` is the Mac window.
+
+Hook reports contain what your agent is working on. They stay in a folder only you can read, and each is deleted as soon as it is read. Nothing is written while the app is closed.
+
+To change the look, edit the drawings in `Sources/BlobhausCore/Art`. To change names and colors, edit `Persona.swift`. To move furniture, edit `FloorPlan.swift`. The tests check that every seat can still be reached.
+
+```sh
+swift test
+swift run blobhaus-frames 60 10 | python3 Tools/render_frames.py /tmp/frames
+```
+
+The second command turns the demo into pictures. It needs Python with Pillow.
+
+## Known limits
+
+- After you approve a Claude Code permission, the blob stays at the table until that command finishes, because Claude Code sends no "approved" event.
+- Codex hooks don't say whether a command failed, so Blobhaus looks it up in the Codex session log. That format is undocumented and could change.
+- More than eight agents working at desks have to share them.
+- An agent that goes silent for 30 minutes leaves. It comes back with its next step.
