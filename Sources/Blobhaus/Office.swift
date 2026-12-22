@@ -7,13 +7,14 @@ import Combine
 @MainActor
 final class Office: ObservableObject {
     enum Sheet: String, Identifiable {
-        case newAgent, connections
+        case newAgent, addTools
         var id: String { rawValue }
     }
 
     @Published var sheet: Sheet?
     @Published var problem: String?
     @Published private(set) var connected: Set<Provider> = []
+    @Published private(set) var readiness: [Provider: Readiness] = [:]
 
     private var world = World(seed: .random(in: 0...UInt64.max))
     private var demo: DemoShift?
@@ -29,9 +30,9 @@ final class Office: ObservableObject {
         attempt { try house.open() }
         mailbox.throwAwayOldMail()
         refreshConnections()
-        for provider in connected { setConnection(to: provider, on: true) }
+        for provider in connected { attempt { try connection(to: provider).turnOn() } }
         closeHouseOnQuit()
-        if connected.isEmpty { sheet = .connections }
+        if connected.isEmpty { sheet = .addTools }
     }
 
     func nextFrame() -> AsciiCanvas {
@@ -50,19 +51,34 @@ final class Office: ObservableObject {
         demo = DemoShift()
     }
 
-    func setConnection(to provider: Provider, on: Bool) {
+    func add(_ provider: Provider) {
         problem = nil
-        let connection = Connection(provider: provider, house: house)
-        attempt { try on ? connection.turnOn() : connection.turnOff() }
+        attempt {
+            try connection(to: provider).turnOn()
+            let needsPerson = readiness[provider] != .ready || provider == .codex
+            if needsPerson { openTerminal(.setUp(provider)) }
+        }
         refreshConnections()
     }
 
-    func startAgent(_ provider: Provider, in project: URL, task: String) {
-        openTerminal(.startAgent(provider, in: project, task: task))
+    func remove(_ provider: Provider) {
+        problem = nil
+        attempt { try connection(to: provider).turnOff() }
+        refreshConnections()
     }
 
-    func signIn(to provider: Provider) {
-        openTerminal(.signIn(to: provider))
+    /// Finds out which tools are installed and signed in. The answers arrive one by one.
+    func checkTools() {
+        for provider in Provider.allCases {
+            Task {
+                readiness[provider] = await Task.detached { Readiness.check(provider) }.value
+            }
+        }
+    }
+
+    func startAgent(_ provider: Provider, in project: URL, task: String) {
+        problem = nil
+        openTerminal(.startAgent(provider, in: project, task: task))
     }
 
     private func closeHouseOnQuit() {
@@ -72,15 +88,18 @@ final class Office: ObservableObject {
     }
 
     private func openTerminal(_ script: TerminalScript) {
-        problem = nil
         attempt {
             let file = try script.save(in: house)
             if !NSWorkspace.shared.open(file) { problem = "Terminal didn't open." }
         }
     }
 
+    private func connection(to provider: Provider) -> Connection {
+        Connection(provider: provider, house: house)
+    }
+
     private func refreshConnections() {
-        connected = Set(Provider.allCases.filter { Connection(provider: $0, house: house).isOn })
+        connected = Set(Provider.allCases.filter { connection(to: $0).isOn })
     }
 
     private func attempt(_ work: () throws -> Void) {

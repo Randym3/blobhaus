@@ -9,7 +9,7 @@ extension ToolUse {
         "read": .researching, "grep": .researching, "glob": .researching, "list": .researching,
         "webfetch": .researching, "websearch": .researching, "web_search": .researching,
         "view_image": .researching, "lsp": .researching, "skill": .researching, "toolsearch": .researching,
-        "agent": .discussing, "task": .discussing, "sendmessage": .discussing,
+        "agent": .discussing, "subagent": .discussing, "task": .discussing, "sendmessage": .discussing,
         "spawn_agent": .discussing, "send_input": .discussing, "send_message": .discussing,
         "wait": .discussing, "wait_agent": .discussing,
         "askuserquestion": .askingYou, "exitplanmode": .askingYou,

@@ -34,9 +34,11 @@ struct NewAgentSheet: View {
             TextField("What should it do? Leave empty to just open it.", text: $draft.task, axis: .vertical)
                 .lineLimit(3...8)
             if let provider, !office.connected.contains(provider) {
-                Text("\(provider.displayName) isn't connected yet, so no blob will appear. Turn it on in Connections.")
-                    .font(.callout)
-                    .foregroundStyle(.orange)
+                HStack {
+                    Text("\(provider.displayName) isn't added yet, so it won't get a blob.").font(.callout)
+                    Spacer()
+                    Button("Add \(provider.displayName)") { office.add(provider) }
+                }
             }
             HStack {
                 Spacer()

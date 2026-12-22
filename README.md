@@ -24,15 +24,17 @@ You need macOS 14 or newer and Xcode 16 or newer, or its free command line tools
 
 This makes `dist/Blobhaus.app` and opens it. Press Command-D to watch a pretend work day first.
 
-## Connect your subscriptions
+## Add your subscriptions
 
-Open Connections (Command-K) and switch on the tools you use. Each one signs in through its own official command line tool. Blobhaus never sees a password or token, and never talks to a model.
+Type `ChatGPT`, `Claude`, or `OpenCode` in the window that opens the first time, then press Return. Command-K brings it back later. Pressing Return without typing adds every tool already on your Mac.
+
+If a tool is missing, Blobhaus opens Terminal and runs its official installer. If you are signed out, it opens the tool's own sign-in page. Blobhaus never sees a password or token, and never talks to a model.
 
 - **Claude Code** uses your Claude subscription. Blobhaus adds hooks to `~/.claude/settings.json`.
 - **Codex** uses your ChatGPT subscription. Blobhaus adds hooks to `~/.codex/hooks.json`. Codex asks you to approve new hooks: type `/hooks` in Codex once and trust them.
-- **OpenCode** uses whichever model you set up there. Blobhaus adds `~/.config/opencode/plugins/blobhaus.js`.
+- **OpenCode** uses whichever model you set up there. Blobhaus adds `~/.config/opencode/plugins/blobhaus.js`. It works with OpenCode 2, and with OpenCode 1 from version 1.18.29.
 
-Restart any agent that was already running. The first time it changes a settings file, Blobhaus saves a copy next to it ending in `.before-blobhaus`. Switching a tool off removes what was added.
+Restart any agent that was already running. The first time it changes a settings file, Blobhaus saves a copy next to it ending in `.before-blobhaus`. Pressing Remove takes out what was added. With OpenCode 2, a blob whose session ended naps for up to half an hour before it leaves, because OpenCode keeps running in the background.
 
 Press Command-N to start an agent. It opens in Terminal, so you can talk to it there.
 

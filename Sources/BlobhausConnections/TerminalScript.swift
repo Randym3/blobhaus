@@ -4,22 +4,58 @@ import Foundation
 /// A script that Terminal runs when it is opened. Agents run in a real terminal window, with the person's
 /// own sign-in, permission prompts, and shell setup.
 public struct TerminalScript: Sendable {
-    private let provider: Provider
     private let steps: [String]
 
     public static func startAgent(_ provider: Provider, in project: URL, task: String) -> TerminalScript {
-        let program = provider.program
+        let program = CommandLineTool(provider).program
         let start: String
         switch (task.isEmpty, provider) {
         case (true, _): start = program
         case (false, .openCode): start = "\(program) --prompt \(quoted(task))"
         case (false, .claude), (false, .codex): start = "\(program) -- \(quoted(task))"
         }
-        return TerminalScript(provider: provider, steps: ["cd \(quoted(project.path)) || exit 1", start])
+        return TerminalScript(steps: [
+            "cd \(quoted(project.path)) || exit 1",
+            """
+            command -v \(program) > /dev/null || {
+                echo "\(provider.displayName) isn't installed yet. In Blobhaus, press Command-K and add it."
+                exit 1
+            }
+            """,
+            start,
+        ])
     }
 
-    public static func signIn(to provider: Provider) -> TerminalScript {
-        TerminalScript(provider: provider, steps: [provider.signInCommand])
+    /// Does only what is still missing: installs the tool, then signs in.
+    public static func setUp(_ provider: Provider) -> TerminalScript {
+        let tool = CommandLineTool(provider)
+        let name = provider.displayName
+        let signInCheck = tool.signInCheck ?? "[[ -z $just_installed ]]"
+        return TerminalScript(steps: [
+            """
+            if ! command -v \(tool.program) > /dev/null; then
+                echo "Installing \(name) with its official installer."
+                \(tool.installCommand)
+                rehash
+                command -v \(tool.program) > /dev/null || { echo "\(name) didn't install. See the messages above."; exit 1; }
+                just_installed=yes
+            fi
+            { \(signInCheck); } > /dev/null 2>&1 || \(tool.signInCommand) || exit 1
+            echo
+            """,
+            lastStep(for: provider),
+        ])
+    }
+
+    /// Codex runs new hooks only after the person has trusted them inside Codex.
+    private static func lastStep(for provider: Provider) -> String {
+        guard provider == .codex else {
+            return "echo \"\(provider.displayName) is ready. You can close this window.\""
+        }
+        return """
+        echo "One last step. When Codex opens, type /hooks and trust the Blobhaus hooks."
+        codex
+        """
     }
 
     public func save(in house: House) throws -> URL {
@@ -29,44 +65,17 @@ public struct TerminalScript: Sendable {
         return file
     }
 
-    /// An interactive login shell loads .zprofile and .zshrc, where installers put these tools on the PATH.
+    /// An interactive login shell loads .zprofile and .zshrc, where people set up their PATH.
     var text: String {
-        let missing = "\(provider.displayName) isn't installed yet. See \(provider.installPage)"
         let preparation = [
             "#!/bin/zsh -il",
             "rm -f \"$0\"",
-            "command -v \(provider.program) > /dev/null || { echo \(Self.quoted(missing)); exit 1 }",
+            "PATH=\"$PATH:\(CommandLineTool.installFolders)\"",
         ]
         return (preparation + steps).joined(separator: "\n") + "\n"
     }
 
     private static func quoted(_ text: String) -> String {
         "'" + text.replacingOccurrences(of: "'", with: "'\\''") + "'"
-    }
-}
-
-private extension Provider {
-    var program: String {
-        switch self {
-        case .claude: return "claude"
-        case .codex: return "codex"
-        case .openCode: return "opencode"
-        }
-    }
-
-    var signInCommand: String {
-        switch self {
-        case .claude: return "claude auth login"
-        case .codex: return "codex login"
-        case .openCode: return "opencode auth login"
-        }
-    }
-
-    var installPage: String {
-        switch self {
-        case .claude: return "https://code.claude.com/docs/en/setup"
-        case .codex: return "https://developers.openai.com/codex/cli"
-        case .openCode: return "https://opencode.ai/docs"
-        }
     }
 }

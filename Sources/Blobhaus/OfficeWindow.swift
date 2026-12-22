@@ -9,15 +9,15 @@ struct OfficeWindow: View {
             .toolbar {
                 Button("New Agent", systemImage: "plus") { office.sheet = .newAgent }
                     .help("Start an agent in Terminal")
-                Button("Connections", systemImage: "cable.connector") { office.sheet = .connections }
-                    .help("Choose which agents show up as blobs")
+                Button("Add Tools", systemImage: "person.badge.plus") { office.sheet = .addTools }
+                    .help("Add ChatGPT, Claude, or OpenCode")
                 Button("Play Demo", systemImage: "play") { office.playDemo() }
                     .help("Watch a pretend work day")
             }
             .sheet(item: $office.sheet) { sheet in
                 switch sheet {
                 case .newAgent: NewAgentSheet(office: office)
-                case .connections: ConnectionsSheet(office: office)
+                case .addTools: AddToolsSheet(office: office)
                 }
             }
             .alert("Something went wrong", isPresented: hasProblem) {

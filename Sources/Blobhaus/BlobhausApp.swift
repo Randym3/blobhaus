@@ -14,7 +14,7 @@ struct BlobhausApp: App {
             CommandGroup(replacing: .newItem) {
                 Button("New Agent…") { office.sheet = .newAgent }
                     .keyboardShortcut("n")
-                Button("Connections…") { office.sheet = .connections }
+                Button("Add ChatGPT, Claude, or OpenCode…") { office.sheet = .addTools }
                     .keyboardShortcut("k")
                 Button("Play Demo") { office.playDemo() }
                     .keyboardShortcut("d")
