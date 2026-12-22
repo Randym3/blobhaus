@@ -97,6 +97,6 @@ final class HouseTests: XCTestCase {
     func testTaskTextCannotEscapeTheLaunchScript() throws {
         let script = TerminalScript.startAgent(.claude, in: URL(fileURLWithPath: "/work/it's here"), task: "don't; $(rm -rf x)")
         XCTAssertTrue(script.text.contains(#"cd '/work/it'\''s here'"#))
-        XCTAssertTrue(script.text.contains(#"exec claude -- 'don'\''t; $(rm -rf x)'"#))
+        XCTAssertTrue(script.text.contains(#"claude -- 'don'\''t; $(rm -rf x)'"#))
     }
 }

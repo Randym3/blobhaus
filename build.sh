@@ -12,6 +12,7 @@ fi
 swift build -c release --product Blobhaus
 
 app=dist/Blobhaus.app
+pkill -x Blobhaus || true
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$(swift build -c release --show-bin-path)/Blobhaus" "$app/Contents/MacOS/"

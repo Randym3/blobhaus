@@ -1,24 +1,23 @@
 import AppKit
 import BlobhausConnections
 import BlobhausCore
-import Observation
+import Combine
 
 /// The app's state. Reads the mail, moves the world, and opens Terminal.
 @MainActor
-@Observable
-final class Office {
+final class Office: ObservableObject {
     enum Sheet: String, Identifiable {
         case newAgent, connections
         var id: String { rawValue }
     }
 
-    var sheet: Sheet?
-    var problem: String?
-    private(set) var connected: Set<Provider> = []
+    @Published var sheet: Sheet?
+    @Published var problem: String?
+    @Published private(set) var connected: Set<Provider> = []
 
-    @ObservationIgnored private var world = World(seed: .random(in: 0...UInt64.max))
-    @ObservationIgnored private var demo: DemoShift?
-    @ObservationIgnored private var lastTick = Date()
+    private var world = World(seed: .random(in: 0...UInt64.max))
+    private var demo: DemoShift?
+    private var lastTick = Date()
     private let house = House()
     private let mailbox: Mailbox
 
@@ -30,10 +29,12 @@ final class Office {
         attempt { try house.open() }
         mailbox.throwAwayOldMail()
         refreshConnections()
+        for provider in connected { setConnection(to: provider, on: true) }
+        closeHouseOnQuit()
         if connected.isEmpty { sheet = .connections }
     }
 
-    func nextFrame() -> Canvas {
+    func nextFrame() -> AsciiCanvas {
         let now = Date()
         let step = min(now.timeIntervalSince(lastTick), Self.longestStep)
         lastTick = now
@@ -50,6 +51,7 @@ final class Office {
     }
 
     func setConnection(to provider: Provider, on: Bool) {
+        problem = nil
         let connection = Connection(provider: provider, house: house)
         attempt { try on ? connection.turnOn() : connection.turnOff() }
         refreshConnections()
@@ -63,11 +65,14 @@ final class Office {
         openTerminal(.signIn(to: provider))
     }
 
-    func close() {
-        house.close()
+    private func closeHouseOnQuit() {
+        NotificationCenter.default.addObserver(
+            forName: NSApplication.willTerminateNotification, object: nil, queue: .main
+        ) { [house] _ in house.close() }
     }
 
     private func openTerminal(_ script: TerminalScript) {
+        problem = nil
         attempt {
             let file = try script.save(in: house)
             if !NSWorkspace.shared.open(file) { problem = "Terminal didn't open." }

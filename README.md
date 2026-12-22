@@ -39,16 +39,18 @@ Press Command-N to start an agent. It opens in Terminal, so you can talk to it t
 ## How it works
 
 ```
-agent's hook -> ~/.blobhaus/mailbox -> HookReport -> AgentEvent -> World -> Canvas -> window
+agent's hook -> ~/.blobhaus/mailbox -> HookReport -> AgentEvent -> World -> AsciiCanvas -> window
 ```
 
 - `Sources/BlobhausCore` is the office: who is at work (`Crew`), where things stand (`Room`), how blobs and roaches move (`World`), and how it all looks (`Art`). It has no Mac code, so it also runs and gets tested on Linux.
 - `Sources/BlobhausConnections` is the only part that knows the agents' tools: their hook formats, settings files, and commands.
 - `Sources/Blobhaus` is the Mac window.
 
-Hook reports contain what your agent is working on. They stay in a folder only you can read, and each is deleted as soon as it is read. Nothing is written while the app is closed.
+Hook reports contain what your agent is working on. They stay in a folder only you can read, and each is deleted as soon as it is read. Agents write nothing while the app is closed.
 
 To change the look, edit the drawings in `Sources/BlobhausCore/Art`. To change names and colors, edit `Persona.swift`. To move furniture, edit `FloorPlan.swift`. The tests check that every seat can still be reached.
+
+The tests need the full Xcode app.
 
 ```sh
 swift test

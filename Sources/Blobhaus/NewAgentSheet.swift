@@ -1,13 +1,20 @@
 import BlobhausCore
 import SwiftUI
+import UniformTypeIdentifiers
+
+/// SwiftUI's @State needs a compiler plugin that Apple ships only with the full Xcode app since macOS 27,
+/// so the sheet keeps its state here to build with the command line tools alone.
+private final class Draft: ObservableObject {
+    @Published var task = ""
+    @Published var isChoosingFolder = false
+}
 
 struct NewAgentSheet: View {
-    let office: Office
+    @ObservedObject var office: Office
     @Environment(\.dismiss) private var dismiss
     @AppStorage("lastProvider") private var providerName = Provider.claude.rawValue
     @AppStorage("lastProject") private var projectPath = ""
-    @State private var task = ""
-    @State private var isChoosingFolder = false
+    @StateObject private var draft = Draft()
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -22,9 +29,9 @@ struct NewAgentSheet: View {
                     .truncationMode(.middle)
                     .foregroundStyle(projectPath.isEmpty ? .secondary : .primary)
                 Spacer()
-                Button("Choose Folder…") { isChoosingFolder = true }
+                Button("Choose Folder…") { draft.isChoosingFolder = true }
             }
-            TextField("What should it do? Leave empty to just open it.", text: $task, axis: .vertical)
+            TextField("What should it do? Leave empty to just open it.", text: $draft.task, axis: .vertical)
                 .lineLimit(3...8)
             if let provider, !office.connected.contains(provider) {
                 Text("\(provider.displayName) isn't connected yet, so no blob will appear. Turn it on in Connections.")
@@ -42,7 +49,7 @@ struct NewAgentSheet: View {
         }
         .padding(24)
         .frame(width: 520)
-        .fileImporter(isPresented: $isChoosingFolder, allowedContentTypes: [.folder]) { choice in
+        .fileImporter(isPresented: $draft.isChoosingFolder, allowedContentTypes: [.folder]) { choice in
             if case .success(let folder) = choice { projectPath = folder.path }
         }
     }
@@ -51,7 +58,7 @@ struct NewAgentSheet: View {
 
     private func start() {
         guard let provider else { return }
-        office.startAgent(provider, in: URL(fileURLWithPath: projectPath), task: task)
+        office.startAgent(provider, in: URL(fileURLWithPath: projectPath), task: draft.task)
         dismiss()
     }
 }

@@ -2,7 +2,7 @@ import BlobhausCore
 import SwiftUI
 
 struct ConnectionsSheet: View {
-    let office: Office
+    @ObservedObject var office: Office
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -34,7 +34,7 @@ struct ConnectionsSheet: View {
 
 private struct ConnectionRow: View {
     let provider: Provider
-    let office: Office
+    @ObservedObject var office: Office
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {

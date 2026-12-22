@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct OfficeWindow: View {
-    @Bindable var office: Office
+    @ObservedObject var office: Office
 
     var body: some View {
         RoomView(office: office)
@@ -24,9 +24,6 @@ struct OfficeWindow: View {
                 Button("OK") { office.problem = nil }
             } message: {
                 Text(office.problem ?? "")
-            }
-            .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in
-                office.close()
             }
     }
 

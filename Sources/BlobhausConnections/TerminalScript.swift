@@ -11,15 +11,15 @@ public struct TerminalScript: Sendable {
         let program = provider.program
         let start: String
         switch (task.isEmpty, provider) {
-        case (true, _): start = "exec \(program)"
-        case (false, .openCode): start = "exec \(program) --prompt \(quoted(task))"
-        case (false, .claude), (false, .codex): start = "exec \(program) -- \(quoted(task))"
+        case (true, _): start = program
+        case (false, .openCode): start = "\(program) --prompt \(quoted(task))"
+        case (false, .claude), (false, .codex): start = "\(program) -- \(quoted(task))"
         }
         return TerminalScript(provider: provider, steps: ["cd \(quoted(project.path)) || exit 1", start])
     }
 
     public static func signIn(to provider: Provider) -> TerminalScript {
-        TerminalScript(provider: provider, steps: ["exec \(provider.signInCommand)"])
+        TerminalScript(provider: provider, steps: [provider.signInCommand])
     }
 
     public func save(in house: House) throws -> URL {

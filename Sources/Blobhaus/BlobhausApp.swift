@@ -2,7 +2,7 @@ import SwiftUI
 
 @main
 struct BlobhausApp: App {
-    @State private var office = Office()
+    @StateObject private var office = Office()
 
     var body: some Scene {
         Window("Blobhaus", id: "office") {

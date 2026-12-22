@@ -95,6 +95,22 @@ final class WorldTests: XCTestCase {
         XCTAssertTrue(world.roaches.isEmpty)
     }
 
+    func testAnAnsweredBlobGoesBackToItsDesk() {
+        tell(mochi, .neededYou("run git push?"))
+        wait(15)
+        tell(mochi, .finishedTool(ToolUse(kind: .running, subject: "git push")))
+        wait(15)
+        XCTAssertEqual(station(of: mochi), .desk)
+    }
+
+    func testLateReportsDoNotBringBackAgentsWhoLeft() {
+        tell(mochi, .gotNewTask)
+        tell(mochi, .left)
+        tell(mochi, .finishedTool(npmTest))
+        tell(mochi, .finishedTurn)
+        XCTAssertTrue(world.crew.agents.isEmpty)
+    }
+
     func testSilentAgentsEventuallyLeave() {
         tell(mochi, .gotNewTask)
         world.advance(by: Crew.silenceBeforeLeaving - 1)

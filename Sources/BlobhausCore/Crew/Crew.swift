@@ -9,7 +9,9 @@ public struct Crew: Sendable {
     public subscript(id: AgentID) -> Agent? { agents.first { $0.id == id } }
 
     mutating func hear(_ event: AgentEvent, at now: Double) {
-        let index = agents.firstIndex { $0.id == event.agent } ?? hire(event, at: now)
+        let known = agents.firstIndex { $0.id == event.agent }
+        if known == nil && event.happening.isFarewell { return }
+        let index = known ?? hire(event, at: now)
         agents[index].project = event.project
         agents[index].lastHeardFrom = now
 
@@ -26,7 +28,8 @@ public struct Crew: Sendable {
             assign(index, to: tool.activity, at: tool.workplace)
         case .finishedTool(let tool):
             agents[index].bugs.removeAll { $0.check == tool.check }
-            agents[index].activity = .thinking
+            let isMeetingOver = agents[index].workplace == .meetingTable
+            assign(index, to: .thinking, at: isMeetingOver ? .desk : agents[index].workplace)
         case .failedTool(let tool):
             addBug(check: tool.check, to: index)
             assign(index, to: .thinking, at: .desk)

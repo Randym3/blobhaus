@@ -7,7 +7,7 @@ enum BlobArt {
     static let height = 4
     private static let middle = 4
 
-    static func paint(_ blob: Blob, pose: Pose, clock: Double, on canvas: inout Canvas) {
+    static func paint(_ blob: Blob, pose: Pose, clock: Double, on canvas: inout AsciiCanvas) {
         let beat = Int(clock * 5) + blob.persona.name.count * 7
         let column = blob.position.cell.column - middle
         let row = blob.position.cell.row - height + 1
@@ -26,8 +26,8 @@ enum BlobArt {
         }
     }
 
-    private static func body(eyes: String, mouth: String, isSquished: Bool, color: Color) -> Drawing {
-        let colors: [Character: Color] = ["e": .chalk, "m": .chalk, "s": color.dimmed(to: 0.6)]
+    private static func body(eyes: String, mouth: String, isSquished: Bool, color: Ink) -> Drawing {
+        let colors: [Character: Ink] = ["e": .chalk, "m": .chalk, "s": color.dimmed(to: 0.6)]
         if isSquished {
             return Drawing("""
 

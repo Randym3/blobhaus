@@ -24,6 +24,14 @@ public enum Happening: Equatable, Sendable {
     case brokeDown(String)
     case reportedBack
     case left
+
+    /// Reports can arrive late. These never bring back an agent that is already gone.
+    var isFarewell: Bool {
+        switch self {
+        case .finishedTool, .finishedTurn, .reportedBack, .left: return true
+        case .arrived, .gotNewTask, .resumedTask, .startedTool, .failedTool, .neededYou, .brokeDown: return false
+        }
+    }
 }
 
 public struct ToolUse: Equatable, Sendable {

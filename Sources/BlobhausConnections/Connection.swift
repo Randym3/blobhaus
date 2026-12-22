@@ -29,6 +29,7 @@ public struct Connection: Sendable {
         }
     }
 
+    /// Safe to repeat. An older plugin is replaced by the current one.
     public func turnOn() throws {
         switch provider {
         case .claude, .codex:
@@ -42,7 +43,7 @@ public struct Connection: Sendable {
     public func turnOff() throws {
         switch provider {
         case .claude, .codex: try hooks.uninstall()
-        case .openCode: try FileManager.default.removeItem(at: openCodePlugin)
+        case .openCode: if isOn { try FileManager.default.removeItem(at: openCodePlugin) }
         }
     }
 

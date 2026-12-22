@@ -18,7 +18,7 @@ enum FurnitureArt {
     ]
 
     /// A free desk has a dark screen. A busy one scrolls code in its blob's color.
-    static func desk(at corner: Cell, codeColor: Color?, clock: Double) -> Furniture {
+    static func desk(at corner: Cell, codeColor: Ink?, clock: Double) -> Furniture {
         let screen = codeColor.map { _ in code(at: clock + Double(corner.column)) } ?? ["       ", "       "]
         let drawing = Drawing("""
                   .-------.

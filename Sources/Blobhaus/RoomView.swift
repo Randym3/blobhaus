@@ -17,9 +17,9 @@ final class CanvasView: NSView {
     private static let margin: CGFloat = 12
 
     private let office: Office
-    private var canvas: BlobhausCore.Canvas
+    private var canvas: AsciiCanvas
     private var timer: Timer?
-    private var colors: [BlobhausCore.Color: NSColor] = [:]
+    private var colors: [Ink: NSColor] = [:]
 
     init(office: Office) {
         self.office = office
@@ -79,7 +79,7 @@ final class CanvasView: NSView {
     }
 
     /// Neighbors of the same color become one run, which draws much faster than single characters.
-    private func attributed(_ line: [BlobhausCore.Canvas.Glyph], font: NSFont) -> NSAttributedString {
+    private func attributed(_ line: [AsciiCanvas.Glyph], font: NSFont) -> NSAttributedString {
         let text = NSMutableAttributedString(string: "")
         var remaining = line[...]
         while let color = remaining.first?.color {
@@ -93,7 +93,7 @@ final class CanvasView: NSView {
         return text
     }
 
-    private func nsColor(_ color: BlobhausCore.Color) -> NSColor {
+    private func nsColor(_ color: Ink) -> NSColor {
         if let known = colors[color] { return known }
         let made = NSColor(
             srgbRed: CGFloat(color.red) / 255, green: CGFloat(color.green) / 255, blue: CGFloat(color.blue) / 255, alpha: 1

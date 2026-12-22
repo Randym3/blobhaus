@@ -1,7 +1,7 @@
 /// The empty office: walls, floor, and everything a blob can never stand behind.
 enum RoomArt {
-    static let backdrop: Canvas = {
-        var canvas = Canvas(columns: FloorPlan.columns, rows: FloorPlan.rows)
+    static let backdrop: AsciiCanvas = {
+        var canvas = AsciiCanvas(columns: FloorPlan.columns, rows: FloorPlan.rows)
         paintFloor(on: &canvas)
         paintBackWall(on: &canvas)
         paintOuterWalls(on: &canvas)
@@ -15,7 +15,7 @@ enum RoomArt {
         return canvas
     }()
 
-    private static func paintFloor(on canvas: inout Canvas) {
+    private static func paintFloor(on canvas: inout AsciiCanvas) {
         for row in 8..<canvas.rows {
             for column in stride(from: row % 2 == 0 ? 3 : 8, to: canvas.columns, by: 10) {
                 canvas.put(".", .floorboard, column: column, row: row)
@@ -23,7 +23,7 @@ enum RoomArt {
         }
     }
 
-    private static func paintBackWall(on canvas: inout Canvas) {
+    private static func paintBackWall(on canvas: inout AsciiCanvas) {
         for row in 1..<7 {
             for column in 1..<(canvas.columns - 1) {
                 let isMortar = (column + (row % 2) * 4) % 8 == 0
@@ -33,7 +33,7 @@ enum RoomArt {
         canvas.write(String(repeating: "=", count: canvas.columns), .wall, column: 0, row: 7)
     }
 
-    private static func paintOuterWalls(on canvas: inout Canvas) {
+    private static func paintOuterWalls(on canvas: inout AsciiCanvas) {
         let edge = "+" + String(repeating: "=", count: canvas.columns - 2) + "+"
         canvas.write(edge, .wall, column: 0, row: 0)
         canvas.write(edge, .wall, column: 0, row: canvas.rows - 1)
@@ -44,7 +44,7 @@ enum RoomArt {
         canvas.write("[  EXIT  ]", .leaf, column: 3, row: canvas.rows - 1)
     }
 
-    private static func paintMeetingRoomWalls(on canvas: inout Canvas) {
+    private static func paintMeetingRoomWalls(on canvas: inout AsciiCanvas) {
         let left = FloorPlan.meetingRoomLeftWall
         let front = FloorPlan.meetingRoomFrontWall
         for row in 1..<front {

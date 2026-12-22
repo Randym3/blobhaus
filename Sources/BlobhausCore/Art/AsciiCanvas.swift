@@ -1,8 +1,8 @@
 /// A grid of colored characters. The app only has to put these on screen.
-public struct Canvas: Sendable {
+public struct AsciiCanvas: Sendable {
     public struct Glyph: Equatable, Sendable {
         public var character: Character
-        public var color: Color
+        public var color: Ink
     }
 
     public let columns: Int
@@ -19,16 +19,16 @@ public struct Canvas: Sendable {
         lines.map { line in String(line.map(\.character)) }.joined(separator: "\n")
     }
 
-    mutating func put(_ character: Character, _ color: Color, column: Int, row: Int) {
+    mutating func put(_ character: Character, _ color: Ink, column: Int, row: Int) {
         guard lines.indices.contains(row), (0..<columns).contains(column) else { return }
         lines[row][column] = Glyph(character: character, color: color)
     }
 
-    mutating func write(_ text: String, _ color: Color, column: Int, row: Int) {
+    mutating func write(_ text: String, _ color: Ink, column: Int, row: Int) {
         for (offset, character) in text.enumerated() { put(character, color, column: column + offset, row: row) }
     }
 
-    mutating func lay(_ other: Canvas) {
+    mutating func lay(_ other: AsciiCanvas) {
         lines.replaceSubrange(0..<other.rows, with: other.lines)
     }
 

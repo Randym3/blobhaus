@@ -3,10 +3,10 @@
 struct Drawing: Sendable {
     let lines: [[Character]]
     private let paint: [[Character]]
-    private let base: Color
-    private let colors: [Character: Color]
+    private let base: Ink
+    private let colors: [Character: Ink]
 
-    init(_ art: String, paint: String = "", base: Color, colors: [Character: Color] = [:]) {
+    init(_ art: String, paint: String = "", base: Ink, colors: [Character: Ink] = [:]) {
         lines = Self.split(art)
         self.paint = Self.split(paint)
         self.base = base
@@ -15,7 +15,7 @@ struct Drawing: Sendable {
 
     var height: Int { lines.count }
 
-    func color(across: Int, down: Int) -> Color {
+    func color(across: Int, down: Int) -> Ink {
         guard paint.indices.contains(down), paint[down].indices.contains(across) else { return base }
         return colors[paint[down][across]] ?? base
     }

@@ -39,8 +39,6 @@ public struct World: Sendable {
         cleanUp()
     }
 
-    // MARK: Blobs
-
     private mutating func welcomeNewBlobs() {
         for agent in crew.agents where !blobs.contains(where: { $0.id == agent.id }) {
             var blob = Blob(id: agent.id, persona: agent.persona)
@@ -52,7 +50,8 @@ public struct World: Sendable {
     private func moved(_ blob: Blob, by seconds: Double) -> Blob {
         var blob = blob
         let destination = nextDestination(for: blob)
-        if destination != blob.destination && isFree(blob, toLeaveFor: destination) || isStale(blob) {
+        let isReadyToLeave = destination != blob.destination && isFree(blob, toLeaveFor: destination)
+        if isReadyToLeave || hasLostItsPrey(blob) {
             blob.head(to: destination, at: cell(of: destination), now: clock)
         }
         if case .roach = blob.destination {
@@ -73,7 +72,8 @@ public struct World: Sendable {
 
     private func prey(for blob: Blob, agent: Agent) -> Roach? {
         roaches
-            .filter { $0.owner == blob.id && ($0.state == .cornered || $0.state == .loose && agent.activity.isWorking) }
+            .filter { $0.owner == blob.id }
+            .filter { $0.state == .cornered || (agent.activity.isWorking && $0.state == .loose) }
             .min { $0.position.distance(to: blob.position) < $1.position.distance(to: blob.position) }
     }
 
@@ -93,7 +93,8 @@ public struct World: Sendable {
         return true
     }
 
-    private func isStale(_ blob: Blob) -> Bool {
+    /// The roach has moved since the blob last looked.
+    private func hasLostItsPrey(_ blob: Blob) -> Bool {
         guard case .roach = blob.destination else { return false }
         return clock - blob.routedAt >= Pause.betweenChaseTurns
     }
@@ -108,8 +109,6 @@ public struct World: Sendable {
             return roaches.first { $0.id == id }?.position.cell ?? FloorPlan.door
         }
     }
-
-    // MARK: Roaches
 
     private mutating func releaseNewRoaches() {
         for agent in crew.agents {
@@ -152,8 +151,6 @@ public struct World: Sendable {
             if isCaught { roaches[index].state = .squashed(at: clock) }
         }
     }
-
-    // MARK: Leaving
 
     private mutating func cleanUp() {
         roaches.removeAll { roach in

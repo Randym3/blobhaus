@@ -4,7 +4,7 @@ enum Roster {
     private static let entriesPerColumn = 5
     private static let entryWidth = 68
 
-    static func paint(_ crew: Crew, on canvas: inout Canvas, firstRow: Int) {
+    static func paint(_ crew: Crew, on canvas: inout AsciiCanvas, firstRow: Int) {
         guard !crew.agents.isEmpty else {
             canvas.write("Nobody is at work yet. Start an agent and a blob walks in.", .mist, column: 3, row: firstRow + 2)
             return
@@ -18,7 +18,7 @@ enum Roster {
         if hidden > 0 { canvas.write("and \(hidden) more", .mist, column: 3, row: firstRow + entriesPerColumn) }
     }
 
-    private static func paint(_ agent: Agent, activity: Activity, on canvas: inout Canvas, column: Int, row: Int) {
+    private static func paint(_ agent: Agent, activity: Activity, on canvas: inout AsciiCanvas, column: Int, row: Int) {
         canvas.write("(oo) " + agent.persona.name, agent.persona.color, column: column, row: row)
         canvas.write(agent.id.provider.displayName, .shadow, column: column + 17, row: row)
         let isStuck = !agent.bugs.isEmpty

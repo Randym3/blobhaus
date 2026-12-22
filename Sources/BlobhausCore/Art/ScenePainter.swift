@@ -3,22 +3,22 @@ extension World {
     public static let rows = FloorPlan.rows + Roster.rows
 
     /// Draws back to front, so whatever stands lower on screen covers what is behind it.
-    public func painted() -> Canvas {
-        var canvas = Canvas(columns: Self.columns, rows: Self.rows)
+    public func painted() -> AsciiCanvas {
+        var canvas = AsciiCanvas(columns: Self.columns, rows: Self.rows)
         canvas.lay(RoomArt.backdrop)
 
-        var layers: [(baseRow: Double, paint: (inout Canvas) -> Void)] = []
-        for (index, corner) in FloorPlan.desks.enumerated() {
-            let typist = blobs.first { $0.destination == .spot(.desk, index) && !$0.isWalking }
-            add(FurnitureArt.desk(at: corner, codeColor: typist?.persona.color, clock: clock), to: &layers)
+        let furnitureLayers = (desks + FurnitureArt.standing).map { furniture in
+            Layer(baseRow: Double(furniture.baseRow)) { canvas in
+                canvas.stamp(furniture.drawing, column: furniture.corner.column, row: furniture.corner.row)
+            }
         }
-        for furniture in FurnitureArt.standing { add(furniture, to: &layers) }
-        for blob in blobs {
-            layers.append((blob.position.y, { BlobArt.paint(blob, pose: pose(of: blob), clock: clock, on: &$0) }))
+        let blobLayers = blobs.map { blob in
+            Layer(baseRow: blob.position.y) { BlobArt.paint(blob, pose: pose(of: blob), clock: clock, on: &$0) }
         }
-        for roach in roaches {
-            layers.append((roach.position.y, { RoachArt.paint(roach, clock: clock, on: &$0) }))
+        let roachLayers = roaches.map { roach in
+            Layer(baseRow: roach.position.y) { RoachArt.paint(roach, clock: clock, on: &$0) }
         }
+        let layers = furnitureLayers + blobLayers + roachLayers
         for layer in layers.sorted(by: { $0.baseRow < $1.baseRow }) { layer.paint(&canvas) }
 
         for blob in blobs { Speech.paint(for: blob, activity: activity(of: blob), clock: clock, on: &canvas) }
@@ -26,10 +26,16 @@ extension World {
         return canvas
     }
 
-    private func add(_ furniture: Furniture, to layers: inout [(baseRow: Double, paint: (inout Canvas) -> Void)]) {
-        layers.append((Double(furniture.baseRow), { canvas in
-            canvas.stamp(furniture.drawing, column: furniture.corner.column, row: furniture.corner.row)
-        }))
+    private struct Layer {
+        let baseRow: Double
+        let paint: (inout AsciiCanvas) -> Void
+    }
+
+    private var desks: [Furniture] {
+        FloorPlan.desks.enumerated().map { index, corner in
+            let typist = blobs.first { $0.destination == .spot(.desk, index) && !$0.isWalking }
+            return FurnitureArt.desk(at: corner, codeColor: typist?.persona.color, clock: clock)
+        }
     }
 
     private func activity(of blob: Blob) -> Activity? {
