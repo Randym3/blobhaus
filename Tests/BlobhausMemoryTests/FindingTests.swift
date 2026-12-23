@@ -15,14 +15,14 @@ final class FindingTests: XCTestCase {
         "Database migrations run by hand before each release.",
         "Images are resized by a Lambda function, not by the server.",
         "The person wants small commits with one change each.",
-        "Emails are sent with Postmark. SendGrid was dropped for poor delivery.",
+        "Postmark sends the emails (mail, newsletter, customers). SendGrid was dropped for poor delivery.",
     ]
 
-    private func store(meaning: Meaning?) throws -> MemoryStore {
+    private func store() throws -> MemoryStore {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("finding-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         addTeardownBlock { try FileManager.default.removeItem(at: folder) }
-        let store = try MemoryStore(file: folder.appendingPathComponent("memory.sqlite"), meaning: meaning)
+        let store = try MemoryStore(file: folder.appendingPathComponent("memory.sqlite"))
         let conversation = Conversation(session: "earlier", project: "/work/shop", agent: "Codex")
         for memory in Self.memories { try store.hear(reply: "Remember (fact): \(memory)", in: conversation) }
         return store
@@ -39,25 +39,15 @@ final class FindingTests: XCTestCase {
         "make the header blue", "rename this variable", "what does this function return?", "add a dark mode switch to settings",
     ]
 
-    func testByWords() throws {
-        let store = try store(meaning: nil)
+    func testRequestsBringUpTheRightMemory() throws {
+        let store = try store()
         try assertFinds([
             "why do the checkout tests hang on CI": "The checkout tests",
             "invoices show the wrong prices": "Prices are stored",
             "install a package, is it npm? the lockfile changed": "Use pnpm",
             "audio does not play in safari": "Safari needs",
+            "how do we send mail to customers": "Postmark sends",
             "set up a login for the staging site": "The login page",
-        ], in: store)
-        for request in Self.unrelated { XCTAssertEqual(try store.recall(request, project: "/work/shop").memories, [], request) }
-    }
-
-    func testByMeaning() throws {
-        guard let meaning = Meaning.onThisMac else { throw XCTSkip("needs Apple's sentence model") }
-        let store = try store(meaning: meaning)
-        try assertFinds([
-            "why are the unit tests stuck": "The checkout tests",
-            "how do we send mail to customers": "Emails are sent",
-            "how do I ship a new version": "Deploys go out",
         ], in: store)
         for request in Self.unrelated { XCTAssertEqual(try store.recall(request, project: "/work/shop").memories, [], request) }
     }

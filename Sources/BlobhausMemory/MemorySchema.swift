@@ -45,7 +45,6 @@ enum MemorySchema {
         """,
         "CREATE INDEX exchange_session ON exchange (session, id)",
         "CREATE INDEX exchange_project ON exchange (project, id)",
-        "CREATE TABLE meaning (memory INTEGER PRIMARY KEY REFERENCES memory(id) ON DELETE CASCADE, vector BLOB NOT NULL)",
         // What each session has already read, so nothing is repeated to it.
         "CREATE TABLE shown (session TEXT NOT NULL, label TEXT NOT NULL, date REAL NOT NULL, PRIMARY KEY (session, label))",
     ]

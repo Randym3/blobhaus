@@ -18,42 +18,24 @@ extension MemoryStore {
     private static let mostMemories = 4
     private static let mostSnippets = 2
     private static let candidates = 20
-    /// The usual constant for merging rankings. It keeps one search from drowning out the other.
-    private static let rankOffset = 60.0
-    /// How alike two sentences must be to count as related.
-    static let relatedLikeness: Float = 0.5
 
-    /// Finds memories by their words and by their meaning, and past exchanges by their words.
-    /// Leaves out what the session already read, or said itself.
-    public func recall(_ request: String, project: String, session: String? = nil) throws -> Recollection {
+    /// Finds memories and past exchanges by their words. Leaves out what the session already read, or said itself.
+    ///
+    /// Someone who looks something up picks the words with care, so there one shared word is enough.
+    public func recall(_ request: String, project: String, session: String? = nil, isLookup: Bool = false) throws -> Recollection {
         let search = SearchWords(request)
+        guard !search.words.isEmpty else { return Recollection() }
         let known = try session.map(labelsShown(to:)) ?? []
-        var found = Recollection()
-        found.memories = try merged([
-            memoriesByWords(search, project: project),
-            memoriesByMeaning(request, project: project),
-        ]).filter { !known.contains($0.label) }
-        found.memories = Array(found.memories.prefix(Self.mostMemories))
-        found.snippets = try exchangesByWords(search, project: project, besides: session).filter { !known.contains($0.exchange.label) }
-        found.snippets = Array(found.snippets.prefix(Self.mostSnippets))
-        return found
+        // A long message shares a few words with almost anything, so an exchange has to share more of them.
+        let memories = try memories(search, project: project, sharing: isLookup ? 1 : 2)
+        let snippets = try snippets(search, project: project, besides: session, sharing: isLookup ? 1 : max(2, search.words.count / 3))
+        return Recollection(
+            memories: Array(memories.filter { !known.contains($0.label) }.prefix(Self.mostMemories)),
+            snippets: Array(snippets.filter { !known.contains($0.exchange.label) }.prefix(Self.mostSnippets))
+        )
     }
 
-    /// Reciprocal rank fusion: a memory that several searches rank high comes first.
-    private func merged(_ rankings: [[Memory]]) -> [Memory] {
-        var scores: [Int: Double] = [:]
-        var memories: [Int: Memory] = [:]
-        for ranking in rankings {
-            for (rank, memory) in ranking.enumerated() {
-                scores[memory.id, default: 0] += 1 / (Self.rankOffset + Double(rank))
-                memories[memory.id] = memory
-            }
-        }
-        return memories.values.sorted { (scores[$0.id]!, $0.id) > (scores[$1.id]!, $1.id) }
-    }
-
-    private func memoriesByWords(_ search: SearchWords, project: String) throws -> [Memory] {
-        guard !search.words.isEmpty else { return [] }
+    private func memories(_ search: SearchWords, project: String, sharing least: Int) throws -> [Memory] {
         let rows = try database.run(
             """
             SELECT memory.* FROM memory_words JOIN memory ON memory.id = memory_words.rowid
@@ -62,11 +44,12 @@ extension MemoryStore {
             """,
             .text(search.anyOfThem), .text(project)
         )
-        return try sharingEnoughWords(rows, with: search, in: "memory", atLeast: 2).compactMap(Memory.init)
+        return try sharingEnoughWords(rows, with: search, in: "memory", atLeast: least).compactMap(Memory.init)
     }
 
-    private func exchangesByWords(_ search: SearchWords, project: String, besides session: String?) throws -> [Recollection.Snippet] {
-        guard !search.words.isEmpty else { return [] }
+    private func snippets(
+        _ search: SearchWords, project: String, besides session: String?, sharing least: Int
+    ) throws -> [Recollection.Snippet] {
         let rows = try database.run(
             """
             SELECT exchange.*, snippet(exchange_words, 1, '', '', '…', 60) AS excerpt
@@ -76,13 +59,12 @@ extension MemoryStore {
             """,
             .text(search.anyOfThem), .text(project), .optional(session)
         )
-        // A long message shares a few words with almost anything, so it has to share more of them.
-        return try sharingEnoughWords(rows, with: search, in: "exchange", atLeast: max(2, search.words.count / 3)).compactMap { row in
+        return try sharingEnoughWords(rows, with: search, in: "exchange", atLeast: least).compactMap { row in
             Exchange(row).map { Recollection.Snippet(exchange: $0, excerpt: row["excerpt"]?.text ?? "") }
         }
     }
 
-    /// One shared word is usually a coincidence, unless the request has no other.
+    /// In a request, one shared word is usually a coincidence, unless the request has no other.
     private func sharingEnoughWords(_ rows: [Database.Row], with search: SearchWords, in table: String, atLeast: Int) throws -> [Database.Row] {
         let ids = rows.compactMap { $0["id"]?.integer }
         guard !ids.isEmpty else { return [] }
@@ -96,33 +78,6 @@ extension MemoryStore {
         }
         let needed = min(atLeast, search.words.count)
         return rows.filter { shared[$0["id"]?.integer ?? 0, default: 0] >= needed }
-    }
-
-    // MARK: Meaning
-
-    func learnMeaning(of text: String, id: Int) throws {
-        guard let vector = meaning?.vector(text) else { return }
-        let bytes = vector.withUnsafeBytes { Data($0) }
-        try database.run("INSERT OR REPLACE INTO meaning (memory, vector) VALUES (?, ?)", .integer(id), .blob(bytes))
-    }
-
-    private func memoriesByMeaning(_ request: String, project: String) throws -> [Memory] {
-        guard let wanted = meaning?.vector(String(request.prefix(500))) else { return [] }
-        let rows = try database.run(
-            """
-            SELECT memory.*, vector FROM memory JOIN meaning ON meaning.memory = memory.id
-            WHERE is_current AND (project = ? OR project IS NULL)
-            """,
-            .text(project)
-        )
-        let scored = rows.compactMap { row -> (memory: Memory, likeness: Float)? in
-            guard let memory = Memory(row), let bytes = row["vector"]?.blob else { return nil }
-            var vector = [Float](repeating: 0, count: bytes.count / MemoryLayout<Float>.size)
-            _ = vector.withUnsafeMutableBytes { bytes.copyBytes(to: $0) }
-            return (memory, Meaning.likeness(wanted, vector))
-        }
-        return scored.filter { $0.likeness >= Self.relatedLikeness }
-            .sorted { $0.likeness > $1.likeness }.prefix(Self.candidates).map(\.memory)
     }
 
     // MARK: What a session has read

@@ -26,7 +26,7 @@ func openForReading() throws -> MemoryStore { try MemoryStore(file: house.memory
 
 func search() throws {
     let folder = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
-    let found = try openForReading().recall(words, project: ProjectFolder.root(of: folder))
+    let found = try openForReading().recall(words, project: ProjectFolder.root(of: folder), isLookup: true)
     print(found.isEmpty ? "Nothing found." : MemoryStore.list(found))
 }
 

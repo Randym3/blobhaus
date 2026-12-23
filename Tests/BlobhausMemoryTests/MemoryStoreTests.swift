@@ -15,7 +15,7 @@ final class MemoryStoreTests: XCTestCase {
 
     override func tearDownWithError() throws { try FileManager.default.removeItem(at: folder) }
 
-    private func open(meaning: Meaning? = nil) throws -> MemoryStore { try MemoryStore(file: file, meaning: meaning) }
+    private func open() throws -> MemoryStore { try MemoryStore(file: file) }
 
     // MARK: Saving
 
@@ -123,14 +123,11 @@ final class MemoryStoreTests: XCTestCase {
         XCTAssertNil(try store.reminder(about: request, in: monday))
     }
 
-    func testMeaningFindsWhatWordsMiss() throws {
-        let subjects = Meaning { text in
-            [["queue", "service bus"], ["color", "palette"]].map { words in words.contains { text.lowercased().contains($0) } ? 1 : 0 }
-        }
-        let store = try open(meaning: subjects)
-        try store.hear(reply: "Remember (decision): Service Bus carries the orders.\nRemember (fact): The palette is teal.", in: monday)
-        XCTAssertEqual(try store.recall("where is the message queue", project: "/work/shop").memories.map(\.text), ["Service Bus carries the orders."])
-        XCTAssertTrue(try store.recall("lunch ideas", project: "/work/shop").isEmpty)
+    func testALookupNeedsOnlyOneSharedWord() throws {
+        let store = try open()
+        try store.hear(reply: "Remember (fact): Postmark sends the emails.", in: monday)
+        XCTAssertTrue(try store.recall("mail email newsletter", project: "/work/shop").isEmpty)
+        XCTAssertEqual(try store.recall("mail email newsletter", project: "/work/shop", isLookup: true).memories.count, 1)
     }
 
     // MARK: Reading
@@ -168,7 +165,7 @@ final class MemoryStoreTests: XCTestCase {
         XCTAssertNil(try store.memories()[0].agent, "the person wrote this version")
         try store.forget(store.memories()[0])
         XCTAssertTrue(try store.recall("zebra password mat", project: "/work/shop").memories.isEmpty)
-        let copy = try MemoryStore(file: file.appendingPathExtension("backup"), meaning: nil)
+        let copy = try MemoryStore(file: file.appendingPathExtension("backup"))
         XCTAssertTrue(try copy.memories().isEmpty)
         XCTAssertEqual(try copy.database.run("SELECT * FROM memory").count, 0)
 
@@ -194,10 +191,10 @@ final class MemoryStoreTests: XCTestCase {
 
     func testADamagedFileIsReplacedByTheLastCopy() throws {
         try open().hear(reply: "Remember (fact): Tests need Redis.", in: monday)
-        XCTAssertFalse(try MemoryStore.openRepairing(file: file, meaning: nil).wasRepaired)
+        XCTAssertFalse(try MemoryStore.openRepairing(file: file).wasRepaired)
         try Data(repeating: 7, count: 9_000).write(to: file)
         XCTAssertThrowsError(try open())
-        let opened = try MemoryStore.openRepairing(file: file, meaning: nil)
+        let opened = try MemoryStore.openRepairing(file: file)
         XCTAssertTrue(opened.wasRepaired)
         XCTAssertEqual(try opened.store.memories().map(\.text), ["Tests need Redis."])
         XCTAssertTrue(FileManager.default.fileExists(atPath: file.path + ".damaged"))
@@ -205,7 +202,7 @@ final class MemoryStoreTests: XCTestCase {
 
     func testAReaderInASandboxCanSearch() throws {
         try open().hear(reply: "Remember (fact): Tests need Redis.", in: monday)
-        let reader = try MemoryStore(file: file, isReadOnly: true, meaning: nil)
+        let reader = try MemoryStore(file: file, isReadOnly: true)
         XCTAssertEqual(try reader.recall("redis tests", project: "/work/shop").memories.count, 1)
         XCTAssertThrowsError(try reader.hear(request: "hello", in: monday))
     }
