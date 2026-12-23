@@ -4,6 +4,7 @@ import SwiftUI
 struct OfficeWindow: View {
     @ObservedObject var office: Office
     @ObservedObject var arcade: Arcade
+    @ObservedObject var board: TaskBoard
     @AppStorage(Preference.appearance) private var appearance = Appearance.dark
     @AppStorage(Preference.showsNames) private var showsNames = true
     @AppStorage(Preference.showsCode) private var showsCode = true
@@ -11,19 +12,24 @@ struct OfficeWindow: View {
 
     var body: some View {
         NavigationSplitView {
-            Sidebar(office: office, arcade: arcade).navigationSplitViewColumnWidth(min: 230, ideal: 280, max: 420)
+            Sidebar(office: office, arcade: arcade, board: board).navigationSplitViewColumnWidth(min: 230, ideal: 280, max: 420)
         } detail: {
             if arcade.isOutside {
                 QuestView(office: office, lighting: roomOptions.lighting).frame(minWidth: 560, minHeight: 420)
             } else {
-                RoomView(office: office, options: roomOptions).frame(minWidth: 560, minHeight: 420)
+                HSplitView {
+                    RoomView(office: office, options: roomOptions).frame(minWidth: 480, minHeight: 420)
+                    if let task = board.current {
+                        TaskPanel(task: task, board: board).frame(minWidth: 380, idealWidth: 460)
+                    }
+                }
             }
         }
         .onAppear { appearance.apply() }
         .onChange(of: appearance) { _, chosen in chosen.apply() }
         .sheet(item: $office.sheet) { sheet in
             switch sheet {
-            case .newAgent: NewAgentSheet(office: office)
+            case .newAgent: NewAgentSheet(office: office, board: board)
             case .addTools: AddToolsSheet(office: office)
             case .memory: MemorySheet(library: office.library)
             case .shop: ShopSheet(arcade: arcade)

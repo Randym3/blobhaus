@@ -75,7 +75,9 @@ public struct TerminalScript: Sendable {
         return (preparation + steps).joined(separator: "\n") + "\n"
     }
 
-    private static func quoted(_ text: String) -> String {
-        "'" + text.replacingOccurrences(of: "'", with: "'\\''") + "'"
-    }
+    private static func quoted(_ text: String) -> String { text.quotedForShell }
+}
+
+extension String {
+    var quotedForShell: String { "'" + replacingOccurrences(of: "'", with: "'\\''") + "'" }
 }

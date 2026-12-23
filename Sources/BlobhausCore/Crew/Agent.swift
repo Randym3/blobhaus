@@ -1,4 +1,4 @@
-public enum Provider: String, CaseIterable, Sendable {
+public enum Provider: String, CaseIterable, Codable, Sendable {
     case claude, codex, openCode
 
     public var displayName: String {

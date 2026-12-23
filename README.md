@@ -97,7 +97,27 @@ If a tool is missing, Blobhaus opens Terminal and runs its official installer. I
 
 Restart any agent that was already running. The first time it changes a settings file, Blobhaus saves a copy next to it ending in `.before-blobhaus`. Pressing Remove takes out what was added. With OpenCode 2, a blob whose session ended naps for up to half an hour before it leaves, because OpenCode keeps running in the background.
 
-Press Command-N to start an agent. It opens in Terminal, so you can talk to it there.
+## Give an agent a task
+
+Press Command-N, say what needs doing, choose the project folder, and press Start. "Whoever is free" picks the tool with the least to do, and prefers the ones with a sandbox.
+
+1. **The agent gets its own copy** of the project, including changes you haven't committed. You can keep working, and several agents can work on the same project.
+2. **You read the result** next to the room: what the agent says, and every changed file line by line. Write back if you want something different.
+3. **Keep Changes** puts the work into your project, combined with whatever you changed meanwhile. Nothing is committed, that stays your decision. **Undo** takes it out again. **Discard** deletes the copy.
+
+If you and the agent changed the same lines, nothing is saved, and you can ask the agent to combine both versions.
+
+Nobody is there to answer permission questions, so the agent works freely, but inside its copy:
+
+| | Commands can change files outside the copy | Commands can use the internet |
+| --- | --- | --- |
+| Claude Code | No, its sandbox blocks that | Only package registries and GitHub, if you allow downloads |
+| Codex | No, its sandbox blocks that | Everything, if you allow downloads |
+| OpenCode | Yes, it has no sandbox | Yes |
+
+The copy comes with `node_modules` and `.env` files. Other things that git ignores, such as build folders, are left out. Copies are in `~/.blobhaus/tasks`.
+
+"Open in Terminal" starts the agent the old way: in the project itself, in a window where you can talk to it and it asks for permission.
 
 ## How it works
 
@@ -111,6 +131,7 @@ The room is an `AsciiCanvas`, a grid of characters. The world outside is a `Pict
 - `Sources/BlobhausCore` is the office: who is at work (`Crew`), where things stand (`Room`), how blobs and roaches move (`World`), and how it all looks (`Art`). `Game` is the world outside: its `Rules`, its `Play`, and its `Art`. It has no Mac code, so it also runs and gets tested on Linux.
 - `Sources/BlobhausMemory` is the shared memory. `MemoryStore` is the only type that knows how it is stored. `Sources/blobhaus-memory` is the small program that agents run to reach it.
 - `Sources/BlobhausConnections` is the only part that knows the agents' tools: their hook formats, settings files, and commands.
+- `Sources/BlobhausTasks` runs tasks: the private copies (`WorkingCopy`), the changes to review (`Patch`), and the way from request to kept change (`TaskDesk`).
 - `Sources/Blobhaus` is the Mac window.
 
 Hook reports contain what your agent is working on. They stay in a folder only you can read, and each is deleted as soon as it is read. While the app is closed, agents write no reports, only to the memory.
@@ -132,6 +153,9 @@ The game moves in fixed steps of 1/60 second and draws 60 pictures a second, or 
 
 ## Known limits
 
+- When you quit Blobhaus, agents working on tasks stop. Their work so far is still there next time, and writing to them continues it. If Blobhaus crashes, they may go on in the background.
+- A task needs git 2.38 or newer, which Xcode 15 and its command line tools have. Submodules are empty in the copy.
+- In a big repository, choosing a subfolder keeps the agent's commands to that subfolder.
 - After you approve a Claude Code permission, the blob stays at the table until that command finishes, because Claude Code sends no "approved" event.
 - Codex hooks don't say whether a command failed, so Blobhaus looks it up in the Codex session log. That format is undocumented and could change.
 - More than eight agents working at desks have to share them.

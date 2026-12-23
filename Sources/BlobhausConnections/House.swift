@@ -13,6 +13,7 @@ public struct House: Sendable {
     public var savedGame: URL { folder.appendingPathComponent("game.json") }
     public var memory: URL { folder.appendingPathComponent("memory.sqlite") }
     var memoryProgram: URL { folder.appendingPathComponent("blobhaus-memory") }
+    public var tasks: URL { folder.appendingPathComponent("tasks") }
     var launches: URL { folder.appendingPathComponent("launches") }
     var reporter: URL { folder.appendingPathComponent("report.sh") }
     var occupant: URL { folder.appendingPathComponent("app.pid") }
@@ -20,7 +21,7 @@ public struct House: Sendable {
     /// Safe to call on every launch.
     public func open() throws {
         let ownerOnly: [FileAttributeKey: Any] = [.posixPermissions: 0o700]
-        for folder in [folder, mailbox, launches] {
+        for folder in [folder, mailbox, launches, tasks] {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true, attributes: ownerOnly)
         }
         try Data(Self.reporterScript.utf8).write(to: reporter, options: .atomic)

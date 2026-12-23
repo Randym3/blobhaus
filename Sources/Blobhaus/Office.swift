@@ -23,6 +23,8 @@ final class Office: ObservableObject {
 
     let arcade: Arcade
     let library: Library
+    /// Tasks given in this window.
+    private(set) lazy var board = TaskBoard(house: house) { [weak self] in self?.world.hear($0) }
     private var world = World(seed: .random(in: 0...UInt64.max))
     private var demo: DemoShift?
     private var lastTick = Date()
@@ -50,7 +52,7 @@ final class Office: ObservableObject {
         let now = Date()
         let step = min(now.timeIntervalSince(lastTick), Self.longestStep)
         lastTick = now
-        for event in mailbox.collect() { world.hear(event) }
+        for event in mailbox.collect().compactMap({ board.screen($0) }) { world.hear(event) }
         for event in demo?.advance(by: step) ?? [] { world.hear(event) }
         if demo?.isOver == true { demo = nil }
         world.advance(by: step)
@@ -109,7 +111,10 @@ final class Office: ObservableObject {
     private func closeHouseOnQuit() {
         NotificationCenter.default.addObserver(
             forName: NSApplication.willTerminateNotification, object: nil, queue: .main
-        ) { [house] _ in house.close() }
+        ) { [weak self, house] _ in
+            MainActor.assumeIsolated { self?.board.stopEverything() }
+            house.close()
+        }
     }
 
     private func openTerminal(_ script: TerminalScript) {

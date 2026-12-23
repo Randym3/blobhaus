@@ -10,11 +10,20 @@ public enum ProjectFolder {
             let git = place.appendingPathComponent(".git")
             var isFolder: ObjCBool = false
             if FileManager.default.fileExists(atPath: git.path, isDirectory: &isFolder) {
-                return isFolder.boolValue ? place.path : repository(ofWorktree: git) ?? place.path
+                guard isFolder.boolValue else { return repository(ofWorktree: git) ?? place.path }
+                return original(ofCopy: git) ?? place.path
             }
             place.deleteLastPathComponent()
         }
         return start.path
+    }
+
+    /// The name of a file inside .git. A task's private copy keeps the path of the real project there,
+    /// so what an agent learns in the copy is remembered for the project.
+    public static let originalMark = "blobhaus-original"
+
+    private static func original(ofCopy git: URL) -> String? {
+        try? String(contentsOf: git.appendingPathComponent(originalMark), encoding: .utf8)
     }
 
     /// In a worktree, .git is a file that says "gitdir: /path/to/repository/.git/worktrees/name".

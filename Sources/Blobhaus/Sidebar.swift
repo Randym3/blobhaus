@@ -1,16 +1,18 @@
 import BlobhausCore
+import BlobhausTasks
 import SwiftUI
 
 /// The room in words: what you can do, who is at work, and what happened lately.
 struct Sidebar: View {
     @ObservedObject var office: Office
     @ObservedObject var arcade: Arcade
+    @ObservedObject var board: TaskBoard
     @AppStorage(Preference.difficulty) private var difficulty = Difficulty.hard
 
     var body: some View {
         List(selection: $office.selected) {
             Section {
-                Button { office.sheet = .newAgent } label: { Label("New Agent", systemImage: "plus") }
+                Button { office.sheet = .newAgent } label: { Label("New Task", systemImage: "plus") }
                 Button { office.sheet = .addTools } label: { Label("Add Tools", systemImage: "person.badge.plus") }
                 Button { office.sheet = .memory } label: { Label("Memory", systemImage: "brain") }
                 Button { office.playDemo() } label: { Label("Play Demo", systemImage: "play") }
@@ -37,8 +39,18 @@ struct Sidebar: View {
             .buttonStyle(.plain)
             .selectionDisabled()
 
+            if !board.tasks.isEmpty {
+                Section("Tasks") {
+                    ForEach(board.tasks.reversed()) { task in
+                        Button { open(task) } label: { TaskRow(task: task, isOpen: board.openTask == task.id) }
+                    }
+                }
+                .buttonStyle(.plain)
+                .selectionDisabled()
+            }
+
             if office.crew.agents.isEmpty {
-                Text("Nobody is at work yet. Start an agent and a blob walks in.")
+                Text("Nobody is at work yet. Give an agent a task and a blob walks in.")
                     .foregroundStyle(.secondary)
                     .selectionDisabled()
             }
@@ -69,6 +81,13 @@ struct Sidebar: View {
         case .working: return "Working"
         case .resting: return "Done"
         }
+    }
+
+    /// Shows the task next to the room and points out its blob.
+    private func open(_ task: AgentTask) {
+        arcade.goHome()
+        board.open(task.id)
+        office.selected = task.agent.flatMap { office.crew[$0]?.id }
     }
 
     private var selectedAgent: Agent? { office.selected.flatMap { office.crew[$0] } }
@@ -105,6 +124,24 @@ private struct AgentRow: View {
         }
         .padding(.vertical, 2)
         .help(summary)
+    }
+}
+
+private struct TaskRow: View {
+    let task: AgentTask
+    let isOpen: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(task.title).fontWeight(isOpen ? .bold : .regular).lineLimit(1)
+            Text("\(task.folder.lastPathComponent), \(task.summary)")
+                .font(.caption)
+                .foregroundStyle(task.stage == .waiting ? Color.orange : .secondary)
+                .lineLimit(1)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
+        .help(task.title)
     }
 }
 

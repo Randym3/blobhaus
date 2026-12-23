@@ -6,12 +6,12 @@ struct BlobhausApp: App {
 
     var body: some Scene {
         Window("Blobhaus", id: "office") {
-            OfficeWindow(office: office, arcade: office.arcade)
+            OfficeWindow(office: office, arcade: office.arcade, board: office.board)
         }
         .defaultSize(width: 1380, height: 820)
         .commands {
             CommandGroup(replacing: .newItem) {
-                Button("New Agent…") { office.sheet = .newAgent }
+                Button("New Task…") { office.sheet = .newAgent }
                     .keyboardShortcut("n")
                 Button("Add ChatGPT, Claude, or OpenCode…") { office.sheet = .addTools }
                     .keyboardShortcut("k")
