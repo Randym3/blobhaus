@@ -4,6 +4,7 @@ import SwiftUI
 /// The room in words: what you can do, who is at work, and what happened lately.
 struct Sidebar: View {
     @ObservedObject var office: Office
+    @ObservedObject var arcade: Arcade
 
     var body: some View {
         List(selection: $office.selected) {
@@ -11,6 +12,19 @@ struct Sidebar: View {
                 Button { office.sheet = .newAgent } label: { Label("New Agent", systemImage: "plus") }
                 Button { office.sheet = .addTools } label: { Label("Add Tools", systemImage: "person.badge.plus") }
                 Button { office.playDemo() } label: { Label("Play Demo", systemImage: "play") }
+            }
+            .buttonStyle(.plain)
+            .selectionDisabled()
+
+            Section("Outside") {
+                if arcade.isOutside {
+                    Button { arcade.goHome() } label: { Label("Go Home", systemImage: "house") }
+                } else {
+                    Button { arcade.goOutside() } label: { Label("Go Outside", systemImage: "figure.walk") }
+                }
+                Button { office.sheet = .shop } label: {
+                    Label("Shop: \(arcade.wallet.gold) gold, \(arcade.wallet.credits) credits", systemImage: "cart")
+                }
             }
             .buttonStyle(.plain)
             .selectionDisabled()

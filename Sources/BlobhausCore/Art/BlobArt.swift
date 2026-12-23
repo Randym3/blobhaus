@@ -8,26 +8,28 @@ struct BlobArt {
 
     static let height = 6
 
-    let blob: Blob
+    let persona: Persona
+    let position: Position
+    let facesLeft: Bool
     let pose: Pose
     let clock: Double
     let palette: Palette
 
     func paint(on canvas: inout AsciiCanvas) {
-        let feet = blob.position.cell
+        let feet = position.cell
         canvas.darken(to: palette.shadow, columns: (feet.column - 3)...(feet.column + 3), row: feet.row + (isHopping ? 1 : 0))
-        let ball = Ball(color: blob.persona.color, halfWidth: isSquished ? 6.4 : 5.7, height: isSquished ? Self.height - 1 : Self.height)
+        let ball = Ball(color: persona.color, halfWidth: isSquished ? 6.4 : 5.7, height: isSquished ? Self.height - 1 : Self.height)
         let bottom = feet.row - (isHopping ? 1 : 0)
         ball.paint(on: &canvas, column: feet.column, bottomRow: bottom)
         paintEyes(on: &canvas, column: feet.column, row: bottom - 2)
         if pose == .reading { canvas.stamp(book, column: feet.column - 4, row: feet.row) }
-        if pose == .sweeping { canvas.stamp(broom, column: feet.column + (blob.facesLeft ? -10 : 6), row: feet.row - 3) }
+        if pose == .sweeping { canvas.stamp(broom, column: feet.column + (facesLeft ? -10 : 6), row: feet.row - 3) }
     }
 
     private func paintEyes(on canvas: inout AsciiCanvas, column: Int, row: Int) {
         let gaze: Int
         switch pose {
-        case .walking, .sweeping: gaze = blob.facesLeft ? -2 : 2
+        case .walking, .sweeping: gaze = facesLeft ? -2 : 2
         case .typing: gaze = 2
         case .standing, .reading, .chatting, .sleeping: gaze = 0
         }
@@ -44,7 +46,7 @@ struct BlobArt {
     }
 
     /// Blobs move out of step, because each counts from its own name.
-    private var beat: Int { Int(clock * 6) + blob.persona.name.count * 7 }
+    private var beat: Int { Int(clock * 6) + persona.name.count * 7 }
     private var isMoving: Bool { pose == .walking || pose == .sweeping }
     private var isSquished: Bool { (isMoving && beat % 3 == 0) || (pose == .sleeping && beat / 6 % 2 == 0) }
     private var isHopping: Bool { isMoving && beat % 3 == 1 }

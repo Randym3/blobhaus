@@ -20,7 +20,10 @@ extension World {
             layer(for: art.desk(at: corner, isBusy: typist(at: index) != nil, clock: clock))
         }
         layers += blobs.map { blob in
-            let art = BlobArt(blob: blob, pose: pose(of: blob), clock: clock, palette: palette)
+            let art = BlobArt(
+                persona: blob.persona, position: blob.position, facesLeft: blob.facesLeft,
+                pose: pose(of: blob), clock: clock, palette: palette
+            )
             return Layer(baseRow: blob.position.y) { art.paint(on: &$0) }
         }
         layers += roaches.map { roach in

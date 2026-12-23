@@ -7,7 +7,7 @@ import Combine
 @MainActor
 final class Office: ObservableObject {
     enum Sheet: String, Identifiable {
-        case newAgent, addTools
+        case newAgent, addTools, shop, enemies
         var id: String { rawValue }
     }
 
@@ -21,6 +21,7 @@ final class Office: ObservableObject {
     @Published private(set) var connected: Set<Provider> = []
     @Published private(set) var readiness: [Provider: Readiness] = [:]
 
+    let arcade: Arcade
     private var world = World(seed: .random(in: 0...UInt64.max))
     private var demo: DemoShift?
     private var lastTick = Date()
@@ -32,6 +33,7 @@ final class Office: ObservableObject {
 
     init() {
         mailbox = Mailbox(house: house)
+        arcade = Arcade(house: house)
         attempt { try house.open() }
         mailbox.throwAwayOldMail()
         refreshConnections()
@@ -40,7 +42,8 @@ final class Office: ObservableObject {
         if connected.isEmpty { sheet = .addTools }
     }
 
-    func nextFrame(_ options: RoomOptions) -> AsciiCanvas {
+    /// Called for every frame, whichever screen is showing, so agents are followed while you play.
+    func advance() {
         let now = Date()
         let step = min(now.timeIntervalSince(lastTick), Self.longestStep)
         lastTick = now
@@ -49,7 +52,13 @@ final class Office: ObservableObject {
         if demo?.isOver == true { demo = nil }
         world.advance(by: step)
         updateSidebar(now: now)
-        return world.painted(options)
+    }
+
+    func painted(_ options: RoomOptions) -> AsciiCanvas { world.painted(options) }
+
+    /// What to shout into the game when an agent waits for an answer.
+    var callForYou: String? {
+        crew.agents(.needsYou).first.map { "\($0.persona.name) needs you. Press H to go home." }
     }
 
     private func updateSidebar(now: Date) {

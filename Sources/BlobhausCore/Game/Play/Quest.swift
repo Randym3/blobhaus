@@ -1,0 +1,176 @@
+import Foundation
+
+/// One trip outside: waves of enemies on four small screens, until you go home or faint.
+public struct Quest: Sendable {
+    /// What you bring home.
+    public struct Haul: Equatable, Sendable {
+        public internal(set) var gold = 0
+        public internal(set) var defeated: [Enemy.ID: Int] = [:]
+    }
+
+    enum Stage: Equatable, Sendable {
+        case fighting
+        /// The way to the next screen is open.
+        case cleared
+        case fainted(at: Double)
+    }
+
+    /// Where feet can stand.
+    static let arena = Area(columns: 7...142, rows: 14...42)
+
+    /// Hard limits, so a long fight can never slow the computer down.
+    enum Limit {
+        static let foes = 14
+        static let shots = 40
+        static let drops = 24
+        static let effects = 48
+    }
+
+    /// The game always moves in steps of this size. Slow computers draw fewer frames but play the same game.
+    private static let step = 1.0 / 60
+    /// After a hiccup, time is dropped instead of caught up on.
+    private static let longestFrame = 0.1
+
+    public private(set) var place = Place.backlogFields
+    public internal(set) var haul = Haul()
+    /// Rises each time you get through all four places. Enemies grow with it.
+    private(set) var round = 1
+    private(set) var wave = 0
+    private(set) var stage = Stage.fighting
+    private(set) var stageBeganAt = 0.0
+    private(set) var clock = 0.0
+    private var unplayedTime = 0.0
+
+    var hero: Hero
+    var foes: [Foe] = []
+    var shots: [Shot] = []
+    var drops: [Drop] = []
+    private(set) var effects: [Effect] = []
+    var dice: Dice
+    private var foesSoFar = 0
+
+    public init(gear: Gear = Gear(), seed: UInt64 = 1) {
+        hero = Hero(gear: gear, position: Position(x: 24, y: 28))
+        dice = Dice(seed: seed)
+        sendWave()
+    }
+
+    /// True once the hero has fainted and had a moment to feel bad about it.
+    public var isOver: Bool {
+        if case .fainted(let time) = stage { return clock - time > 2.5 }
+        return false
+    }
+
+    public var hasFainted: Bool { hero.hasFainted }
+
+    /// Walking home keeps everything. Fainting costs half of the gold.
+    public var finalHaul: Haul {
+        var haul = haul
+        if hero.hasFainted { haul.gold /= 2 }
+        return haul
+    }
+
+    var strength: Double { 1 + 0.5 * Double(round - 1) }
+
+    public mutating func advance(by seconds: Double, controls: Controls) {
+        unplayedTime += min(seconds, Self.longestFrame)
+        while unplayedTime >= Self.step {
+            unplayedTime -= Self.step
+            playStep(Self.step, controls: controls)
+        }
+    }
+
+    private mutating func playStep(_ seconds: Double, controls: Controls) {
+        clock += seconds
+        effects.removeAll { $0.age(at: clock) >= 1 }
+        if case .fainted = stage { return }
+        moveHero(controls, by: seconds)
+        moveFoes(by: seconds)
+        moveShots(by: seconds)
+        collectDrops(by: seconds)
+        buryFoes()
+        if hero.hasFainted {
+            change(to: .fainted(at: clock))
+        } else if stage == .fighting, foes.isEmpty {
+            finishWave()
+        } else if stage == .cleared, hero.position.x >= Double(Self.arena.columns.upperBound) {
+            enterNextPlace()
+        }
+    }
+
+    // MARK: Waves and places
+
+    private mutating func finishWave() {
+        if wave + 1 < place.waves.count {
+            wave += 1
+            stageBeganAt = clock
+            sendWave()
+        } else {
+            hero.heal(hero.gear.health * 0.4)
+            change(to: .cleared)
+        }
+    }
+
+    private mutating func sendWave() {
+        for id in place.waves[wave] { summon(id, at: randomSpot()) }
+    }
+
+    private mutating func enterNextPlace() {
+        if let next = place.next {
+            place = next
+        } else {
+            place = .backlogFields
+            round += 1
+        }
+        wave = 0
+        shots = []
+        drops = []
+        hero.position.x = Double(Self.arena.columns.lowerBound + 6)
+        change(to: .fighting)
+        sendWave()
+    }
+
+    private mutating func change(to stage: Stage) {
+        self.stage = stage
+        stageBeganAt = clock
+    }
+
+    /// Never right next to the hero.
+    private mutating func randomSpot() -> Position {
+        let options = (0..<8).map { _ in
+            Position(Cell(column: .random(in: 30...138, using: &dice), row: .random(in: 17...41, using: &dice)))
+        }
+        return options.first { $0.distance(to: hero.position) > 45 } ?? options[0]
+    }
+
+    // MARK: Adding things, never more than the limits
+
+    mutating func summon(_ id: Enemy.ID, at position: Position) {
+        guard foes.count < Limit.foes else { return }
+        foesSoFar += 1
+        foes.append(Foe(id: foesSoFar, enemy: .named(id), position: Self.arena.keepInside(position), strength: strength, now: clock))
+    }
+
+    mutating func fire(_ shot: Shot) {
+        if shots.count < Limit.shots { shots.append(shot) }
+    }
+
+    mutating func leave(_ kind: Drop.Kind, at position: Position) {
+        if drops.count >= Limit.drops { drops.removeFirst() }
+        drops.append(Drop(kind: kind, droppedAt: clock, position: Self.arena.keepInside(position)))
+    }
+
+    mutating func show(_ kind: Effect.Kind, at position: Position) {
+        if effects.count >= Limit.effects { effects.removeFirst() }
+        effects.append(Effect(kind: kind, position: position, startedAt: clock))
+    }
+}
+
+extension Area {
+    func keepInside(_ position: Position) -> Position {
+        Position(
+            x: min(Double(columns.upperBound), max(Double(columns.lowerBound), position.x)),
+            y: min(Double(rows.upperBound), max(Double(rows.lowerBound), position.y))
+        )
+    }
+}

@@ -1,0 +1,36 @@
+/// Something flying through the air.
+struct Shot: Sendable {
+    enum Kind: Equatable, Sendable {
+        case fireball
+        case invite, brick, venom, spam, minute
+
+        var speed: Double {
+            switch self {
+            case .fireball: return 80
+            case .invite: return 30
+            case .brick: return 27
+            case .venom, .minute: return 32
+            case .spam: return 42
+            }
+        }
+
+        /// Bosses throw a ring or a fan. Everyone else throws one at a time.
+        var count: Int {
+            switch self {
+            case .brick: return 10
+            case .minute: return 12
+            case .venom: return 3
+            case .fireball, .invite, .spam: return 1
+            }
+        }
+
+        var isRing: Bool { self == .brick || self == .minute }
+    }
+
+    static let radius = 2.5
+
+    let kind: Kind
+    let heading: Heading
+    let damage: Double
+    var position: Position
+}

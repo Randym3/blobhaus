@@ -6,7 +6,7 @@ struct BlobhausApp: App {
 
     var body: some Scene {
         Window("Blobhaus", id: "office") {
-            OfficeWindow(office: office)
+            OfficeWindow(office: office, arcade: office.arcade)
         }
         .defaultSize(width: 1380, height: 820)
         .commands {
@@ -17,6 +17,18 @@ struct BlobhausApp: App {
                     .keyboardShortcut("k")
                 Button("Play Demo") { office.playDemo() }
                     .keyboardShortcut("d")
+            }
+            CommandMenu("Game") {
+                Button("Go Outside") { office.arcade.goOutside() }
+                    .keyboardShortcut("g")
+                Button("Go Home") { office.arcade.goHome() }
+                    .keyboardShortcut("h", modifiers: [.command, .shift])
+                Button("Shop…") { office.sheet = .shop }
+                    .keyboardShortcut("b")
+            }
+            CommandMenu("Admin") {
+                Button("Enemy List…") { office.sheet = .enemies }
+                    .keyboardShortcut("e")
             }
         }
 

@@ -10,6 +10,7 @@ public struct House: Sendable {
 
     var folder: URL { home.appendingPathComponent(".blobhaus") }
     var mailbox: URL { folder.appendingPathComponent("mailbox") }
+    public var savedGame: URL { folder.appendingPathComponent("game.json") }
     var launches: URL { folder.appendingPathComponent("launches") }
     var reporter: URL { folder.appendingPathComponent("report.sh") }
     var occupant: URL { folder.appendingPathComponent("app.pid") }

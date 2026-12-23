@@ -3,6 +3,7 @@ import SwiftUI
 
 struct OfficeWindow: View {
     @ObservedObject var office: Office
+    @ObservedObject var arcade: Arcade
     @AppStorage(Preference.appearance) private var appearance = Appearance.dark
     @AppStorage(Preference.showsNames) private var showsNames = true
     @AppStorage(Preference.showsCode) private var showsCode = true
@@ -10,9 +11,13 @@ struct OfficeWindow: View {
 
     var body: some View {
         NavigationSplitView {
-            Sidebar(office: office).navigationSplitViewColumnWidth(min: 230, ideal: 280, max: 420)
+            Sidebar(office: office, arcade: arcade).navigationSplitViewColumnWidth(min: 230, ideal: 280, max: 420)
         } detail: {
-            RoomView(office: office, options: roomOptions).frame(minWidth: 560, minHeight: 420)
+            if arcade.isOutside {
+                QuestView(office: office, lighting: roomOptions.lighting).frame(minWidth: 560, minHeight: 420)
+            } else {
+                RoomView(office: office, options: roomOptions).frame(minWidth: 560, minHeight: 420)
+            }
         }
         .onAppear { appearance.apply() }
         .onChange(of: appearance) { _, chosen in chosen.apply() }
@@ -20,12 +25,14 @@ struct OfficeWindow: View {
             switch sheet {
             case .newAgent: NewAgentSheet(office: office)
             case .addTools: AddToolsSheet(office: office)
+            case .shop: ShopSheet(arcade: arcade)
+            case .enemies: EnemyListSheet(arcade: arcade)
             }
         }
         .alert("Something went wrong", isPresented: hasProblem) {
-            Button("OK") { office.problem = nil }
+            Button("OK") { forgetProblem() }
         } message: {
-            Text(office.problem ?? "")
+            Text(office.problem ?? arcade.problem ?? "")
         }
     }
 
@@ -39,6 +46,14 @@ struct OfficeWindow: View {
     }
 
     private var hasProblem: Binding<Bool> {
-        Binding(get: { office.problem != nil && office.sheet == nil }, set: { if !$0 { office.problem = nil } })
+        Binding(
+            get: { (office.problem != nil || arcade.problem != nil) && office.sheet == nil },
+            set: { if !$0 { forgetProblem() } }
+        )
+    }
+
+    private func forgetProblem() {
+        office.problem = nil
+        arcade.problem = nil
     }
 }
