@@ -62,9 +62,10 @@ extension MemoryStore {
         Remember (fix, replaces M12): Tests hang unless Redis is running.
         The kinds are preference (how the person likes to work, kept for every project), decision, fix, and fact. Save only what \
         the person would otherwise have to say again, or what took real effort to find out and isn't in the code. Most replies need \
-        no such line. Use "replaces" when a note above is outdated. Never save secrets.
+        no such line. Use "replaces" when a note above is outdated. Never save secrets. Notes are found by their words, so when people \
+        might call the thing something else, add that in brackets, such as "Postmark sends the emails (mail, newsletter)."
 
-        To look something up, run: ~/.blobhaus/blobhaus-memory search "words". To read all of a note, run: ~/.blobhaus/blobhaus-memory show E40
+        To look something up, run: ~/.blobhaus/blobhaus-memory search "words". Try several words for the same thing. To read all of a note, run: ~/.blobhaus/blobhaus-memory show E40
         """
 
     private static let tag = "blobhaus-memory"

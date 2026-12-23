@@ -10,16 +10,14 @@ import Foundation
 public final class MemoryStore {
     let file: URL
     let database: Database
-    let meaning: Meaning?
     let now: () -> Date
 
     /// Longer messages are mostly pasted logs.
     private static let mostCharactersPerMessage = 12_000
 
-    public init(file: URL, isReadOnly: Bool = false, meaning: Meaning? = .onThisMac, now: @escaping () -> Date = Date.init) throws {
+    public init(file: URL, isReadOnly: Bool = false, now: @escaping () -> Date = Date.init) throws {
         self.file = file
         database = try Database(file: file, isReadOnly: isReadOnly)
-        self.meaning = meaning
         self.now = now
         if !isReadOnly { try MemorySchema.prepare(database) }
     }
@@ -96,7 +94,6 @@ public final class MemoryStore {
             .integer(isPinned ? 1 : 0), .real(now().timeIntervalSince1970)
         ).first
         guard let id = row?["id"]?.integer else { throw DatabaseError(message: "a memory wasn't saved", isDamage: false) }
-        try learnMeaning(of: text, id: id)
         return id
     }
 

@@ -30,7 +30,7 @@ Agents save a memory by ending a reply with a line such as `Remember (decision):
 
 Command-Y shows every memory, so you can pin, change, or delete it. The switch there turns the memory off for all agents.
 
-Search works by words (SQLite's full-text search) and by meaning (Apple's sentence model, English only), and merges both rankings. Past exchanges are searched by words only.
+Search works by words, with SQLite's full-text search. It doesn't know that "mail" and "email" mean the same, so agents are told to add other names for a thing when they save it, and to try several words when they look something up. Apple's built-in sentence model was tried for searching by meaning, but it ranked wrong memories above right ones.
 
 **Privacy.** The memory is one file on your Mac, `~/.blobhaus/memory.sqlite`, with a daily copy next to it. Blobhaus sends it nowhere, but what an agent is shown goes to that agent's model, like the rest of its conversation. Something you told Claude Code can therefore reach OpenAI through Codex. Common kinds of keys and passwords are removed before anything is saved, though no filter catches all of them. It keeps saving while the app is closed.
 

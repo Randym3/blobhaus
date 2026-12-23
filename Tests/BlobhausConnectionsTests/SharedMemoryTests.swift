@@ -19,7 +19,7 @@ final class SharedMemoryTests: XCTestCase {
     private func answer(_ event: String, from provider: Provider, session: String, _ details: [String: Any] = [:]) throws -> String {
         let fields: [String: Any] = ["hook_event_name": event, "session_id": session, "cwd": home.path]
         let payload = try JSONSerialization.data(withJSONObject: fields.merging(details) { $1 })
-        return try MemoryKeeper(store: MemoryStore(file: house.memory, meaning: nil)).answer(payload, from: provider)
+        return try MemoryKeeper(store: MemoryStore(file: house.memory)).answer(payload, from: provider)
     }
 
     private func context(_ answer: String) throws -> String? {
@@ -41,12 +41,12 @@ final class SharedMemoryTests: XCTestCase {
         XCTAssertEqual(try answer("SessionStart", from: .claude, session: "a", ["agent_id": "helper"]), "{}")
         _ = try answer("Stop", from: .claude, session: "a", ["agent_id": "helper", "last_assistant_message": "Remember (fact): Hm."])
         _ = try answer("UserPromptSubmit", from: .claude, session: "a", ["prompt": "<task-notification>Remember: hm.</task-notification>"])
-        XCTAssertTrue(try MemoryStore(file: house.memory, meaning: nil).memories().isEmpty)
+        XCTAssertTrue(try MemoryStore(file: house.memory).memories().isEmpty)
     }
 
     func testOtherStepsGetAnEmptyAnswer() throws {
         XCTAssertEqual(try answer("PreToolUse", from: .codex, session: "a", ["tool_name": "Bash"]), "{}")
-        XCTAssertEqual(try MemoryKeeper(store: MemoryStore(file: house.memory, meaning: nil)).answer(Data("oops".utf8), from: .claude), "{}")
+        XCTAssertEqual(try MemoryKeeper(store: MemoryStore(file: house.memory)).answer(Data("oops".utf8), from: .claude), "{}")
     }
 
     // MARK: The script that agents run
@@ -98,6 +98,6 @@ final class SharedMemoryTests: XCTestCase {
         try house.stopRemembering()
         XCTAssertFalse(house.remembers)
         XCTAssertEqual(try report(stop, memoryProgram: nil), "{}\n")
-        XCTAssertEqual(try MemoryStore(file: house.memory, meaning: nil).memories().count, 1)
+        XCTAssertEqual(try MemoryStore(file: house.memory).memories().count, 1)
     }
 }
