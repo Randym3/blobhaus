@@ -12,7 +12,7 @@ struct OfficeWindow: View {
         NavigationSplitView {
             Sidebar(office: office).navigationSplitViewColumnWidth(min: 230, ideal: 280, max: 420)
         } detail: {
-            RoomView(office: office, options: stageOptions).frame(minWidth: 560, minHeight: 420)
+            RoomView(office: office, options: roomOptions).frame(minWidth: 560, minHeight: 420)
         }
         .onAppear { appearance.apply() }
         .onChange(of: appearance) { _, chosen in chosen.apply() }
@@ -29,8 +29,8 @@ struct OfficeWindow: View {
         }
     }
 
-    private var stageOptions: StageOptions {
-        var options = StageOptions()
+    private var roomOptions: RoomOptions {
+        var options = RoomOptions()
         options.lighting = colorScheme == .dark ? .night : .day
         options.showsNames = showsNames
         options.showsCode = showsCode

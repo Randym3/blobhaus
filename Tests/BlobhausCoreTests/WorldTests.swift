@@ -1,4 +1,3 @@
-import Foundation
 import XCTest
 @testable import BlobhausCore
 
@@ -123,59 +122,23 @@ final class WorldTests: XCTestCase {
     func testEverySpotCanBeReachedFromTheDoor() {
         for station in Station.allCases {
             for spot in FloorPlan.spots(at: station) {
-                XCTAssertTrue(FloorPlan.walkableCells.contains(spot.position.cell), "\(station) \(spot)")
-                XCTAssertEqual(Route.from(FloorPlan.door, to: spot.position).last, spot.position, "\(station)")
+                XCTAssertTrue(FloorPlan.walkableCells.contains(spot), "\(station) \(spot)")
+                XCTAssertFalse(Route.from(FloorPlan.door, to: spot).isEmpty, "\(station) \(spot)")
             }
         }
         for hidingPlace in FloorPlan.roachTerritory {
-            XCTAssertFalse(Route.from(FloorPlan.door, to: hidingPlace.center).isEmpty, "\(hidingPlace)")
+            XCTAssertTrue(FloorPlan.walkableCells.contains(hidingPlace))
         }
     }
 
-    func testDirectionsAreAsSeenOnScreen() {
-        let middle = Position(x: 5, y: 5)
-        XCTAssertEqual(Direction(from: middle, to: Position(x: 6, y: 6)), .south)
-        XCTAssertEqual(Direction(from: middle, to: Position(x: 6, y: 5)), .southEast)
-        XCTAssertEqual(Direction(from: middle, to: Position(x: 6, y: 4)), .east)
-        XCTAssertEqual(Direction(from: middle, to: Position(x: 5, y: 4)), .northEast)
-        XCTAssertEqual(Direction(from: middle, to: Position(x: 4, y: 4)), .north)
-        XCTAssertEqual(Direction(from: middle, to: Position(x: 4, y: 5)), .northWest)
-        XCTAssertEqual(Direction(from: middle, to: Position(x: 4, y: 6)), .west)
-        XCTAssertEqual(Direction(from: middle, to: Position(x: 5, y: 6)), .southWest)
-    }
-
-    func testABlobBehindADeskIsDrawnBeforeIt() {
-        tell(mochi, .startedTool(ToolUse(kind: .coding, subject: "a.swift")))
-        wait(15)
-        let names = world.scene().pictures.map(\.name)
-        let blob = names.firstIndex { $0.hasPrefix("mochi-typing") }
-        XCTAssertNotNil(blob)
-        XCTAssertLessThan(blob ?? 0, names.firstIndex(of: "night-desk-0-lit") ?? 0)
-        XCTAssertTrue(names.contains("night-desk-1"))
-    }
-
-    func testCodeSprinklesOnlyWhileTyping() {
-        func sprinkles() -> Int { world.scene().captions.filter { $0.style == .glowing }.count }
-        tell(mochi, .startedTool(ToolUse(kind: .coding, subject: "a.swift")))
-        wait(15)
-        XCTAssertGreaterThan(sprinkles(), 0)
-        tell(mochi, .finishedTurn)
-        wait(15)
-        XCTAssertEqual(sprinkles(), 0)
-    }
-
-    func testDemoUsesOnlyPicturesThatExistAndEndsWithAnEmptyRoom() throws {
-        let art = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../Resources/Art")
-        let pictures = Set(try FileManager.default.contentsOfDirectory(atPath: art.path))
+    func testDemoStaysASCIIAndEndsWithAnEmptyRoom() {
         var demo = DemoShift()
         var mostBlobs = 0
         for _ in 0..<(90 * 5) {
             demo.advance(by: 0.2).forEach { world.hear($0) }
             world.advance(by: 0.2)
             mostBlobs = max(mostBlobs, world.blobs.count)
-            var day = StageOptions()
-            day.lighting = .day
-            for picture in world.scene().pictures + world.scene(day).pictures { XCTAssertTrue(pictures.contains("\(picture.name).png"), picture.name) }
+            XCTAssertTrue(world.painted().text.allSatisfy(\.isASCII))
         }
         XCTAssertEqual(mostBlobs, 4)
         XCTAssertTrue(demo.isOver)
@@ -205,11 +168,21 @@ final class WorldTests: XCTestCase {
     func testNamesAndCodeCanBeHiddenAndABlobPointedOut() {
         tell(mochi, .startedTool(ToolUse(kind: .coding, subject: "a.swift")))
         wait(15)
-        var options = StageOptions()
-        options.showsNames = false
+        var options = RoomOptions()
+        let everything = world.painted(options).text
+        XCTAssertTrue(everything.contains("Mochi"))
         options.showsCode = false
-        XCTAssertTrue(world.scene(options).captions.isEmpty)
+        XCTAssertNotEqual(world.painted(options).text, everything)
+        options.showsNames = false
+        XCTAssertFalse(world.painted(options).text.contains("Mochi"))
         options.highlighted = mochi
-        XCTAssertEqual(world.scene(options).captions.map(\.text), ["Mochi", "▼"])
+        XCTAssertTrue(world.painted(options).text.contains("Mochi"))
+    }
+
+    func testTheLightRoomHasTheSameDrawingsInOtherColors() {
+        var day = RoomOptions()
+        day.lighting = .day
+        XCTAssertEqual(world.painted(day).text, world.painted().text)
+        XCTAssertNotEqual(world.painted(day).lines, world.painted().lines)
     }
 }

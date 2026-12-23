@@ -13,5 +13,5 @@ struct Roach: Identifiable, Sendable {
     var position: Position
     var target: Position
     var pausedUntil = 0.0
-    var facing = Direction.south
+    var facesLeft = false
 }

@@ -40,7 +40,7 @@ final class Office: ObservableObject {
         if connected.isEmpty { sheet = .addTools }
     }
 
-    func nextFrame(_ options: StageOptions) -> StageScene {
+    func nextFrame(_ options: RoomOptions) -> AsciiCanvas {
         let now = Date()
         let step = min(now.timeIntervalSince(lastTick), Self.longestStep)
         lastTick = now
@@ -49,7 +49,7 @@ final class Office: ObservableObject {
         if demo?.isOver == true { demo = nil }
         world.advance(by: step)
         updateSidebar(now: now)
-        return world.scene(options)
+        return world.painted(options)
     }
 
     private func updateSidebar(now: Date) {

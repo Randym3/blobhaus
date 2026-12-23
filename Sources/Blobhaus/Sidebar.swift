@@ -103,14 +103,27 @@ private struct LogRow: View {
     }
 }
 
+/// A blob as small as text allows.
 private struct Portrait: View {
     let persona: Persona
     let size: CGFloat
 
     var body: some View {
-        if let picture = ArtLibrary.shared.portrait(of: persona) {
-            Image(decorative: picture, scale: 1).resizable().frame(width: size, height: size)
+        ZStack {
+            Circle().fill(Color(persona.color))
+            HStack(spacing: size * 0.16) {
+                ForEach(0..<2, id: \.self) { _ in
+                    Capsule().fill(Color.black).frame(width: size * 0.12, height: size * 0.3)
+                }
+            }
         }
+        .frame(width: size, height: size)
+    }
+}
+
+private extension Color {
+    init(_ ink: Ink) {
+        self.init(red: Double(ink.red) / 255, green: Double(ink.green) / 255, blue: Double(ink.blue) / 255)
     }
 }
 

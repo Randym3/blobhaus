@@ -1,6 +1,6 @@
 import Foundation
 
-/// The room in motion. Feed it events, advance the clock, and draw its scene.
+/// The room in motion. Feed it events, advance the clock, and paint it.
 public struct World: Sendable {
     public private(set) var crew = Crew()
     private(set) var blobs: [Blob] = []
@@ -8,11 +8,10 @@ public struct World: Sendable {
     private(set) var clock = 0.0
     private var dice: Dice
 
-    /// Meters per second.
     private enum Pace {
-        static let walking = 2.6
-        static let hunting = 3.2
-        static let roach = 3.6
+        static let walking = 24.0
+        static let hunting = 30.0
+        static let roach = 34.0
     }
     private enum Pause {
         static let betweenTrips = 1.5
@@ -20,8 +19,8 @@ public struct World: Sendable {
         static let betweenChaseTurns = 0.4
         static let splat = 1.6
     }
-    private static let swattingDistance = 0.8
-    private static let scareDistance = 1.7
+    private static let swattingDistance = 7.0
+    private static let scareDistance = 14.0
 
     public init(seed: UInt64 = 1) {
         dice = Dice(seed: seed)
@@ -45,7 +44,7 @@ public struct World: Sendable {
     private mutating func welcomeNewBlobs() {
         for agent in crew.agents where !blobs.contains(where: { $0.id == agent.id }) {
             var blob = Blob(id: agent.id, persona: agent.persona)
-            if let parent = blobs.first(where: { $0.id == agent.parent }) { blob.position = parent.position.cell.center }
+            if let parent = blobs.first(where: { $0.id == agent.parent }) { blob.position = Position(parent.position.cell) }
             blobs.append(blob)
         }
     }
@@ -55,7 +54,7 @@ public struct World: Sendable {
         let destination = nextDestination(for: blob)
         let isReadyToLeave = destination != blob.destination && isFree(blob, toLeaveFor: destination)
         if isReadyToLeave || hasLostItsPrey(blob) {
-            blob.head(to: destination, at: spot(for: destination), now: clock)
+            blob.head(to: destination, at: cell(of: destination), now: clock)
         }
         if case .roach = blob.destination {
             blob.walk(Pace.hunting * seconds, now: clock)
@@ -102,22 +101,21 @@ public struct World: Sendable {
         return clock - blob.routedAt >= Pause.betweenChaseTurns
     }
 
-    private func spot(for destination: Blob.Destination) -> Spot {
+    private func cell(of destination: Blob.Destination) -> Cell {
         switch destination {
         case .door:
-            return Spot(position: FloorPlan.door, facing: .northWest)
+            return FloorPlan.door
         case .spot(let station, let index):
             return FloorPlan.spots(at: station)[index]
         case .roach(let id):
-            let position = roaches.first { $0.id == id }?.position ?? FloorPlan.door
-            return Spot(position: position, facing: .south)
+            return roaches.first { $0.id == id }?.position.cell ?? FloorPlan.door
         }
     }
 
     private mutating func releaseNewRoaches() {
         for agent in crew.agents {
             for bug in agent.bugs where !roaches.contains(where: { $0.id == bug.id }) {
-                let start = FloorPlan.roachTerritory.randomElement(using: &dice)!.center
+                let start = Position(FloorPlan.roachTerritory.randomElement(using: &dice)!)
                 roaches.append(Roach(id: bug.id, owner: agent.id, position: start, target: start))
             }
         }
@@ -134,14 +132,14 @@ public struct World: Sendable {
         if roach.position == roach.target && (isScared || clock >= roach.pausedUntil) {
             roach.target = nextHidingPlace(for: roach)
             roach.pausedUntil = clock + Double.random(in: 1...3, using: &dice)
-            roach.facing = Direction(from: roach.position, to: roach.target)
+            roach.facesLeft = roach.target.x < roach.position.x
         }
         roach.position = roach.position.moved(toward: roach.target, by: Pace.roach * seconds)
         return roach
     }
 
     private mutating func nextHidingPlace(for roach: Roach) -> Position {
-        let options = (0..<6).map { _ in FloorPlan.roachTerritory.randomElement(using: &dice)!.center }
+        let options = (0..<6).map { _ in Position(FloorPlan.roachTerritory.randomElement(using: &dice)!) }
         func distanceToNearestBlob(_ place: Position) -> Double {
             blobs.map { $0.position.distance(to: place) }.min() ?? 0
         }
