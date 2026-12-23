@@ -16,6 +16,24 @@ Every blob is the same ball with two eyes, with its own name and color. Code spr
 
 The sidebar says the same in words: who needs you, who is working on what, and what happened lately. Pick an agent there to point out its blob and see only its steps. At the bottom are Settings and the switch between the dark room and the light one.
 
+## Memory
+
+Your agents share one memory. What Claude Code learns today, Codex and OpenCode know tomorrow. It has three tiers:
+
+| Tier | What it holds | When an agent sees it |
+| --- | --- | --- |
+| Brief | One short page: the most useful memories, and how the last sessions ended | When it starts, and again after its context was compacted |
+| Memories | One preference, decision, fix, or fact each | In the brief, or with a request that they fit |
+| Exchanges | What you asked and how the agent answered, word for word | With a request that they fit, or when it looks one up |
+
+Agents save a memory by ending a reply with a line such as `Remember (decision): Prices are stored in cents.` You can do the same: start a line with `Remember:`. A newer memory can replace an older one, and the old wording is kept as history. Preferences hold for every project. Everything else stays with its repository, including its subfolders and worktrees.
+
+Command-Y shows every memory, so you can pin, change, or delete it. The switch there turns the memory off for all agents.
+
+Search works by words (SQLite's full-text search) and by meaning (Apple's sentence model, English only), and merges both rankings. Past exchanges are searched by words only.
+
+**Privacy.** The memory is one file on your Mac, `~/.blobhaus/memory.sqlite`, with a daily copy next to it. Blobhaus sends it nowhere, but what an agent is shown goes to that agent's model, like the rest of its conversation. Something you told Claude Code can therefore reach OpenAI through Codex. Common kinds of keys and passwords are removed before anything is saved, though no filter catches all of them. It keeps saving while the app is closed.
+
 ## Go outside
 
 Press Command-G and Mochi walks out the front door with a sword. Outside are four small screens: Backlog Fields, Legacy Woods, Dependency Swamp, and Production Cave. Each has two waves of enemies and a boss, all of them things that make a software engineer's life hard. [ENEMIES.md](ENEMIES.md) lists all of them. So does Admin > Enemy List in the app.
@@ -72,14 +90,15 @@ agent's hook -> ~/.blobhaus/mailbox -> HookReport -> AgentEvent -> World -> Asci
 ```
 
 - `Sources/BlobhausCore` is the office: who is at work (`Crew`), where things stand (`Room`), how blobs and roaches move (`World`), and how it all looks (`Art`). `Game` is the world outside: its `Rules`, its `Play`, and its `Art`. It has no Mac code, so it also runs and gets tested on Linux.
+- `Sources/BlobhausMemory` is the shared memory. `MemoryStore` is the only type that knows how it is stored. `Sources/blobhaus-memory` is the small program that agents run to reach it.
 - `Sources/BlobhausConnections` is the only part that knows the agents' tools: their hook formats, settings files, and commands.
 - `Sources/Blobhaus` is the Mac window.
 
-Hook reports contain what your agent is working on. They stay in a folder only you can read, and each is deleted as soon as it is read. Agents write nothing while the app is closed.
+Hook reports contain what your agent is working on. They stay in a folder only you can read, and each is deleted as soon as it is read. While the app is closed, agents write no reports, only to the memory.
 
 To change the look, edit the drawings in `Sources/BlobhausCore/Art`. Every color of the dark room and the light one is in `Palette.swift`. To change names and blob colors, edit `Persona.swift`. To move furniture, edit `FloorPlan.swift`. The tests check that every seat can still be reached.
 
-The tests need the full Xcode app.
+The tests need the full Xcode app, or Linux with Swift, `libsqlite3-dev` and `zsh`.
 
 ```sh
 swift test
@@ -97,4 +116,5 @@ The game moves in fixed steps of 1/60 second and draws 30 pictures a second, the
 - After you approve a Claude Code permission, the blob stays at the table until that command finishes, because Claude Code sends no "approved" event.
 - Codex hooks don't say whether a command failed, so Blobhaus looks it up in the Codex session log. That format is undocumented and could change.
 - More than eight agents working at desks have to share them.
+- Whether a memory gets saved is up to the agent. If it forgets, the exchange can still be found by its words.
 - An agent that goes silent for 30 minutes leaves. It comes back with its next step.

@@ -11,6 +11,7 @@ struct Sidebar: View {
             Section {
                 Button { office.sheet = .newAgent } label: { Label("New Agent", systemImage: "plus") }
                 Button { office.sheet = .addTools } label: { Label("Add Tools", systemImage: "person.badge.plus") }
+                Button { office.sheet = .memory } label: { Label("Memory", systemImage: "brain") }
                 Button { office.playDemo() } label: { Label("Play Demo", systemImage: "play") }
             }
             .buttonStyle(.plain)

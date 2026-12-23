@@ -4,8 +4,8 @@ import Foundation
 /// One hook payload. Claude Code and Codex share these field names, and the OpenCode plugin copies them.
 struct HookReport {
     private let fields: [String: Any]
-    private let name: String
-    private let session: String
+    let name: String
+    let session: String
 
     init?(_ json: Data) {
         guard let fields = try? JSONSerialization.jsonObject(with: json) as? [String: Any],
@@ -21,9 +21,20 @@ struct HookReport {
         guard let happening = happening(for: provider) else { return nil }
         let main = AgentID(provider: provider, session: session)
         let helper = text("agent_id").map { AgentID(provider: provider, session: $0) }
-        let folder = URL(fileURLWithPath: text("cwd") ?? "/").lastPathComponent
-        return AgentEvent(agent: helper ?? main, parent: helper == nil ? nil : main, project: folder, happening: happening)
+        let project = folder?.lastPathComponent ?? "/"
+        return AgentEvent(agent: helper ?? main, parent: helper == nil ? nil : main, project: project, happening: happening)
     }
+
+    var folder: URL? { text("cwd").map { URL(fileURLWithPath: $0) } }
+    var isFromHelper: Bool { text("agent_id") != nil }
+
+    /// What the person typed. Nil when it was a helper reporting in.
+    var request: String? { isHelperReportingIn ? nil : text("prompt") }
+
+    /// The agent's last words in this turn.
+    var reply: String? { text("last_assistant_message").flatMap { $0.isEmpty ? nil : $0 } }
+
+    private var isHelperReportingIn: Bool { text("prompt")?.hasPrefix("<task-notification>") == true }
 
     private func happening(for provider: Provider) -> Happening? {
         switch name {
@@ -31,9 +42,7 @@ struct HookReport {
             let isMidTask = text("source") == "compact"
             return isMidTask ? nil : .arrived
         case "SubagentStart": return .arrived
-        case "UserPromptSubmit":
-            let isHelperReportingIn = text("prompt")?.hasPrefix("<task-notification>") == true
-            return isHelperReportingIn ? .resumedTask : .gotNewTask
+        case "UserPromptSubmit": return isHelperReportingIn ? .resumedTask : .gotNewTask
         case "PermissionReplied": return .resumedTask
         case "PreToolUse": return .startedTool(tool)
         case "PostToolUse": return hasCodexCommandFailed(provider) ? failure : .finishedTool(tool)

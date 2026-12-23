@@ -7,7 +7,7 @@ import Combine
 @MainActor
 final class Office: ObservableObject {
     enum Sheet: String, Identifiable {
-        case newAgent, addTools, shop, enemies
+        case newAgent, addTools, memory, shop, enemies
         var id: String { rawValue }
     }
 
@@ -22,6 +22,7 @@ final class Office: ObservableObject {
     @Published private(set) var readiness: [Provider: Readiness] = [:]
 
     let arcade: Arcade
+    let library: Library
     private var world = World(seed: .random(in: 0...UInt64.max))
     private var demo: DemoShift?
     private var lastTick = Date()
@@ -34,7 +35,9 @@ final class Office: ObservableObject {
     init() {
         mailbox = Mailbox(house: house)
         arcade = Arcade(house: house)
+        library = Library(house: house)
         attempt { try house.open() }
+        library.open()
         mailbox.throwAwayOldMail()
         refreshConnections()
         for provider in connected { attempt { try connection(to: provider).turnOn() } }

@@ -15,6 +15,8 @@ struct BlobhausApp: App {
                     .keyboardShortcut("n")
                 Button("Add ChatGPT, Claude, or OpenCode…") { office.sheet = .addTools }
                     .keyboardShortcut("k")
+                Button("Memory…") { office.sheet = .memory }
+                    .keyboardShortcut("y")
                 Button("Play Demo") { office.playDemo() }
                     .keyboardShortcut("d")
             }
