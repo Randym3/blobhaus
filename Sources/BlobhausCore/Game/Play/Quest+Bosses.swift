@@ -37,7 +37,6 @@ extension Quest {
         guard difficulty.bossesRally, foe.enemy.isBoss, !foe.hasRallied, foe.health > 0, foe.health < foe.maxHealth / 2 else { return }
         foes[index].hasRallied = true
         foes[index].shield.restore()
-        show(.number("not done yet", .pain), at: Position(x: foe.position.x, y: foe.position.y - 12))
         camera.shake(0.7)
     }
 }

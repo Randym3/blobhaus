@@ -18,7 +18,7 @@ The sidebar says the same in words: who needs you, who is working on what, and w
 
 ## Go outside
 
-Press Command-G and Mochi walks out the front door with a revolver and a sword. Outside are four small screens: Backlog Fields, Legacy Woods, Dependency Swamp, and Production Cave. Each has two waves of enemies and a boss, all of them things that make a software engineer's life hard. [ENEMIES.md](ENEMIES.md) lists all of them. So does Admin > Enemy List in the app.
+Press Command-G and Mochi walks out the front door with a revolver and a sword. Outside are four small screens: Backlog Fields, Legacy Woods, Dependency Swamp, and Production Cave. Each has two waves of enemies and a boss, all of them things that make a software engineer's life hard. The game itself never names them, so players get to work out the jokes. [ENEMIES.md](ENEMIES.md) says who is who. So does Admin > Enemy List in the app.
 
 | Key | What it does |
 | --- | --- |

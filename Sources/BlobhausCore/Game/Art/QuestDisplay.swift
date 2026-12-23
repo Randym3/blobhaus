@@ -1,6 +1,7 @@
 import Foundation
 
 /// The numbers at the top, the keys at the bottom, and the announcements in between.
+/// It never names an enemy or a place. The drawings are the joke, and players get to work it out.
 struct QuestDisplay {
     let quest: Quest
     let columns: Double
@@ -25,7 +26,7 @@ struct QuestDisplay {
         brush.write(quest.difficulty.name.uppercased(), left: 102, y: 0.8, quest.difficulty == .hard ? tone.danger : tone.gray(0.5))
         let isLastWave = quest.wave == quest.place.waves.count - 1
         let wave = isLastWave ? "BOSS" : "wave \(quest.wave + 1) of \(quest.place.waves.count)"
-        let title = "\(quest.place.name)  \(wave)" + (quest.round > 1 ? "  round \(quest.round)" : "")
+        let title = "Level \(quest.place.number)  \(wave)" + (quest.round > 1 ? "  round \(quest.round)" : "")
         brush.write(title, left: columns - Double(title.count) - 2, y: 0.8, tone.gray(0.8))
     }
 
@@ -75,7 +76,6 @@ struct QuestDisplay {
             let shielded = Int((boss.shield.left / boss.shield.full * Double(width)).rounded(.up))
             brush.write(String(repeating: "=", count: shielded), left: left, y: rows - 2.2, brush.tone.shield)
         }
-        paintLine(boss.enemy.name.uppercased(), y: rows - 4.2, brush.tone.gray(1), with: &brush)
         brush.write(String(repeating: "|", count: filled), left: left, y: rows - 3, brush.tone.danger)
         brush.write(String(repeating: ".", count: width - filled), left: left + Double(filled), y: rows - 3, brush.tone.gray(0.35))
     }
@@ -86,12 +86,12 @@ struct QuestDisplay {
         switch quest.stage {
         case .fighting:
             guard age < 1.8 else { return }
-            if quest.wave == quest.place.waves.count - 1, let boss = quest.foes.first(where: \.enemy.isBoss)?.enemy {
-                announce(boss.name, boss.story, tone.danger, age, with: &brush)
+            if quest.wave == quest.place.waves.count - 1, quest.foes.contains(where: \.enemy.isBoss) {
+                announce("Boss", bossHint, tone.danger, age, with: &brush)
             } else if quest.foes.contains(where: \.enemy.isHacker) {
-                announce("HACKERS", hackerHint, tone.hacker, age, with: &brush)
+                announce("Wave \(quest.wave + 1)", gunfightHint, tone.gray(1), age, with: &brush)
             } else if quest.wave == 0 {
-                announce(quest.place.name, "Clear 3 waves to open the way.", tone.gray(1), age, with: &brush)
+                announce("Level \(quest.place.number)", "Clear 3 waves to open the way.", tone.gray(1), age, with: &brush)
             } else {
                 announce("Wave \(quest.wave + 1)", "Here they come.", tone.gray(1), age, with: &brush)
             }
@@ -106,7 +106,11 @@ struct QuestDisplay {
         }
     }
 
-    private var hackerHint: String {
+    private var bossHint: String {
+        quest.difficulty.bossesRush ? "Stay out of the red lane." : "The last one here."
+    }
+
+    private var gunfightHint: String {
         quest.foes.contains { $0.shield.isUp } ? "Break the blue shields first. The sword does it twice as fast." : "They hide and shoot. So can you."
     }
 

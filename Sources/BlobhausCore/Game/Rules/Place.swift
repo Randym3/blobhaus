@@ -11,6 +11,9 @@ public enum Place: String, CaseIterable, Codable, Sendable {
         }
     }
 
+    /// What players see instead of the name.
+    var number: Int { Place.allCases.firstIndex(of: self)! + 1 }
+
     /// Who comes at you, wave by wave. The boss is always last.
     var waves: [[Enemy.ID]] {
         switch self {

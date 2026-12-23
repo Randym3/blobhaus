@@ -135,6 +135,18 @@ final class QuestTests: XCTestCase {
         XCTAssertLessThan(quest.hero.aim.y, -0.5)
     }
 
+    func testTheScreenNeverExplainsTheJoke() {
+        let secrets = Enemy.all.map(\.name) + Place.allCases.map(\.name) + ["hacker"]
+        _ = play(gear: fullGear(level: 5), on: .easy, seed: 2, minutes: 2) { quest in
+            guard quest.clock - quest.stageBeganAt < 0.1 else { return }
+            let words = quest.painted().front.marks.map { mark -> String in
+                guard case .letters(let letters) = mark else { return "" }
+                return String(decoding: letters.map(\.code), as: UTF8.self)
+            }.joined().lowercased()
+            for secret in secrets { XCTAssertFalse(words.contains(secret.lowercased().filter { $0 != " " }), secret) }
+        }
+    }
+
     // MARK: Hard mode
 
     /// The computer player reacts quickly but plans badly. If it can win now and then, a person can.

@@ -173,7 +173,7 @@ extension Quest {
         let foe = foes[index]
         let above = Position(x: foe.position.x, y: foe.position.y - 5)
         guard foe.canBeHurt(at: clock) else {
-            if foe.isPassing(at: clock) { show(.number("passed", .quiet), at: above) }
+            if foe.isPassing(at: clock) { show(.number("0", .quiet), at: above) }
             return
         }
         if foe.shield.isUp { return hurtShield(of: index, damage * shieldBreaking) }
@@ -207,7 +207,7 @@ extension Quest {
             guard canStandUp else { continue }
             foes[index].hasStoodUpAgain = true
             foes[index].health = foes[index].maxHealth / 2
-            show(.number("still running", .quiet), at: Position(x: foes[index].position.x, y: foes[index].position.y - 5))
+            show(.puff, at: foes[index].position)
         }
         let fallen = foes.filter { $0.health <= 0 }
         foes.removeAll { $0.health <= 0 }

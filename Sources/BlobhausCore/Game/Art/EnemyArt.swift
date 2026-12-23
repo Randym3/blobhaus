@@ -103,7 +103,7 @@ struct EnemyArt {
 
     /// A drop of water with worried eyes that swells the longer it lives.
     private func paintPuddle(with brush: inout Brush, at feet: Position) {
-        var ball = BallArt(word: Array("leak".utf8))
+        var ball = BallArt(word: Array("0x7f".utf8))
         ball.radius = 5 * growth
         ball.stretch = max(0.2, (0.8 + 0.08 * sin(clock * 5)) * arrival)
         ball.lean = velocity.x * 0.1
@@ -130,7 +130,7 @@ extension GunslingerArt.Look {
     static func hacker(_ id: Enemy.ID, _ tone: Tone) -> Self {
         switch id {
         case .blackHat: return .init(word: "root", shades: 0.06...0.5, trim: tone.hacker, eye: tone.hacker, isEvil: true, hasHat: true)
-        case .ransomer: return .init(word: "$$$pay", shades: 0.08...0.6, trim: tone.danger, eye: tone.fire, isEvil: true, hasHat: false)
+        case .ransomer: return .init(word: "$$$", shades: 0.08...0.6, trim: tone.danger, eye: tone.fire, isEvil: true, hasHat: false)
         case .zeroDay: return .init(word: "01101", shades: 0.06...0.7, trim: tone.danger, eye: tone.danger, isEvil: true, hasHat: false)
         default: return .init(word: "sudo", shades: 0.08...0.55, trim: tone.hacker, eye: tone.hacker, isEvil: true, hasHat: false)
         }
