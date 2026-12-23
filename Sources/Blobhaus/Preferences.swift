@@ -6,6 +6,7 @@ enum Preference {
     static let showsNames = "showsNames"
     static let showsCode = "showsCode"
     static let difficulty = "difficulty"
+    static let remembers = "remembers"
 }
 
 enum Appearance: String, CaseIterable, Identifiable {

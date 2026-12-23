@@ -11,6 +11,8 @@ public struct House: Sendable {
     var folder: URL { home.appendingPathComponent(".blobhaus") }
     var mailbox: URL { folder.appendingPathComponent("mailbox") }
     public var savedGame: URL { folder.appendingPathComponent("game.json") }
+    public var memory: URL { folder.appendingPathComponent("memory.sqlite") }
+    var memoryProgram: URL { folder.appendingPathComponent("blobhaus-memory") }
     var launches: URL { folder.appendingPathComponent("launches") }
     var reporter: URL { folder.appendingPathComponent("report.sh") }
     var occupant: URL { folder.appendingPathComponent("app.pid") }
@@ -30,19 +32,41 @@ public struct House: Sendable {
         try? FileManager.default.removeItem(at: occupant)
     }
 
+    public var remembers: Bool { FileManager.default.isExecutableFile(atPath: memoryProgram.path) }
+
+    /// Agents share a memory for as long as this program is in the house. It is a copy, so it works while the app is closed
+    /// or has moved. Replaced in one step, because an agent may be running it.
+    public func startRemembering(with program: URL) throws {
+        let copy = folder.appendingPathComponent("blobhaus-memory.new")
+        try? FileManager.default.removeItem(at: copy)
+        try FileManager.default.copyItem(at: program, to: copy)
+        guard rename(copy.path, memoryProgram.path) == 0 else { throw CocoaError(.fileWriteUnknown) }
+    }
+
+    /// Agents stop reading and saving. What they remember stays.
+    public func stopRemembering() throws {
+        if remembers { try FileManager.default.removeItem(at: memoryProgram) }
+    }
+
     /// Agents run this on every step, so it stays quick, always succeeds, and drops the report when the app is closed.
+    /// Only the steps where something is said go to the memory.
     /// Codex rejects a hook that prints anything but JSON, hence the empty object.
     private static let reporterScript = #"""
         #!/bin/sh
         # Usage: report.sh <provider>, with the agent's hook payload on standard input.
         house="$(dirname "$0")"
+        payload="$(cat)"
         if kill -0 "$(cat "$house/app.pid" 2>/dev/null)" 2>/dev/null; then
             umask 077
-            letter="$(mktemp "$house/mailbox/$1.XXXXXXXX")" && cat > "$letter" && mv "$letter" "$letter.json"
-        else
-            cat > /dev/null
+            letter="$(mktemp "$house/mailbox/$1.XXXXXXXX")" && printf '%s' "$payload" > "$letter" && mv "$letter" "$letter.json"
         fi
-        echo '{}'
+        answer=
+        case "$payload" in
+        *'"hook_event_name":'*'"SessionStart"'* | *'"hook_event_name":'*'"UserPromptSubmit"'* | *'"hook_event_name":'*'"Stop"'*)
+            [ -x "$house/blobhaus-memory" ] && answer="$(printf '%s' "$payload" | "$house/blobhaus-memory" hook "$1" 2>/dev/null)"
+            ;;
+        esac
+        printf '%s\n' "${answer:-"{}"}"
         exit 0
 
         """#

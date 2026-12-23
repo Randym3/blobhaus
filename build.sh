@@ -10,14 +10,17 @@ if ! xcode-select -p > /dev/null 2>&1; then
 fi
 
 swift build -c release --product Blobhaus
+swift build -c release --product blobhaus-memory
 
 app=dist/Blobhaus.app
 pkill -x Blobhaus || true
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
-cp "$(swift build -c release --show-bin-path)/Blobhaus" "$app/Contents/MacOS/"
+programs="$(swift build -c release --show-bin-path)"
+cp "$programs/Blobhaus" "$programs/blobhaus-memory" "$app/Contents/MacOS/"
 cp Resources/Info.plist "$app/Contents/"
 cp Resources/Blobhaus.icns "$app/Contents/Resources/"
+codesign --force --sign - "$app/Contents/MacOS/blobhaus-memory"
 codesign --force --sign - "$app"
 
 echo "Built $app. Drag it to Applications to keep it."

@@ -25,6 +25,7 @@ struct OfficeWindow: View {
             switch sheet {
             case .newAgent: NewAgentSheet(office: office)
             case .addTools: AddToolsSheet(office: office)
+            case .memory: MemorySheet(library: office.library)
             case .shop: ShopSheet(arcade: arcade)
             case .enemies: EnemyListSheet(arcade: arcade)
             }
