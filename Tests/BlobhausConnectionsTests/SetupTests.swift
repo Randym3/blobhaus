@@ -2,7 +2,8 @@ import BlobhausCore
 import XCTest
 @testable import BlobhausConnections
 
-/// Runs the real scripts in zsh, with pretend command line tools.
+/// Runs the real scripts in zsh, with pretend command line tools. The scripts download and run installers,
+/// so these tests must never be able to find the real curl or a real agent.
 final class SetupTests: XCTestCase {
     private var home = URL(fileURLWithPath: "/")
     private var bin: URL { home.appendingPathComponent(".local/bin") }
@@ -12,6 +13,11 @@ final class SetupTests: XCTestCase {
         home = FileManager.default.temporaryDirectory.appendingPathComponent("setup-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: bin, withIntermediateDirectories: true)
         try "echo Welcome back".write(to: home.appendingPathComponent(".zshrc"), atomically: true, encoding: .utf8)
+        // A Mac's own login files put the system folders first, so the PATH a test passes in doesn't last.
+        try "PATH=/usr/bin:/bin:$PATH".write(to: home.appendingPathComponent(".zprofile"), atomically: true, encoding: .utf8)
+        for program in ["sh", "bash", "chmod"] {
+            try FileManager.default.createSymbolicLink(atPath: bin.appendingPathComponent(program).path, withDestinationPath: "/bin/\(program)")
+        }
     }
 
     override func tearDownWithError() throws { try? FileManager.default.removeItem(at: home) }
@@ -26,8 +32,9 @@ final class SetupTests: XCTestCase {
         let shell = Process()
         let output = Pipe()
         shell.executableURL = URL(fileURLWithPath: "/bin/zsh")
-        shell.arguments = ["-ilc", text]
-        shell.environment = ["HOME": home.path, "PATH": "\(bin.path):/usr/bin:/bin"]
+        // Set after the login files have run, and with only the pretend folder in it.
+        shell.arguments = ["-ilc", "PATH='\(bin.path)'\n" + text]
+        shell.environment = ["HOME": home.path]
         shell.standardInput = FileHandle.nullDevice
         shell.standardOutput = output
         shell.standardError = FileHandle.nullDevice
@@ -42,6 +49,11 @@ final class SetupTests: XCTestCase {
     /// Leaves out the first lines, which would delete the zsh program instead of the saved script.
     private func runSetup(_ provider: Provider) throws -> String {
         try zsh(TerminalScript.setUp(provider).text.replacingOccurrences(of: "rm -f \"$0\"\n", with: ""))
+    }
+
+    func testTheRealDownloaderIsOutOfReach() throws {
+        XCTAssertEqual(try zsh("command -v curl wget claude codex opencode; echo end").split(separator: "\n").last, "end")
+        XCTAssertFalse(try zsh("command -v curl").contains("curl"))
     }
 
     func testReadinessTellsMissingSignedOutAndReadyApart() throws {
