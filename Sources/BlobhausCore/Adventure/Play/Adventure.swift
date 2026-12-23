@@ -231,7 +231,7 @@ public struct Adventure: Sendable {
 
     private static func classMenu(for journey: Journey) -> Menu<HeroClass> {
         let rows = HeroClass.allCases.map { Menu<HeroClass>.Row(name: $0.name, detail: "Level \(journey.level(of: $0))", hint: $0.summary, choice: $0) }
-        var menu = Menu(rows: rows, left: 12, top: 23, columnWidth: 42, columns: 3)
+        var menu = Menu(rows: rows, left: 16.5, top: 23, columnWidth: 42, columns: 3)
         menu.put(cursor: HeroClass.allCases.firstIndex(of: journey.heroClass ?? .knight) ?? 0)
         return menu
     }
