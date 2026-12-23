@@ -1,14 +1,12 @@
-/// Something flying through the air.
+/// Something flying through the air. Guns don't make these, because bullets are too fast to see. See Quest+Guns.
 struct Shot: Sendable {
     enum Kind: Equatable, Sendable {
-        case bullet, fireball
-        case invite, brick, venom, spam, minute, hack
+        case fireball
+        case invite, brick, venom, spam, minute
 
         var speed: Double {
             switch self {
-            case .bullet: return 170
             case .fireball: return 80
-            case .hack: return 62
             case .invite: return 30
             case .brick: return 27
             case .venom, .minute: return 32
@@ -22,12 +20,12 @@ struct Shot: Sendable {
             case .brick: return 10
             case .minute: return 12
             case .venom: return 3
-            case .bullet, .fireball, .invite, .spam, .hack: return 1
+            case .fireball, .invite, .spam: return 1
             }
         }
 
         var isRing: Bool { self == .brick || self == .minute }
-        var isFromHero: Bool { self == .bullet || self == .fireball }
+        var isFromHero: Bool { self == .fireball }
     }
 
     static let radius = 2.5

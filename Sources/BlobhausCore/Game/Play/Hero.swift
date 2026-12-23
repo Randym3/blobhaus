@@ -95,6 +95,13 @@ struct Hero: Sendable {
         if kind != .reload { peeksUntil = now + act.windUp + Self.peekTime }
     }
 
+    /// True once per shot, at the moment the hammer is all the way back.
+    mutating func cockHammer(now: Double) -> Bool {
+        guard let act, act.kind == .shoot, !act.hasClicked, now - act.startedAt >= Act.hammerTime else { return false }
+        self.act?.hasClicked = true
+        return true
+    }
+
     /// Moves the current act along. Returns its kind at the moment it lands.
     mutating func continueAct(now: Double) -> Act.Kind? {
         guard var current = act else { return nil }
@@ -110,7 +117,7 @@ struct Hero: Sendable {
         case .shoot:
             rounds -= 1
             shotAt = now
-            velocity.kick(aim.reversed, by: 34)
+            velocity.kick(aim.reversed, by: 42)
         case .reload: rounds = Self.chambers
         case .sword: swungAt = now
         case .fireball, .lightning: break

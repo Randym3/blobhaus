@@ -1,6 +1,6 @@
 import Foundation
 
-/// A blob with a hat and a revolver. You are one, and so are the hackers.
+/// A blob with a revolver. You are one, and so are the hackers.
 struct GunslingerArt {
     struct Look {
         let word: String
@@ -22,6 +22,8 @@ struct GunslingerArt {
     var raise = 0.0
     /// Seconds since the last shot.
     var sinceShot = 10.0
+    /// Seconds since the hammer clicked into place.
+    var sinceClick = 10.0
     /// 0 stands tall, 1 is ducked.
     var duck = 0.0
     var isHit = false
@@ -37,7 +39,7 @@ struct GunslingerArt {
         if isAimingAway { paintRevolver(with: &brush, up: up) }
         ball.paint(with: &brush, at: position, up: up)
         paintEyes(on: ball, with: &brush, up: up)
-        if look.hasHat { paintHat(on: ball, with: &brush, up: up) } else { paintHood(on: ball, with: &brush, up: up) }
+        if look.hasHat { paintHat(on: ball, with: &brush, up: up) } else if look.isEvil { paintHood(on: ball, with: &brush, up: up) }
         if !isAimingAway { paintRevolver(with: &brush, up: up) }
     }
 
@@ -150,7 +152,7 @@ struct GunslingerArt {
     private func paintRevolver(with brush: inout Brush, up: Double) {
         guard !isAsleep, arrival >= 1 else { return }
         let side = aim.x < 0 ? -1.0 : 1.0
-        let kick = 0.75 * exp(-sinceShot * 8)
+        let kick = 0.95 * exp(-sinceShot * 8) + 0.22 * exp(-sinceClick * 14)
         // On screen, down is toward the viewer. Mixing with "hanging down" lets the arm swing up.
         let ease = raise * raise * (3 - 2 * raise)
         let along = Heading(aim.x * ease + side * 0.25 * (1 - ease), aim.y * ease + (1 - ease)).turned(by: -side * kick)
@@ -164,7 +166,8 @@ struct GunslingerArt {
                 let down = Double(step) * 0.8 + 0.5
                 strokes.put(UInt8(ascii: "o"), x: hand.x + grip.x * down, y: position.y, up: hand.up - grip.y * down, size: 0.8, strokes.gray(0.6))
             }
-            strokes.put(UInt8(ascii: "8"), x: hand.x, y: position.y, up: hand.up, size: 1.05, metal)
+            // The drum turns one chamber with the click.
+            strokes.put(UInt8(ascii: sinceClick < 0.12 ? "0" : "8"), x: hand.x, y: position.y, up: hand.up, size: 1.05, metal)
             for step in 1...5 {
                 let ahead = Double(step) * 0.85
                 strokes.put(barrel, x: hand.x + along.x * ahead, y: position.y, up: hand.up - along.y * ahead, size: 0.95, metal)

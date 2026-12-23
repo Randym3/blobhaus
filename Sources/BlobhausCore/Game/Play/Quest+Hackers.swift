@@ -33,8 +33,7 @@ extension Quest {
 
         case .aiming(let start):
             let toHero = foe.position.heading(to: hero.position)
-            // The aim locks shortly before the shot, so a step aside works.
-            if clock - start < Gunfight.aimTime - 0.2 { gunfight.aim = toHero }
+            if clock - start < Gunfight.aimTime - Gunfight.lockTime { gunfight.aim = toHero }
             guard clock - start >= Gunfight.aimTime else { return .still }
             if canSeeHero(from: foe) {
                 gunfight.phase = .shooting(left: foe.enemy.shotsInARow, nextAt: clock)
@@ -60,9 +59,15 @@ extension Quest {
 
     private mutating func shootHack(from foe: Foe, _ gunfight: Gunfight) {
         let muzzle = foe.position.moved(gunfight.aim, by: foe.enemy.radius + 4)
-        fire(Shot(kind: .hack, heading: gunfight.aim, damage: foe.damage, position: muzzle, ignoredCover: gunfight.cover))
         show(.muzzle(gunfight.aim, isEvil: true), at: muzzle)
-        camera.shake(0.12)
+        camera.shake(0.2)
+        switch gunshot(from: muzzle, gunfight.aim, at: .hero, ignoring: gunfight.cover) {
+        case .hero(let spot):
+            show(.impact, at: spot)
+            hurtHero(foe.damage)
+        case .cover(let spot): show(.chips(gunfight.aim.reversed), at: spot)
+        case .foe, .nothing: break
+        }
     }
 
     /// With nothing left to hide behind, it circles at a distance and shoots from there.

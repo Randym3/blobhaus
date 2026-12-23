@@ -8,7 +8,9 @@ struct Gunfight: Sendable {
     }
 
     /// Long enough to see it coming and duck.
-    static let aimTime = 0.85
+    static let aimTime = 0.95
+    /// The aim holds still this long before the shot, so a step aside works.
+    static let lockTime = 0.32
 
     /// Whoever can't get to cover in this time shoots from where it is.
     static let longestRun = 4.0

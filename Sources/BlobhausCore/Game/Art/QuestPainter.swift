@@ -47,6 +47,7 @@ extension Quest {
         )
         art.raise = raisedArm
         art.sinceShot = clock - hero.shotAt
+        if let act = hero.act, act.kind == .shoot, act.hasClicked, !act.hasLanded { art.sinceClick = clock - act.startedAt - Act.hammerTime }
         art.duck = isHeroHiding && !hero.isMoving && !foes.isEmpty ? 1 : 0
         art.isAsleep = hero.hasFainted
         let isWalkingAway = hero.facing.y < -0.3
@@ -59,7 +60,7 @@ extension Quest {
     private var raisedArm: Double {
         if let act = hero.act, act.kind == .shoot, !act.hasLanded {
             let wasUp = max(0, 1 - max(0, clock - act.startedAt - (hero.shotAt + 0.5 - act.startedAt)) * 5)
-            return max(min(1, act.progress(at: clock) * 1.8), clock - hero.shotAt < 0.9 ? wasUp : 0)
+            return max(min(1, act.progress(at: clock) * 3.2), clock - hero.shotAt < 0.9 ? wasUp : 0)
         }
         return max(0, min(1, 1 - (clock - hero.shotAt - 0.5) * 5))
     }
@@ -88,7 +89,8 @@ extension Quest {
         var radius = 3.2 + 3.5 * exp(-(clock - hero.shotAt) * 7)
         var strength = 0.55
         if let act = hero.act, act.kind == .shoot, !act.hasLanded {
-            radius -= 1.7 * act.progress(at: clock)
+            // Snaps shut with the click, then holds still until the bang.
+            radius = act.hasClicked ? 1.5 : 3.2
             strength = 1
         }
         let spin = clock * 0.6
@@ -148,7 +150,7 @@ extension Quest {
 
     /// A thin line that shows where the shot will go. It blinks when it is about to.
     private func paintLaser(from position: Position, _ aim: Heading, share: Double, with brush: inout Brush) {
-        guard share < 0.76 || Int(clock * 24) % 2 == 0 else { return }
+        guard share < 1 - Gunfight.lockTime / Gunfight.aimTime || Int(clock * 24) % 2 == 0 else { return }
         let color = brush.tone.tint(Ink(0xFF4B4B), 0.35 + 0.6 * share)
         brush.letters { strokes in
             for step in 0..<30 {
@@ -170,19 +172,7 @@ extension Quest {
         let position = shot.position.moved(shot.heading, by: shot.kind.speed * unplayedTime)
         // The ground is the position. Shots fly at chest height.
         let up = 5.5, tone = brush.tone
-        func trail(_ codes: String, gap: Double, size: Double, _ color: (Double) -> Ink) {
-            let codes = Array(codes.utf8)
-            brush.letters { strokes in
-                for (index, code) in codes.enumerated().reversed() {
-                    let spot = position.moved(shot.heading.reversed, by: Double(index) * gap)
-                    strokes.put(code, x: spot.x, y: spot.y, up: up, size: size * (1 - 0.4 * Double(index) / Double(codes.count)), color(Double(index) / Double(codes.count)))
-                }
-            }
-        }
         switch shot.kind {
-        case .bullet:
-            brush.glow(x: position.x, y: position.y, up: up, radius: 8, tone.ember, 0.4)
-            trail("O*==--..", gap: 1.3, size: 1.1) { $0 < 0.4 ? tone.fire : tone.ember }
         case .fireball:
             brush.glow(x: position.x, y: position.y, up: up, radius: 20, tone.ember, 0.6)
             for layer in 0..<3 {
@@ -195,9 +185,6 @@ extension Quest {
                     }
                 }
             }
-        case .hack:
-            brush.glow(x: position.x, y: position.y, up: up, radius: 7, tone.hacker, 0.3)
-            trail("01101", gap: 1.4, size: 1.15) { tone.tint(Ink(0x4DF08A), 1 - $0 * 0.7) }
         case .invite: brush.write("[@]", x: position.x, y: position.y, up: up, tone.gray(1))
         case .brick: brush.write("[##]", x: position.x, y: position.y, up: up, tone.gray(0.9))
         case .venom: brush.write("(~)", x: position.x, y: position.y, up: up, tone.tint(Ink(0x9CF06B)))

@@ -124,7 +124,7 @@ struct EnemyArt {
 }
 
 extension GunslingerArt.Look {
-    static func hero(_ tone: Tone) -> Self { .init(word: "mochi", shades: 0.24...1, trim: tone.fire, eye: tone.gray(1), isEvil: false, hasHat: true) }
+    static func hero(_ tone: Tone) -> Self { .init(word: "mochi", shades: 0.24...1, trim: tone.fire, eye: tone.gray(1), isEvil: false, hasHat: false) }
 
     /// Darker than you, and their eyes give them away.
     static func hacker(_ id: Enemy.ID, _ tone: Tone) -> Self {

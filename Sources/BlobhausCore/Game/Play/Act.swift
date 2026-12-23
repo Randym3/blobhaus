@@ -2,14 +2,18 @@
 struct Act: Equatable, Sendable {
     enum Kind: Sendable { case sword, shoot, reload, fireball, lightning }
 
+    /// The hammer clicks into place first. The bang follows when the act lands.
+    static let hammerTime = 0.13
+
     let kind: Kind
     let startedAt: Double
+    var hasClicked = false
     var hasLanded = false
 
     var windUp: Double {
         switch kind {
         case .sword: return 0.07
-        case .shoot: return 0.3
+        case .shoot: return 0.36
         case .reload: return 1.1
         case .fireball: return 0.22
         case .lightning: return 0.3

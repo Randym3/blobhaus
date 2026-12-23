@@ -137,15 +137,23 @@ final class QuestTests: XCTestCase {
 
     // MARK: Gunfights
 
-    func testAShotTakesAMomentAndUsesARound() {
+    func testTheRevolverClicksAndThenHitsAtOnce() {
         var quest = field()
+        quest.foes = []
+        quest.summon(.scopeCreep, at: Position(x: 90, y: 28))
+        for _ in 0..<10 { quest.advance(by: 0.1, controls: Controls()) }
+        let health = quest.foes[0].health
+
         quest.advance(by: 0.1, controls: hold(.shoot))
-        XCTAssertEqual(quest.hero.act?.kind, .shoot)
-        XCTAssertTrue(quest.shots.isEmpty)
+        XCTAssertEqual(quest.hero.act?.hasClicked, false)
+        quest.advance(by: 0.1, controls: Controls())
+        XCTAssertEqual(quest.hero.act?.hasClicked, true)
+        XCTAssertEqual(quest.foes[0].health, health, "Only a click so far")
         XCTAssertEqual(quest.hero.rounds, 6)
-        for _ in 0..<3 { quest.advance(by: 0.09, controls: Controls()) }
-        XCTAssertEqual(quest.shots.map(\.kind), [.bullet])
-        XCTAssertEqual(quest.hero.rounds, 5)
+
+        while quest.hero.rounds == 6 { quest.advance(by: 1.0 / 60, controls: Controls()) }
+        XCTAssertLessThan(quest.foes[0].health, health, "The bang and the hit are one moment")
+        XCTAssertTrue(quest.shots.isEmpty, "Nothing flies through the air")
         XCTAssertLessThan(quest.hero.velocity.x, 0, "The kick pushes back")
     }
 
@@ -160,18 +168,16 @@ final class QuestTests: XCTestCase {
         XCTAssertGreaterThan(quest.hero.rounds, 0)
     }
 
-    func testCoverStopsShotsUnlessYouLeanOut() {
+    func testCoverStopsBulletsUnlessYouLeanOut() {
         let boulder = Cover(id: 0, kind: .boulder, position: Position(x: 60, y: 28))
-        func healthAfterAHack(isLeaningOut: Bool) -> Double {
+        func gunshot(isLeaningOut: Bool) -> Quest.GunshotEnd {
             var quest = field(covers: [boulder])
             quest.hero.position = Position(x: 46, y: 28)
             if isLeaningOut { quest.hero.start(.shoot, now: quest.clock) }
-            quest.fire(Shot(kind: .hack, heading: Heading(-1, 0), damage: 10, position: Position(x: 72, y: 28)))
-            for _ in 0..<8 { quest.advance(by: 0.05, controls: Controls()) }
-            return quest.hero.health
+            return quest.gunshot(from: Position(x: 72, y: 28), Heading(-1, 0), at: .hero, ignoring: nil)
         }
-        XCTAssertEqual(healthAfterAHack(isLeaningOut: false), 100)
-        XCTAssertLessThan(healthAfterAHack(isLeaningOut: true), 100)
+        guard case .cover = gunshot(isLeaningOut: false) else { return XCTFail("The boulder should stop it") }
+        guard case .hero = gunshot(isLeaningOut: true) else { return XCTFail("Whoever leans out can be hit") }
     }
 
     func testNobodyWalksThroughCover() {

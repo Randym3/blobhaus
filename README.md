@@ -24,7 +24,7 @@ Press Command-G and Mochi walks out the front door with a revolver and a sword. 
 | --- | --- |
 | WASD or arrows | Move |
 | Mouse | Aim. Without a mouse, the revolver aims at the nearest enemy |
-| Click or J | Shoot. The hammer takes a moment, so shoot ahead of time |
+| Click or J | Shoot. The hammer clicks, and a moment later the shot goes off and hits at once |
 | R | Reload. Happens by itself when the six chambers are empty |
 | Space | Swing the sword |
 | F | Fireball, costs focus |

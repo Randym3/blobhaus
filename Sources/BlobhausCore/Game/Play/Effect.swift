@@ -7,6 +7,10 @@ struct Effect: Sendable {
         case bolt(from: Position)
         case sparks(Ink)
         case puff
+        /// The hammer of the revolver.
+        case click
+        /// Where a bullet goes in.
+        case impact
         /// The fire that leaves the barrel.
         case muzzle(Heading, isEvil: Bool)
         case smoke
@@ -27,7 +31,8 @@ struct Effect: Sendable {
 
     var lifetime: Double {
         switch kind {
-        case .muzzle: return 0.16
+        case .muzzle, .impact: return 0.16
+        case .click: return 0.3
         case .swing: return 0.2
         case .bolt: return 0.28
         case .chips, .blast: return 0.45

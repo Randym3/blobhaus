@@ -19,6 +19,8 @@ struct EffectArt {
         case .sparks(let color): scatter(count: 12, reach: 12, with: &brush, codes: "*+.", brush.tone.tint(color))
         case .puff: scatter(count: 22, reach: 10, with: &brush, codes: "Oo.", brush.tone.gray(0.7 * (1 - age)))
         case .dust: scatter(count: 12, reach: 8, up: 1, with: &brush, codes: "o..", brush.tone.gray(0.5 * (1 - age)))
+        case .click: paintClick(with: &brush)
+        case .impact: paintImpact(with: &brush)
         case .muzzle(let heading, let isEvil): paintMuzzle(heading, isEvil: isEvil, with: &brush)
         case .smoke: paintSmoke(with: &brush)
         case .chips(let heading): paintChips(heading, with: &brush)
@@ -113,6 +115,25 @@ struct EffectArt {
 
     // MARK: Gunfire
 
+    /// A small word for a small sound.
+    private func paintClick(with brush: inout Brush) {
+        brush.write("click", x: x, y: y, up: 10 + spread * 1.2, size: 0.85, brush.tone.gray(1 - age * 0.8))
+    }
+
+    /// A white star that is gone almost at once.
+    private func paintImpact(with brush: inout Brush) {
+        brush.glow(x: x, y: y, up: Self.chest, radius: 12, brush.tone.gray(1), 0.5 * (1 - age))
+        brush.letters { strokes in
+            for ray in 0..<8 {
+                let heading = Heading(angle: Double(ray) / 8 * 2 * .pi + 0.2)
+                for step in 0..<3 {
+                    let reach = 1 + spread * 4 + Double(step) * 1.1
+                    strokes.put(UInt8(ascii: "*"), x: x + heading.x * reach, y: y, up: Self.chest + heading.y * reach, size: 1 - age * 0.4, strokes.gray(1 - age * 0.5))
+                }
+            }
+        }
+    }
+
     /// A star of fire at the end of the barrel, and light on everything close by.
     private func paintMuzzle(_ heading: Heading, isEvil: Bool, with brush: inout Brush) {
         let tone = brush.tone
@@ -123,7 +144,7 @@ struct EffectArt {
             for _ in 0..<(isEvil ? 14 : 34) {
                 let isAhead = Int.random(in: 0..<3, using: &dice) > 0
                 let direction = heading.turned(by: .random(in: isAhead ? -0.35...0.35 : -1.5...1.5, using: &dice))
-                let reach = Double.random(in: 0...(isAhead ? 8 : 4), using: &dice) * (0.4 + spread)
+                let reach = Double.random(in: 0...(isAhead ? 6 : 4), using: &dice) * (0.8 + 0.2 * spread)
                 strokes.put(
                     Array("#*#+".utf8).randomElement(using: &dice)!, x: x + direction.x * reach, y: y + direction.y * reach / 2, up: Self.chest,
                     size: 1.2 - reach * 0.05, reach < 5 ? hot : cool

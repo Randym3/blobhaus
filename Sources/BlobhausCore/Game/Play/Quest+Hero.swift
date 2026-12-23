@@ -10,6 +10,10 @@ extension Quest {
         leaveRipples(at: hero.position, velocity: hero.velocity, seconds: seconds)
         moveCrosshair(controls, by: seconds)
         startAct(controls)
+        if hero.cockHammer(now: clock) {
+            show(.click, at: hero.position.moved(hero.aim, by: Hero.radius + 3))
+            camera.shake(0.24)
+        }
         if let kind = hero.continueAct(now: clock) { land(kind) }
     }
 
@@ -78,10 +82,17 @@ extension Quest {
     private mutating func shootRevolver() {
         hero.face(hero.aim)
         let muzzle = hero.position.moved(hero.aim, by: Hero.radius + 4)
-        fire(Shot(kind: .bullet, heading: hero.aim, damage: hero.gear.revolverDamage, position: muzzle, ignoredCover: heroCover?.id))
         show(.muzzle(hero.aim, isEvil: false), at: muzzle)
         for step in 0..<3 { show(.smoke, at: muzzle.moved(hero.aim, by: Double(step) * 1.6)) }
-        camera.shake(0.45)
+        camera.shake(0.6)
+        switch gunshot(from: hero.position, hero.aim, at: .foes, ignoring: heroCover?.id) {
+        case .foe(let index, let spot):
+            show(.impact, at: spot)
+            hurt(index, hero.gear.revolverDamage, push: 5)
+            freeze(for: 0.06)
+        case .cover(let spot): show(.chips(hero.aim.reversed), at: spot)
+        case .hero, .nothing: break
+        }
     }
 
     private mutating func dropShells() {
@@ -157,23 +168,17 @@ extension Quest {
 
     /// Returns false while the shot is still in the air.
     private mutating func land(_ shot: Shot) -> Bool {
-        if coverHit(by: shot) != nil {
+        if isCovered(shot.position, from: shot.kind.isFromHero ? .foes : .hero, ignoring: shot.ignoredCover) {
             show(.chips(shot.heading.reversed), at: shot.position)
             if shot.kind == .fireball { explode(shot) }
             return true
         }
         switch shot.kind {
-        case .bullet:
-            guard let index = foes.firstIndex(where: { isHit($0, by: shot) }) else { break }
-            hurt(index, shot.damage, push: 3)
-            freeze(for: 0.045)
-            camera.shake(0.2)
-            return true
         case .fireball:
             guard foes.contains(where: { isHit($0, by: shot) }) || !isInArena(shot) else { break }
             explode(shot)
             return true
-        case .invite, .brick, .venom, .spam, .minute, .hack:
+        case .invite, .brick, .venom, .spam, .minute:
             let isHit = shot.position.distance(to: hero.position) < Hero.radius + Shot.radius - 1.5
             guard isHit, !hero.isDashing(at: clock) else { break }
             hurtHero(shot.damage)

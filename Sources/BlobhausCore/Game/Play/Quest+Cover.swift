@@ -25,15 +25,14 @@ extension Quest {
         return !isBlocked(from: foe.position, to: hero.position, ignoring: ignored)
     }
 
-    /// The cover that a shot flies into, if any.
-    func coverHit(by shot: Shot) -> Cover? {
-        covers.first { cover in
-            guard cover.id != shot.ignoredCover, cover.position.distance(to: shot.position) < cover.radius else { return false }
-            return !isLeanedOutFrom(cover, target: shot.kind.isFromHero ? .foes : .hero)
+    enum Target { case hero, foes }
+
+    /// Whether cover stops something at this spot on its way to `target`.
+    func isCovered(_ position: Position, from target: Target, ignoring ignored: Cover.ID?) -> Bool {
+        covers.contains { cover in
+            cover.id != ignored && cover.position.distance(to: position) < cover.radius && !isLeanedOutFrom(cover, target: target)
         }
     }
-
-    private enum Target { case hero, foes }
 
     /// Whoever leans out to shoot can be shot.
     private func isLeanedOutFrom(_ cover: Cover, target: Target) -> Bool {
