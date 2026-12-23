@@ -66,13 +66,13 @@ private struct UpgradeRow: View {
         let level = wallet.level(of: upgrade)
         if let price = upgrade.price(from: level) {
             ShopRow(
-                title: "\(upgrade.name) level \(level): \(upgrade.title(at: level))",
-                detail: "Next: \(upgrade.title(at: level + 1)), \(upgrade.effect(at: level + 1))",
+                title: "\(upgrade.name), level \(level)",
+                detail: "Next: \(upgrade.effect(at: level + 1))",
                 button: "\(price) gold", isReady: wallet.canBuy(upgrade), action: buy
             )
         } else {
             ShopRow(
-                title: "\(upgrade.name) level \(level): \(upgrade.title(at: level))",
+                title: "\(upgrade.name), level \(level)",
                 detail: "\(upgrade.effect(at: level)). This is the best there is.", button: nil, isReady: false, action: buy
             )
         }

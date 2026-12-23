@@ -19,17 +19,6 @@ public enum Upgrade: String, CaseIterable, Codable, Identifiable, Sendable {
         }
     }
 
-    public func title(at level: Int) -> String {
-        switch self {
-        case .revolver: return ["Print Statement", "Breakpoint", "Stack Trace", "Root Cause", "Rollback"][level - 1]
-        case .sword: return ["Butter Knife", "Linter", "Refactorer", "Code Reviewer", "Banhammer"][level - 1]
-        case .fireball: return ["Hot Take", "Hotfix", "Burn Rate", "Firewall", "Scorched Repo"][level - 1]
-        case .lightning: return ["Static", "Short Circuit", "Power Surge", "Force Push", "sudo"][level - 1]
-        case .health: return ["Coffee", "Second Coffee", "Actual Sleep", "Unlimited Vacation", "Work-Life Balance"][level - 1]
-        case .focus: return ["Open Office", "Headphones", "Closed Door", "No-Meeting Day", "Deep Work"][level - 1]
-        }
-    }
-
     public func effect(at level: Int) -> String {
         let gear = Gear(levels: [self: level])
         switch self {
