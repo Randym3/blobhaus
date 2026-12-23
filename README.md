@@ -12,22 +12,29 @@ A Mac app that shows your coding agents as little round blobs in an ASCII office
 | Finishes its turn | Naps in the lounge |
 | Ends the session | Walks out the door |
 
-Every blob is the same ball with two eyes, with its own name and color. Code sprinkles out of the laptop while it types. Helpers (subagents) get blobs too.
+The room is drawn in gray outlines. Only blobs, roaches, and calls for attention have a color. Every blob is the same round outline with two eyes, with its own name and color. Code sprinkles out of the laptop while it types. Helpers (subagents) get blobs too.
 
 The sidebar says the same in words: who needs you, who is working on what, and what happened lately. Pick an agent there to point out its blob and see only its steps. At the bottom are Settings and the switch between the dark room and the light one.
 
 ## Go outside
 
-Press Command-G and Mochi walks out the front door with a sword. Outside are four small screens: Backlog Fields, Legacy Woods, Dependency Swamp, and Production Cave. Each has two waves of enemies and a boss, all of them things that make a software engineer's life hard. [ENEMIES.md](ENEMIES.md) lists all of them. So does Admin > Enemy List in the app.
+Press Command-G and Mochi walks out the front door with a revolver and a sword. Outside are four small screens: Backlog Fields, Legacy Woods, Dependency Swamp, and Production Cave. Each has two waves of enemies and a boss, all of them things that make a software engineer's life hard. [ENEMIES.md](ENEMIES.md) lists all of them. So does Admin > Enemy List in the app.
 
 | Key | What it does |
 | --- | --- |
 | WASD or arrows | Move |
+| Mouse | Aim. Without a mouse, the revolver aims at the nearest enemy |
+| Click or J | Shoot. The hammer takes a moment, so shoot ahead of time |
+| R | Reload. Happens by itself when the six chambers are empty |
 | Space | Swing the sword |
 | F | Fireball, costs focus |
 | E | Lightning that jumps between enemies, costs more focus |
 | Shift | Dash, and nothing can hurt you while you do |
 | H | Go home right away and keep all gold |
+
+**Cover.** Boulders, crates, and servers stop everything that flies. Press up against one and stand still to duck. When you shoot or cast a spell you lean out, and for that moment you can be hit. Bosses crush cover when they walk into it.
+
+**Hackers** are evil blobs, one kind in each place, and they fight by the same rules: they run to cover, duck, lean out, and aim. A red line shows where they aim. It locks and blinks just before the shot, and that is the time to step aside or duck.
 
 If you faint, you lose half of the gold from that trip. Your agents keep working while you play, and a line on top tells you when one needs you. The game pauses by itself when you click elsewhere.
 
@@ -69,7 +76,10 @@ Press Command-N to start an agent. It opens in Terminal, so you can talk to it t
 
 ```
 agent's hook -> ~/.blobhaus/mailbox -> HookReport -> AgentEvent -> World -> AsciiCanvas -> window
+keys and mouse -> Controls -> Quest -> Picture -> window
 ```
+
+The room is an `AsciiCanvas`, a grid of characters. The world outside is a `Picture`, where letters can stand anywhere, and that is what makes it move smoothly.
 
 - `Sources/BlobhausCore` is the office: who is at work (`Crew`), where things stand (`Room`), how blobs and roaches move (`World`), and how it all looks (`Art`). `Game` is the world outside: its `Rules`, its `Play`, and its `Art`. It has no Mac code, so it also runs and gets tested on Linux.
 - `Sources/BlobhausConnections` is the only part that knows the agents' tools: their hook formats, settings files, and commands.
@@ -77,7 +87,7 @@ agent's hook -> ~/.blobhaus/mailbox -> HookReport -> AgentEvent -> World -> Asci
 
 Hook reports contain what your agent is working on. They stay in a folder only you can read, and each is deleted as soon as it is read. Agents write nothing while the app is closed.
 
-To change the look, edit the drawings in `Sources/BlobhausCore/Art`. Every color of the dark room and the light one is in `Palette.swift`. To change names and blob colors, edit `Persona.swift`. To move furniture, edit `FloorPlan.swift`. The tests check that every seat can still be reached.
+To change the look, edit the drawings in `Sources/BlobhausCore/Art`. Every color of the dark room and the light one is in `Palette.swift`, and those of the world outside are in `Tone.swift`. To change names and blob colors, edit `Persona.swift`. To move furniture, edit `FloorPlan.swift`. The tests check that every seat can still be reached.
 
 The tests need the full Xcode app.
 
@@ -90,7 +100,7 @@ The second command turns the demo into pictures. It needs Python with Pillow. Ad
 
 ## Why it stays light
 
-The game moves in fixed steps of 1/60 second and draws 30 pictures a second, the room 15. Backgrounds are painted once and reused. There can never be more than 14 enemies, 40 shots, 24 pieces of loot, and 48 effects at a time. Nothing is drawn while the window is hidden, and time lost to a hiccup is dropped, not caught up on.
+The game moves in fixed steps of 1/60 second and draws 60 pictures a second, or 30 on a Mac that can't keep up. The room draws 15. Backgrounds are painted once and reused. There can never be more than 14 enemies, 40 shots, 24 pieces of loot, and 90 effects at a time. Nothing is drawn while the window is hidden, and time lost to a hiccup is dropped, not caught up on.
 
 ## Known limits
 

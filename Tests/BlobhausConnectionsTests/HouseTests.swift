@@ -28,7 +28,9 @@ final class HouseTests: XCTestCase {
         shell.standardInput = input
         shell.standardOutput = output
         try shell.run()
-        input.fileHandleForWriting.write(Data(payload.utf8))
+        // A hook with nothing to do may be gone before it is written to. That is fine, and must not end the tests.
+        signal(SIGPIPE, SIG_IGN)
+        try? input.fileHandleForWriting.write(contentsOf: Data(payload.utf8))
         try input.fileHandleForWriting.close()
         shell.waitUntilExit()
         XCTAssertEqual(shell.terminationStatus, 0)

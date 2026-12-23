@@ -44,7 +44,7 @@ struct BallArt {
     /// Where a spot on the face is right now, or nil when it is on the far side. `side` and `height` are angles from the nose.
     func face(side: Double, height: Double, at feet: Position, up: Double) -> (x: Double, up: Double, width: Double)? {
         // The face never turns all the way to the edge, so you can always tell who is looking where.
-        let nose = Heading(cos(turn) * 0.65, 0.65 + 0.65 * sin(turn))
+        let nose = Heading(cos(turn) * 0.55, 0.72 + 0.65 * sin(turn))
         let angle = nose.angle - side
         let x = cos(angle) * cos(height), z = sin(angle) * cos(height), y = sin(height)
         guard z > 0.12 else { return nil }
