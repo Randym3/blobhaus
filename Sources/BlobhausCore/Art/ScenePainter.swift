@@ -17,7 +17,7 @@ extension World {
 
         var layers = art.standing.map(layer)
         layers += FloorPlan.desks.enumerated().map { index, corner in
-            layer(for: art.desk(at: corner, isBusy: typist(at: index) != nil, clock: clock))
+            layer(for: art.desk(at: corner, codeColor: typist(at: index).map { palette.blob($0.persona) }, clock: clock))
         }
         layers += blobs.map { blob in
             let art = BlobArt(
@@ -33,9 +33,10 @@ extension World {
 
         for (index, desk) in FloorPlan.desks.enumerated() {
             guard let typist = typist(at: index) else { continue }
-            canvas.shine(palette.signTail, strength: 0.4 * palette.glow, column: desk.column + 14, row: desk.row + 2, radius: 17)
             let isTyping = activity(of: typist)?.isTyping == true
-            if isTyping && options.showsCode { CodeSprinkles.paint(above: desk, clock: clock, palette: palette, on: &canvas) }
+            if isTyping && options.showsCode {
+                CodeSprinkles.paint(above: desk, color: palette.blob(typist.persona), clock: clock, on: &canvas)
+            }
         }
         for blob in blobs {
             Speech(blob: blob, activity: activity(of: blob), clock: clock, palette: palette)

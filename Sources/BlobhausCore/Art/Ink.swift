@@ -30,12 +30,4 @@ public struct Ink: Hashable, Sendable {
         func mix(_ mine: UInt8, _ theirs: UInt8) -> Double { Double(mine) + (Double(theirs) - Double(mine)) * share }
         return Ink(red: mix(red, other.red), green: mix(green, other.green), blue: mix(blue, other.blue))
     }
-
-    /// Adds colored light. Bright colors have less room left, so they change less.
-    func lit(by light: Ink, _ strength: Double) -> Ink {
-        func add(_ mine: UInt8, _ theirs: UInt8) -> Double {
-            Double(mine) + Double(theirs) * strength * (1 - Double(mine) / 255)
-        }
-        return Ink(red: add(red, light.red), green: add(green, light.green), blue: add(blue, light.blue))
-    }
 }

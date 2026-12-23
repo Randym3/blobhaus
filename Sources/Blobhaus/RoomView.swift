@@ -1,3 +1,4 @@
+import AppKit
 import BlobhausCore
 import SwiftUI
 
@@ -8,24 +9,27 @@ struct RoomView: NSViewRepresentable {
 
     func makeNSView(context: Context) -> RoomCanvasView { RoomCanvasView(office: office, options: options) }
 
-    func updateNSView(_ view: RoomCanvasView, context: Context) {
-        view.options = options
-        view.backdrop = Palette.of(options.lighting).backdrop
-    }
+    func updateNSView(_ view: RoomCanvasView, context: Context) { view.options = options }
 }
 
-final class RoomCanvasView: MovingAsciiView {
+final class RoomCanvasView: AsciiView {
     var options: RoomOptions
     private let office: Office
+    private lazy var timer = FrameTimer(framesPerSecond: 15) { [weak self] in self?.showNextFrame() }
 
     init(office: Office, options: RoomOptions) {
         self.office = office
         self.options = options
-        super.init(framesPerSecond: 15, canvas: office.painted(options))
+        super.init(canvas: office.painted(options))
     }
 
-    override func nextCanvas() -> AsciiCanvas? {
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        timer.follow(window)
+    }
+
+    private func showNextFrame() {
         office.advance()
-        return isOnScreen ? office.painted(options) : nil
+        if isOnScreen { canvas = office.painted(options) }
     }
 }

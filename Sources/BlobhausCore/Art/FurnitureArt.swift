@@ -14,14 +14,14 @@ struct FurnitureArt {
             Furniture(drawing: meetingTable, corner: FloorPlan.meetingTable),
             Furniture(drawing: couch, corner: FloorPlan.couch),
             Furniture(drawing: coffeeBar, corner: FloorPlan.coffeeBar),
-        ] + [(2, 9), (97, 39), (143, 8), (80, 39)].map { column, row in
+        ] + [(2, 9), (97, 39), (143, 9), (80, 39)].map { column, row in
             Furniture(drawing: plant, corner: Cell(column: column, row: row))
         }
     }
 
-    /// A free desk has a sleeping laptop. A busy one scrolls code.
-    func desk(at corner: Cell, isBusy: Bool, clock: Double) -> Furniture {
-        let lines = isBusy ? Self.code(at: clock + Double(corner.column)) : ["         ", "  (o o)  ", "         "]
+    /// A free desk has a sleeping laptop. A busy one scrolls code in its blob's color.
+    func desk(at corner: Cell, codeColor: Ink?, clock: Double) -> Furniture {
+        let lines = codeColor != nil ? Self.code(at: clock + Double(corner.column)) : ["         ", "  (- -)  ", "         "]
         let drawing = Drawing("""
                  .---------.
                  |\(lines[0])|
@@ -33,23 +33,12 @@ struct FurnitureArt {
         |_[_-_]__|___|_[_-_]|
         """, paint: """
                  mmmmmmmmmmm
-                 maaaaaaaaam
-                 mbbbbbbbbbm
                  mcccccccccm
-                mkkkkkkkkkkkm
-        ttttttttttttttttttttt
-        """, base: .init(ink: palette.woodDark, fill: palette.woodDarkFill), colors: [
-            "m": .init(ink: palette.metal, fill: palette.metalFill),
-            "k": .init(ink: palette.screen, fill: palette.metalFill),
-            "t": .init(ink: palette.wood, fill: palette.woodFill),
-            "a": screen(isBusy, Ink(0x7CF5B0)), "b": screen(isBusy, Ink(0x63E2FF)), "c": screen(isBusy, Ink(0xFF9BD6)),
-        ])
+                 mcccccccccm
+                 mcccccccccm
+                mmmmmmmmmmmmm
+        """, base: palette.quiet, colors: ["m": palette.line, "c": codeColor ?? palette.faint])
         return Furniture(drawing: drawing, corner: corner)
-    }
-
-    /// Screens stay dark in the light room too, like a code editor.
-    private func screen(_ isOn: Bool, _ color: Ink) -> Drawing.Paint {
-        isOn ? .init(ink: color, fill: palette.screen) : .init(ink: palette.metalFill, fill: palette.screenOff)
     }
 
     private static func code(at time: Double) -> [String] {
@@ -68,16 +57,7 @@ struct FurnitureArt {
         (                               )
          '.___________________________.'
            |_|                     |_|
-        """, paint: """
-           ttttttttttttttttttttttttttt
-         ttttttttttttttttttttttttttttttt
-        ttttttttppppttttmmmmttttppppttttt
-        ttttttttttttttttttttttttttttttttt
-        """, base: .init(ink: palette.woodDark, fill: palette.woodDarkFill), colors: [
-            "t": .init(ink: palette.wood, fill: palette.woodFill),
-            "p": .init(ink: palette.paper, fill: palette.paperFill),
-            "m": .init(ink: palette.coffee, fill: palette.woodFill),
-        ])
+        """, base: palette.line)
     }
 
     private var couch: Drawing {
@@ -87,12 +67,7 @@ struct FurnitureArt {
          ( |        |        | )
         (__|________|________|__)
           U                   U
-        """, paint: """
-          ddddddddddddddddddddd
-         ddddddddddddddddddddddd
-        """, base: .init(ink: palette.couch, fill: palette.couchFill), colors: [
-            "d": .init(ink: palette.couch, fill: palette.couchFill.dimmed(to: 0.82)),
-        ])
+        """, base: palette.line)
     }
 
     private var coffeeBar: Drawing {
@@ -104,17 +79,7 @@ struct FurnitureArt {
         .==========.
         |  |   |   |
         |__|___|___|
-        """, paint: """
-          mmmmm
-         mrrrrrm  s
-         mmsssmm s
-         mmmmmmmccc
-        tttttttttttt
-        """, base: .init(ink: palette.woodDark, fill: palette.woodDarkFill), colors: [
-            "m": .init(ink: palette.metal, fill: palette.metalFill), "r": .init(ink: palette.alarm, fill: palette.screen),
-            "s": .init(ink: palette.coffee), "c": .init(ink: palette.paper, fill: palette.paperFill),
-            "t": .init(ink: palette.wood, fill: palette.woodFill),
-        ])
+        """, base: palette.line)
     }
 
     private var plant: Drawing {
@@ -124,14 +89,6 @@ struct FurnitureArt {
          _/\\|/\\_
            [_]
            '-'
-        """, paint: """
-          lllll
-         ddlllldd
-         llddllll
-           ppp
-           ppp
-        """, base: .init(ink: palette.leaf), colors: [
-            "d": .init(ink: palette.leafDark), "p": .init(ink: palette.pot, fill: palette.potFill),
-        ])
+        """, base: palette.quiet)
     }
 }

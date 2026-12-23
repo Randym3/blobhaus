@@ -11,7 +11,7 @@ SIZE, MARGIN = 1024, 100
 
 with tempfile.TemporaryDirectory() as folder:
     path = pathlib.Path(folder) / "icon.png"
-    draw((path, sys.stdin.read()))
+    draw((path, sys.stdin.read(), None))
     side = SIZE - 2 * MARGIN
     picture = Image.open(path).resize((side, side), Image.LANCZOS)
 

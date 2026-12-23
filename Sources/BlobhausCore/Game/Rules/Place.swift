@@ -17,25 +17,25 @@ public enum Place: String, CaseIterable, Codable, Sendable {
         case .backlogFields:
             return [
                 [.bug, .bug, .bug, .typo, .typo],
-                [.nullPointer, .bug, .bug, .meetingInvite, .meetingInvite],
+                [.scriptKiddie, .scriptKiddie, .nullPointer, .bug, .meetingInvite],
                 [.scopeCreep],
             ]
         case .legacyWoods:
             return [
                 [.zombieProcess, .zombieProcess, .spaghettiCode, .mergeConflict],
-                [.techDebt, .mergeConflict, .spaghettiCode, .zombieProcess, .typo, .typo],
+                [.blackHat, .blackHat, .techDebt, .mergeConflict, .spaghettiCode],
                 [.monolith, .zombieProcess],
             ]
         case .dependencySwamp:
             return [
                 [.memoryLeak, .mysteryPackage, .mysteryPackage, .raceCondition],
-                [.infiniteLoop, .infiniteLoop, .raceCondition, .memoryLeak, .mysteryPackage],
+                [.ransomer, .ransomer, .infiniteLoop, .infiniteLoop, .raceCondition],
                 [.dependencyHell],
             ]
         case .productionCave:
             return [
                 [.flakyTest, .flakyTest, .spamBot, .phishingEmail],
-                [.heisenbug, .heisenbug, .spamBot, .phishingEmail, .flakyTest],
+                [.zeroDay, .zeroDay, .heisenbug, .phishingEmail, .flakyTest],
                 [.deadline],
             ]
         }

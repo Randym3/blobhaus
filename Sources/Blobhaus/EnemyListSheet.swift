@@ -35,9 +35,9 @@ private struct EnemyRow: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 14) {
-            StillAsciiView(canvas: enemy.portrait()).frame(width: 150, height: 110)
+            StillPictureView(picture: enemy.portrait()).frame(width: 150, height: 110)
             VStack(alignment: .leading, spacing: 4) {
-                Text(enemy.isBoss ? "\(enemy.name) (boss)" : enemy.name).font(.headline)
+                Text(title).font(.headline)
                 Text(enemy.story).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 Text(enemy.advice).fixedSize(horizontal: false, vertical: true)
                 Text(numbers).font(.caption).foregroundStyle(.secondary)
@@ -45,21 +45,12 @@ private struct EnemyRow: View {
         }
     }
 
+    private var title: String {
+        if enemy.isBoss { return "\(enemy.name) (boss)" }
+        return enemy.isHacker ? "\(enemy.name) (hacker)" : enemy.name
+    }
+
     private var numbers: String {
         "Health \(Int(enemy.health))   Damage \(Int(enemy.damage))   Speed \(Int(enemy.speed))   Gold \(enemy.goldText)   Beaten \(defeated) times"
     }
-}
-
-/// A canvas that doesn't move.
-struct StillAsciiView: NSViewRepresentable {
-    let canvas: AsciiCanvas
-
-    func makeNSView(context: Context) -> AsciiView { AsciiView(canvas: canvas, backdrop: background) }
-
-    func updateNSView(_ view: AsciiView, context: Context) {
-        view.canvas = canvas
-        view.backdrop = background
-    }
-
-    private var background: Ink { canvas.lines[0][0].background }
 }

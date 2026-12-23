@@ -7,6 +7,16 @@ struct Effect: Sendable {
         case bolt(from: Position)
         case sparks(Ink)
         case puff
+        /// The fire that leaves the barrel.
+        case muzzle(Heading, isEvil: Bool)
+        case smoke
+        /// Bits of cover that a shot knocks off.
+        case chips(Heading)
+        /// An empty shell that hops away.
+        case shell(toLeft: Bool)
+        /// A ring on the water.
+        case ripple
+        case dust
     }
 
     enum Tint: Sendable { case damage, pain, gold, healing, quiet }
@@ -17,12 +27,16 @@ struct Effect: Sendable {
 
     var lifetime: Double {
         switch kind {
-        case .swing: return 0.18
+        case .muzzle: return 0.16
+        case .swing: return 0.2
         case .bolt: return 0.28
-        case .blast: return 0.4
-        case .sparks: return 0.45
+        case .chips, .blast: return 0.45
+        case .sparks, .dust: return 0.45
         case .puff: return 0.5
+        case .shell: return 0.7
         case .number: return 0.8
+        case .smoke: return 1.1
+        case .ripple: return 1.5
         }
     }
 

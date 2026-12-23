@@ -1,10 +1,10 @@
-/// How one kind of enemy is drawn. `paint` has the same shape as `art`, with one letter per character:
+/// How one kind of enemy is drawn. Lines are gray, and `color` is only for what makes this one itself.
+/// `paint` has the same shape as `art`, with one letter per character:
 ///
-///     e eye   a accent on body   A body on accent   k dark body   w writing on paper   r red on paper
-///     t teeth   x outline without a fill   z accent without a fill   anything else: body
+///     e eye   t teeth   r writing in color   a, A a detail in color   z a thin part in color
+///     x legs, horns, and other thin parts   a space: see-through   anything else: body
 struct EnemyLook: Sendable {
     let color: Ink
-    let accent: Ink
     let art: String
     let paint: String
 }
@@ -19,7 +19,7 @@ extension Enemy {
     private static func look(of id: ID) -> EnemyLook {
         switch id {
         case .bug:
-            return EnemyLook(color: Ink(0xF0703A), accent: Ink(0xFFD08A), art: #"""
+            return EnemyLook(color: Ink(0xF0703A), art: #"""
               \   /
              .-----.
             ( o | o )
@@ -33,7 +33,7 @@ extension Enemy {
              x     x
             """#)
         case .typo:
-            return EnemyLook(color: Ink(0xE9EDFF), accent: Ink(0xFF5468), art: #"""
+            return EnemyLook(color: Ink(0xE9EDFF), art: #"""
             .-------.
             | t e h |
             '~~~~~~~'
@@ -45,7 +45,7 @@ extension Enemy {
               x   x
             """#)
         case .meetingInvite:
-            return EnemyLook(color: Ink(0x5AA2FF), accent: Ink(0xFFFFFF), art: #"""
+            return EnemyLook(color: Ink(0x5AA2FF), art: #"""
              _[]___[]_
             |  SYNC?  |
             |  o   o  |
@@ -59,7 +59,7 @@ extension Enemy {
             wwwwwwwwwww
             """#)
         case .nullPointer:
-            return EnemyLook(color: Ink(0xB79CFF), accent: Ink(0xEFE6FF), art: #"""
+            return EnemyLook(color: Ink(0xB79CFF), art: #"""
               .---.
              / o o \
             |  nil  |
@@ -73,7 +73,7 @@ extension Enemy {
              xxxxxxxx
             """#)
         case .scopeCreep:
-            return EnemyLook(color: Ink(0x58D68D), accent: Ink(0xFFE066), art: #"""
+            return EnemyLook(color: Ink(0x58D68D), art: #"""
                    .--[+1]---.
                .--'           '--.
              .'    ( o )   ( o )  '.
@@ -93,7 +93,7 @@ extension Enemy {
               x   x   x   x   x   x
             """#)
         case .spaghettiCode:
-            return EnemyLook(color: Ink(0xF7CF62), accent: Ink(0xE5533D), art: #"""
+            return EnemyLook(color: Ink(0xF7CF62), art: #"""
               ~S~~~S~
             (~S(o)S(o)~
             S~~SS~~SS~S)
@@ -107,7 +107,7 @@ extension Enemy {
               xxx  xxx
             """#)
         case .zombieProcess:
-            return EnemyLook(color: Ink(0x86C06A), accent: Ink(0x5B4A7A), art: #"""
+            return EnemyLook(color: Ink(0x86C06A), art: #"""
               .---.
              | x  o|
              |_===_|__
@@ -123,7 +123,7 @@ extension Enemy {
               x   x
             """#)
         case .mergeConflict:
-            return EnemyLook(color: Ink(0xFF6B6B), accent: Ink(0x55D98B), art: #"""
+            return EnemyLook(color: Ink(0xFF6B6B), art: #"""
             <<<<<=>>>>>
             <     |    >
             <  o  |  o >
@@ -137,7 +137,7 @@ extension Enemy {
             bbbbbwAAAAA
             """#)
         case .techDebt:
-            return EnemyLook(color: Ink(0xB58B5A), accent: Ink(0xFFD94D), art: #"""
+            return EnemyLook(color: Ink(0xB58B5A), art: #"""
                 _\|/_
                (_____)
              .'       '.
@@ -153,7 +153,7 @@ extension Enemy {
              kkkkkkkkkkk
             """#)
         case .monolith:
-            return EnemyLook(color: Ink(0x9AA7BD), accent: Ink(0xFF5D5D), art: #"""
+            return EnemyLook(color: Ink(0x9AA7BD), art: #"""
              .=======================.
              |   |      |     |      |
              |---' .--. '---. .--.  -|
@@ -178,9 +178,12 @@ extension Enemy {
             """#)
         case .memoryLeak:
             // Drawn as a ball that swells. See EnemyArt.
-            return EnemyLook(color: Ink(0x4FC3F7), accent: Ink(0xE3F6FF), art: "", paint: "")
+            return EnemyLook(color: Ink(0x4FC3F7), art: "", paint: "")
+        case .scriptKiddie, .blackHat, .ransomer, .zeroDay:
+            // Evil blobs. See GunslingerArt.
+            return EnemyLook(color: Ink(0x4DF08A), art: "", paint: "")
         case .raceCondition:
-            return EnemyLook(color: Ink(0xFF5CA8), accent: Ink(0xFFFFFF), art: #"""
+            return EnemyLook(color: Ink(0xFF5CA8), art: #"""
               .------.
              /#_#_#_#_\
             |  >o  >o  |>
@@ -194,7 +197,7 @@ extension Enemy {
               xx    xx
             """#)
         case .mysteryPackage:
-            return EnemyLook(color: Ink(0xD9A066), accent: Ink(0xFF4D4D), art: #"""
+            return EnemyLook(color: Ink(0xD9A066), art: #"""
              ___.!!.___
             |    ||    |
             |  o || o  |
@@ -208,7 +211,7 @@ extension Enemy {
             kkkkkkkkkkkk
             """#)
         case .infiniteLoop:
-            return EnemyLook(color: Ink(0x3FE0C5), accent: Ink(0x123B4A), art: #"""
+            return EnemyLook(color: Ink(0x3FE0C5), art: #"""
              .---.   .---.
             ( o o '.'     )
             (   -  X   O  )
@@ -222,7 +225,7 @@ extension Enemy {
              kkkkk   kkkkk
             """#)
         case .dependencyHell:
-            return EnemyLook(color: Ink(0xC65BE0), accent: Ink(0xF2C078), art: #"""
+            return EnemyLook(color: Ink(0xC65BE0), art: #"""
               .----.    .-----.    .----.
               |o  o|    |O   O|    |o  o|
               |_VV_|    |_VVV_|    |_VV_|
@@ -246,7 +249,7 @@ extension Enemy {
                  xxxxx   xxxxx   xxxxx
             """#)
         case .flakyTest:
-            return EnemyLook(color: Ink(0xFF6B5E), accent: Ink(0xFFFFFF), art: #"""
+            return EnemyLook(color: Ink(0xFF6B5E), art: #"""
              .-------.
              | o   o |
             -|  [X]  |-
@@ -262,7 +265,7 @@ extension Enemy {
                x   x
             """#)
         case .spamBot:
-            return EnemyLook(color: Ink(0xA9B4CC), accent: Ink(0xFF9F43), art: #"""
+            return EnemyLook(color: Ink(0xA9B4CC), art: #"""
                  (*)
              .----|----.
              | [o] [o] |
@@ -278,7 +281,7 @@ extension Enemy {
              kkkkkkkkkkk
             """#)
         case .phishingEmail:
-            return EnemyLook(color: Ink(0xF4F1E6), accent: Ink(0xFF4D5E), art: #"""
+            return EnemyLook(color: Ink(0xF4F1E6), art: #"""
                        _
             .---------.|
             |\ o   o /||
@@ -294,7 +297,7 @@ extension Enemy {
             wwwwwwwwwww
             """#)
         case .heisenbug:
-            return EnemyLook(color: Ink(0x7D8BFF), accent: Ink(0xD8DDFF), art: #"""
+            return EnemyLook(color: Ink(0x7D8BFF), art: #"""
               ?     ?
                \___/
              .'  ?  '.
@@ -310,7 +313,7 @@ extension Enemy {
              x x   x x
             """#)
         case .deadline:
-            return EnemyLook(color: Ink(0xF5F0E0), accent: Ink(0xFF3B4E), art: #"""
+            return EnemyLook(color: Ink(0xF5F0E0), art: #"""
                   (__)  ====  (__)
                  .-'''''''''''''-.
                .'       XII       '.

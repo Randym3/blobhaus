@@ -5,6 +5,7 @@ public struct Enemy: Identifiable, Equatable, Sendable {
         case spaghettiCode, zombieProcess, mergeConflict, techDebt, monolith
         case memoryLeak, raceCondition, mysteryPackage, infiniteLoop, dependencyHell
         case flakyTest, spamBot, phishingEmail, heisenbug, deadline
+        case scriptKiddie, blackHat, ransomer, zeroDay
     }
 
     /// How it gets around.
@@ -22,6 +23,8 @@ public struct Enemy: Identifiable, Equatable, Sendable {
         case lurks
         /// Only moves while you look the other way.
         case sneaks
+        /// Hides behind things and leans out to shoot. Only hackers do this.
+        case takesCover
     }
 
     /// What makes it annoying.
@@ -56,6 +59,10 @@ public struct Enemy: Identifiable, Equatable, Sendable {
     let radius: Double
     let movement: Movement
     var tricks: [Trick] = []
+    /// Only for hackers.
+    var shotsInARow = 1
+
+    public var isHacker: Bool { movement == .takesCover }
 
     public static func == (one: Enemy, other: Enemy) -> Bool { one.id == other.id }
 }

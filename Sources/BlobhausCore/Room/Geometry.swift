@@ -13,9 +13,9 @@ struct Area: Sendable {
     }
 }
 
-struct Position: Equatable, Sendable {
-    var x: Double
-    var y: Double
+public struct Position: Equatable, Sendable {
+    public var x: Double
+    public var y: Double
 
     init(x: Double, y: Double) {
         self.x = x

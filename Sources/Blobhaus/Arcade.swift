@@ -42,7 +42,7 @@ final class Arcade: ObservableObject {
         if quest.isOver { goHome() }
     }
 
-    func painted(_ lighting: Lighting, notice: String?) -> AsciiCanvas { quest.painted(lighting, notice: notice) }
+    func painted(_ lighting: Lighting, notice: String?) -> QuestFrame { quest.painted(lighting, notice: notice) }
 
     // MARK: Shop
 

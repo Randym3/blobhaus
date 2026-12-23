@@ -7,36 +7,95 @@ public struct AutoPilot: Sendable {
         let hero = quest.hero
         guard let target = target(in: quest) else {
             let loot = quest.drops.min { $0.position.distance(to: hero.position) < $1.position.distance(to: hero.position) }
-            walk(hero.position.heading(to: loot?.position ?? Position(x: 150, y: hero.position.y)), &controls)
+            walk(hero.position.heading(to: loot?.position ?? Position(x: 150, y: hero.position.y)), quest, &controls)
+            if hero.rounds < 4 { controls.press(.reload) }
             return controls
         }
+        let crowd = quest.foes.filter { $0.position.distance(to: hero.position) < 50 }.count
+        if crowd >= 3 || target.enemy.isBoss { controls.press(.lightning) }
 
+        if mustDodge(quest) {
+            walk(hero.position.heading(to: target.position).turned(by: 1.4), quest, &controls)
+            controls.press(.dash)
+        } else if target.enemy.isHacker {
+            shootOut(with: target, quest, &controls)
+        } else if target.enemy.isBoss {
+            circle(around: target, quest, &controls)
+        } else {
+            fence(with: target, quest, &controls)
+        }
+        return controls
+    }
+
+    /// Duck while they aim or while the revolver is empty. Lean out and shoot when they can be hit.
+    private func shootOut(with hacker: Foe, _ quest: Quest, _ controls: inout Controls) {
+        let hero = quest.hero
+        let toHacker = hero.position.heading(to: hacker.position)
+        let isUnderFire = quest.foes.contains { $0.gunfight?.isPeeking == true && quest.canSeeHero(from: $0) }
+        let mustDuck = hero.rounds == 0 || hero.act?.kind == .reload || (isUnderFire && hero.health < hero.gear.health * 0.6)
+        if hero.rounds == 0 { controls.press(.reload) }
+
+        if mustDuck, let spot = nearestHidingSpot(from: hacker, quest) {
+            if hero.position.distance(to: spot) > 2 { walk(hero.position.heading(to: spot), quest, &controls) }
+        } else if quest.canShoot(hacker), hero.position.distance(to: hacker.position) < 75 {
+            controls.press(.shoot)
+            if quest.heroCover == nil { walk(toHacker.turned(by: 1.5), quest, &controls) }
+        } else {
+            // Come around the side of its cover.
+            walk(toHacker.turned(by: 0.5), quest, &controls)
+        }
+    }
+
+    private func nearestHidingSpot(from hacker: Foe, _ quest: Quest) -> Position? {
+        quest.covers
+            .filter { $0.id != hacker.gunfight?.cover }
+            .map { cover in
+                cover.position.moved(hacker.position.heading(to: cover.position), by: cover.radius + Hero.radius + 1)
+            }
+            .filter { Quest.arena.keepInside($0) == $0 }
+            .min { $0.distance(to: quest.hero.position) < $1.distance(to: quest.hero.position) }
+    }
+
+    /// Bosses hit hard up close. Stay away, shoot, and reload on the move.
+    private func circle(around boss: Foe, _ quest: Quest, _ controls: inout Controls) {
+        let hero = quest.hero
+        let toBoss = hero.position.heading(to: boss.position)
+        let distance = hero.position.distance(to: boss.position) - boss.radius(at: quest.clock)
+        // Away from the edge as well, or it ends in a corner.
+        let toMiddle = hero.position.heading(to: Position(x: 75, y: 28))
+        let side = toBoss.turned(by: 1.7).agreement(with: toMiddle) > 0 ? 1.0 : -1
+        walk(toBoss.turned(by: side * (distance > 45 ? 0.8 : (distance > 20 ? 1.7 : 2.3))), quest, &controls)
+        if hero.focus > 40 { controls.press(.fireball) }
+        controls.press(hero.rounds > 0 ? .shoot : .reload)
+        if distance < 9 { controls.press(.dash) }
+    }
+
+    /// In and out: step in while the sword is ready, back off while it isn't. Shoot whoever is still far away.
+    private func fence(with target: Foe, _ quest: Quest, _ controls: inout Controls) {
+        let hero = quest.hero
         let toTarget = hero.position.heading(to: target.position)
         let distance = hero.position.distance(to: target.position) - target.radius(at: quest.clock)
-        let crowd = quest.foes.filter { $0.position.distance(to: hero.position) < 50 }.count
         let isRecovering = quest.clock - hero.hurtAt < 0.5
-        let mustDodge = quest.shots.contains { shot in
-            shot.kind != .fireball && shot.position.distance(to: hero.position) < 13
-                && shot.heading.agreement(with: shot.position.heading(to: hero.position)) > 0.7
-        }
-
-        // In and out: step in while the sword is ready, back off while it isn't.
-        let swordIsReady = quest.clock - hero.swungAt > 0.28
-        if mustDodge {
-            walk(toTarget.turned(by: 1.4), &controls)
-            controls.press(.dash)
+        if distance > 26, distance < 70, hero.rounds > 0, quest.canShoot(target), !target.isPassing(at: quest.clock) {
+            controls.press(.shoot)
+            walk(toTarget.turned(by: 1.2), quest, &controls)
         } else if distance > Hero.swordReach - 3 {
-            walk(toTarget, &controls)
-        } else if isRecovering || !swordIsReady || target.isPassing(at: quest.clock) {
-            walk(toTarget.turned(by: 2.3), &controls)
+            walk(toTarget, quest, &controls)
+            if hero.rounds == 0, distance > 30 { controls.press(.reload) }
+            if hero.focus > 55, distance < 60 { controls.press(.fireball) }
+        } else if isRecovering || hero.act != nil || target.isPassing(at: quest.clock) {
+            walk(toTarget.turned(by: 2.3), quest, &controls)
         } else {
-            walk(toTarget, &controls)
+            walk(toTarget, quest, &controls)
             controls.press(.sword)
         }
-        if crowd >= 3 || target.enemy.isBoss { controls.press(.lightning) }
-        let isWorthAFireball = hero.focus > 55 && distance > 12 && distance < 60
-        if isWorthAFireball { controls.press(.fireball) }
-        return controls
+    }
+
+    private func mustDodge(_ quest: Quest) -> Bool {
+        quest.shots.contains { shot in
+            !shot.kind.isFromHero && shot.position.distance(to: quest.hero.position) < 15
+                && shot.heading.agreement(with: shot.position.heading(to: quest.hero.position)) > 0.7
+        }
     }
 
     /// Helpers first, then the boss.
@@ -45,7 +104,9 @@ public struct AutoPilot: Sendable {
         return quest.foes.min { cost($0) < cost($1) }
     }
 
-    private func walk(_ heading: Heading, _ controls: inout Controls) {
+    private func walk(_ wish: Heading, _ quest: Quest, _ controls: inout Controls) {
+        let position = quest.hero.position
+        let heading = quest.way(to: position.moved(wish, by: 22), from: position, radius: Hero.radius)
         if heading.x > 0.38 { controls.press(.right) }
         if heading.x < -0.38 { controls.press(.left) }
         if heading.y > 0.38 { controls.press(.down) }

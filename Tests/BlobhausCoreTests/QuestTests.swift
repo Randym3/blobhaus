@@ -81,7 +81,7 @@ final class QuestTests: XCTestCase {
             let paint = look.paint.split(separator: "\n", omittingEmptySubsequences: false)
             XCTAssertEqual(art.count, paint.count, enemy.name)
             for (line, letters) in zip(art, paint) { XCTAssertEqual(line.count, letters.count, "\(enemy.name): \(line)") }
-            XCTAssertTrue(enemy.portrait().text.allSatisfy { $0 == "\n" || ($0.isASCII && !$0.isNewline) }, enemy.name)
+            XCTAssertGreaterThan(enemy.portrait().letterCount, 20, enemy.name)
         }
     }
 
@@ -89,6 +89,147 @@ final class QuestTests: XCTestCase {
         var quest = Quest(gear: fullGear(level: 5), seed: 4)
         let player = AutoPilot()
         for _ in 0..<600 { quest.advance(by: frame, controls: player.controls(for: quest)) }
+        XCTAssertLessThan(quest.painted().front.letterCount, 6000)
         measure { _ = quest.painted() }
+    }
+
+    // MARK: Moving
+
+    private func hold(_ keys: Controls.Key...) -> Controls {
+        var controls = Controls()
+        keys.forEach { controls.press($0) }
+        return controls
+    }
+
+    /// An empty field to try things in.
+    private func field(covers: [Cover] = []) -> Quest {
+        var quest = Quest(seed: 3)
+        quest.covers = covers
+        quest.foes = []
+        quest.summon(.bug, at: Position(x: 140, y: 16))
+        return quest
+    }
+
+    func testTheHeroSpeedsUpAndSlidesToAStop() {
+        var quest = field()
+        let start = quest.hero.position.x
+        quest.advance(by: 0.05, controls: hold(.right))
+        let slow = quest.hero.velocity.speed
+        for _ in 0..<10 { quest.advance(by: 0.05, controls: hold(.right)) }
+        XCTAssertGreaterThan(quest.hero.velocity.speed, slow * 1.5)
+        let released = quest.hero.position.x
+        XCTAssertGreaterThan(released, start)
+        quest.advance(by: 0.05, controls: Controls())
+        XCTAssertGreaterThan(quest.hero.position.x, released)
+        for _ in 0..<20 { quest.advance(by: 0.05, controls: Controls()) }
+        XCTAssertEqual(quest.hero.velocity.speed, 0, accuracy: 0.1)
+    }
+
+    func testThePointerAimsWhereItIsOnScreen() {
+        var quest = field()
+        var controls = Controls()
+        controls.point(atColumn: 75, row: 1)
+        quest.advance(by: 0.05, controls: controls)
+        let offset = quest.camera.offset(at: 0)
+        XCTAssertEqual(quest.crosshair.x * Camera.zoom + offset.x, 75, accuracy: 0.5)
+        XCTAssertLessThan(quest.hero.aim.y, -0.5)
+    }
+
+    // MARK: Gunfights
+
+    func testAShotTakesAMomentAndUsesARound() {
+        var quest = field()
+        quest.advance(by: 0.1, controls: hold(.shoot))
+        XCTAssertEqual(quest.hero.act?.kind, .shoot)
+        XCTAssertTrue(quest.shots.isEmpty)
+        XCTAssertEqual(quest.hero.rounds, 6)
+        for _ in 0..<3 { quest.advance(by: 0.09, controls: Controls()) }
+        XCTAssertEqual(quest.shots.map(\.kind), [.bullet])
+        XCTAssertEqual(quest.hero.rounds, 5)
+        XCTAssertLessThan(quest.hero.velocity.x, 0, "The kick pushes back")
+    }
+
+    func testAnEmptyRevolverReloads() {
+        var quest = field()
+        var fewest = 6
+        for _ in 0..<60 {
+            quest.advance(by: 0.1, controls: hold(.shoot))
+            fewest = min(fewest, quest.hero.rounds)
+        }
+        XCTAssertEqual(fewest, 0)
+        XCTAssertGreaterThan(quest.hero.rounds, 0)
+    }
+
+    func testCoverStopsShotsUnlessYouLeanOut() {
+        let boulder = Cover(id: 0, kind: .boulder, position: Position(x: 60, y: 28))
+        func healthAfterAHack(isLeaningOut: Bool) -> Double {
+            var quest = field(covers: [boulder])
+            quest.hero.position = Position(x: 46, y: 28)
+            if isLeaningOut { quest.hero.start(.shoot, now: quest.clock) }
+            quest.fire(Shot(kind: .hack, heading: Heading(-1, 0), damage: 10, position: Position(x: 72, y: 28)))
+            for _ in 0..<8 { quest.advance(by: 0.05, controls: Controls()) }
+            return quest.hero.health
+        }
+        XCTAssertEqual(healthAfterAHack(isLeaningOut: false), 100)
+        XCTAssertLessThan(healthAfterAHack(isLeaningOut: true), 100)
+    }
+
+    func testNobodyWalksThroughCover() {
+        let crate = Cover(id: 0, kind: .crate, position: Position(x: 60, y: 28))
+        var quest = field(covers: [crate])
+        for _ in 0..<80 {
+            quest.advance(by: 0.05, controls: hold(.right))
+            XCTAssertGreaterThan(quest.hero.position.distance(to: crate.position), crate.radius)
+        }
+    }
+
+    func testHackersRunToCoverThenLeanOutAndShoot() {
+        var quest = field(covers: Place.backlogFields.covers)
+        quest.foes = []
+        quest.summon(.scriptKiddie, at: Position(x: 120, y: 24))
+        var seen: Set<String> = []
+        for _ in 0..<(12 * 30) {
+            quest.advance(by: frame, controls: Controls())
+            guard let foe = quest.foes.first, let gunfight = foe.gunfight else { continue }
+            switch gunfight.phase {
+            case .running: seen.insert("runs")
+            case .hiding: seen.insert("hides")
+            case .aiming: seen.insert("aims")
+            case .shooting: seen.insert("shoots")
+            }
+        }
+        XCTAssertEqual(seen, ["runs", "hides", "aims", "shoots"])
+        XCTAssertLessThan(quest.hero.health, 100, "Standing in the open is a bad idea")
+    }
+
+    func testFoesFindTheirWayAroundEveryCover() {
+        for place in Place.allCases {
+            for cover in place.covers {
+                for angle in stride(from: 0.0, to: 6.2, by: 0.7) {
+                    var quest = field(covers: place.covers)
+                    quest.foes = []
+                    let side = Heading(angle: angle)
+                    quest.hero.position = quest.pushedOutOfCover(cover.position.moved(side, by: 20), radius: Hero.radius)
+                    quest.summon(.zombieProcess, at: cover.position.moved(side.reversed, by: 20))
+                    for _ in 0..<(12 * 30) where quest.hero.health == 100 { quest.advance(by: frame, controls: Controls()) }
+                    XCTAssertLessThan(quest.hero.health, 100, "\(place) \(cover.id) \(angle)")
+                }
+            }
+        }
+    }
+
+    func testEveryPlaceHasRoomBetweenItsCover() {
+        for place in Place.allCases {
+            for one in place.covers {
+                for side in [Heading(0, 1), Heading(0, -1)] {
+                    let gap = one.position.moved(side, by: one.radius + Hero.radius)
+                    XCTAssertEqual(Quest.arena.keepInside(gap), gap, "\(place) \(one.id)")
+                }
+                for other in place.covers where other.id > one.id {
+                    let gap = one.position.distance(to: other.position) - one.radius - other.radius
+                    XCTAssertGreaterThan(gap, 2 * Hero.radius, "\(place) \(one.id) \(other.id)")
+                }
+            }
+        }
     }
 }

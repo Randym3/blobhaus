@@ -23,6 +23,8 @@ extension Quest {
         let distance = foe.position.distance(to: hero.position)
         var heading = toHero
         var speed = foe.speed
+        // How quickly it changes direction.
+        var grip = 7.0
 
         switch foe.enemy.movement {
         case .chases, .lurks:
@@ -42,15 +44,28 @@ extension Quest {
             if hero.facing.agreement(with: hero.position.heading(to: foe.position)) > 0.2 { speed = 0 }
         case .charges:
             (heading, speed) = charge(index, toward: toHero)
+            grip = 16
+        case .takesCover:
+            heading = planGunfight(index)
         }
-        foes[index].position = Self.arena.keepInside(foe.position.moved(heading, by: speed * seconds))
+        if foe.enemy.isBoss {
+            crushCover(under: foe)
+        } else if heading != .still, foe.enemy.movement != .takesCover, foe.enemy.movement != .charges {
+            heading = way(to: foe.position.moved(heading, by: min(distance, 20)), from: foe.position, radius: foe.enemy.radius)
+        }
+        foes[index].velocity.approach(Velocity(heading, speed: speed), grip: grip, seconds: seconds)
+        foes[index].position = pushedOutOfCover(foes[index].position.moved(foes[index].velocity, for: seconds), radius: footRadius(of: foe))
+        leaveRipples(at: foe.position, velocity: foes[index].velocity, seconds: seconds)
     }
+
+    /// Smaller than the body, so a crowd can still squeeze through.
+    private func footRadius(of foe: Foe) -> Double { foe.enemy.isBoss ? 0 : foe.enemy.radius - 1 }
 
     private mutating func blink(_ index: Int) {
         let foe = foes[index]
         show(.puff, at: foe.position)
         let side = Heading(angle: .random(in: 0..<(2 * .pi), using: &dice))
-        foes[index].position = Self.arena.keepInside(hero.position.moved(side, by: 24))
+        foes[index].position = pushedOutOfCover(hero.position.moved(side, by: 24), radius: foe.enemy.radius)
         foes[index].nextMoveAt = clock + 2.6
         show(.puff, at: foes[index].position)
     }
@@ -145,8 +160,7 @@ extension Quest {
         show(.number("\(Int(damage))", .damage), at: above)
         show(.sparks(foe.enemy.color), at: Position(x: foe.position.x, y: foe.position.y - 2))
         if !foe.enemy.isBoss {
-            let away = hero.position.heading(to: foe.position)
-            foes[index].position = Self.arena.keepInside(foe.position.moved(away, by: push))
+            foes[index].velocity.kick(hero.position.heading(to: foe.position), by: push * 12)
         }
     }
 
@@ -174,7 +188,7 @@ extension Quest {
         if foe.enemy.isBoss && !foes.contains(where: \.enemy.isBoss) {
             for helper in foes { show(.puff, at: helper.position) }
             foes = []
-            shots.removeAll { $0.kind != .fireball }
+            shots.removeAll { !$0.kind.isFromHero }
         }
     }
 

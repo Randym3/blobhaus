@@ -32,6 +32,12 @@ extension Enemy {
             place: .backlogFields, health: 20, damage: 9, speed: 9, gold: 4...8, radius: 5, movement: .blinks
         ),
         Enemy(
+            id: .scriptKiddie, name: "Script Kiddie",
+            story: "Copied an exploit off a forum. Can't explain it.",
+            advice: "Leans out, aims, then fires once. Duck while it aims, shoot while it recovers.",
+            place: .backlogFields, health: 40, damage: 8, speed: 20, gold: 6...10, radius: 5, movement: .takesCover, shotsInARow: 1
+        ),
+        Enemy(
             id: .scopeCreep, name: "Scope Creep",
             story: "\"Just one more small thing.\"",
             advice: "Keeps adding Typos. Clear them, then go back to the boss.",
@@ -69,6 +75,12 @@ extension Enemy {
             tricks: [.takesGold(8), .grows]
         ),
         Enemy(
+            id: .blackHat, name: "Black Hat",
+            story: "Has been in your network since March.",
+            advice: "Fires twice in a row. Wait for the second shot before you lean out.",
+            place: .legacyWoods, health: 58, damage: 9, speed: 22, gold: 9...14, radius: 5, movement: .takesCover, shotsInARow: 2
+        ),
+        Enemy(
             id: .monolith, name: "The Monolith",
             story: "Nine hundred thousand lines. One file.",
             advice: "Throws bricks in every direction. Stand between them.",
@@ -104,6 +116,12 @@ extension Enemy {
             place: .dependencySwamp, health: 34, damage: 9, speed: 25, gold: 7...11, radius: 6, movement: .circles
         ),
         Enemy(
+            id: .ransomer, name: "Ransomer",
+            story: "Your files are fine. Your files are very expensive.",
+            advice: "Takes gold if it touches you. Keep something solid between you.",
+            place: .dependencySwamp, health: 80, damage: 11, speed: 21, gold: 14...20, radius: 5, movement: .takesCover, tricks: [.takesGold(12)], shotsInARow: 2
+        ),
+        Enemy(
             id: .dependencyHell, name: "Dependency Hell",
             story: "Three heads, and each needs a different version.",
             advice: "Unpacks Mystery Packages and spits venom. Keep moving.",
@@ -137,6 +155,12 @@ extension Enemy {
             story: "Goes away as soon as you attach the debugger.",
             advice: "Stands still while you look at it and creeps up when you don't.",
             place: .productionCave, health: 38, damage: 16, speed: 24, gold: 10...15, radius: 5, movement: .sneaks
+        ),
+        Enemy(
+            id: .zeroDay, name: "Zero Day",
+            story: "You learn about it at the same time as everyone else.",
+            advice: "Three fast shots. Dash across the gap, then finish it up close.",
+            place: .productionCave, health: 92, damage: 12, speed: 28, gold: 18...26, radius: 5, movement: .takesCover, shotsInARow: 3
         ),
         Enemy(
             id: .deadline, name: "The Deadline",

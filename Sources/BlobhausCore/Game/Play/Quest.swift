@@ -23,7 +23,7 @@ public struct Quest: Sendable {
         static let foes = 14
         static let shots = 40
         static let drops = 24
-        static let effects = 48
+        static let effects = 90
     }
 
     /// The game always moves in steps of this size. Slow computers draw fewer frames but play the same game.
@@ -39,18 +39,30 @@ public struct Quest: Sendable {
     private(set) var stage = Stage.fighting
     private(set) var stageBeganAt = 0.0
     private(set) var clock = 0.0
-    private var unplayedTime = 0.0
+    /// Time that is too short for a step. Drawing looks this far ahead, so movement stays even.
+    private(set) var unplayedTime = 0.0
+    /// A hit from the revolver holds the world still for a blink.
+    private var frozenFor = 0.0
 
     var hero: Hero
+    private(set) var scarf: Scarf
+    var camera: Camera
+    var covers: [Cover]
     var foes: [Foe] = []
     var shots: [Shot] = []
     var drops: [Drop] = []
+    /// Where the crosshair is.
+    var crosshair = Position(x: 60, y: 28)
     private(set) var effects: [Effect] = []
     var dice: Dice
     private var foesSoFar = 0
 
     public init(gear: Gear = Gear(), seed: UInt64 = 1) {
-        hero = Hero(gear: gear, position: Position(x: 24, y: 28))
+        let start = Position(x: 24, y: 28)
+        hero = Hero(gear: gear, position: start)
+        scarf = Scarf(at: start)
+        camera = Camera(on: start)
+        covers = place.covers
         dice = Dice(seed: seed)
         sendWave()
     }
@@ -80,9 +92,17 @@ public struct Quest: Sendable {
         }
     }
 
+    mutating func freeze(for seconds: Double) { frozenFor = seconds }
+
     private mutating func playStep(_ seconds: Double, controls: Controls) {
+        if frozenFor > 0 {
+            frozenFor -= seconds
+            return
+        }
         clock += seconds
         effects.removeAll { $0.age(at: clock) >= 1 }
+        camera.follow(cameraTarget, seconds: seconds)
+        scarf.follow(hero.position, wind: -3 + 2 * sin(clock * 2.3), seconds: seconds)
         if case .fainted = stage { return }
         moveHero(controls, by: seconds)
         moveFoes(by: seconds)
@@ -96,6 +116,11 @@ public struct Quest: Sendable {
         } else if stage == .cleared, hero.position.x >= Double(Self.arena.columns.upperBound) {
             enterNextPlace()
         }
+    }
+
+    /// A little ahead of the hero, toward where things happen.
+    private var cameraTarget: Position {
+        hero.position.moved(hero.velocity, for: 0.25).moved(hero.isGunOut(at: clock) ? hero.aim : hero.facing, by: 7)
     }
 
     // MARK: Waves and places
@@ -125,7 +150,10 @@ public struct Quest: Sendable {
         wave = 0
         shots = []
         drops = []
-        hero.position.x = Double(Self.arena.columns.lowerBound + 6)
+        covers = place.covers
+        hero.position = pushedOutOfCover(Position(x: Double(Self.arena.columns.lowerBound + 6), y: hero.position.y), radius: Hero.radius)
+        camera = Camera(on: hero.position)
+        scarf = Scarf(at: hero.position)
         change(to: .fighting)
         sendWave()
     }
@@ -148,7 +176,7 @@ public struct Quest: Sendable {
     mutating func summon(_ id: Enemy.ID, at position: Position) {
         guard foes.count < Limit.foes else { return }
         foesSoFar += 1
-        foes.append(Foe(id: foesSoFar, enemy: .named(id), position: Self.arena.keepInside(position), strength: strength, now: clock))
+        foes.append(Foe(id: foesSoFar, enemy: .named(id), position: pushedOutOfCover(position, radius: 6), strength: strength, now: clock))
     }
 
     mutating func fire(_ shot: Shot) {
@@ -157,7 +185,7 @@ public struct Quest: Sendable {
 
     mutating func leave(_ kind: Drop.Kind, at position: Position) {
         if drops.count >= Limit.drops { drops.removeFirst() }
-        drops.append(Drop(kind: kind, droppedAt: clock, position: Self.arena.keepInside(position)))
+        drops.append(Drop(kind: kind, droppedAt: clock, position: pushedOutOfCover(position, radius: 2)))
     }
 
     mutating func show(_ kind: Effect.Kind, at position: Position) {

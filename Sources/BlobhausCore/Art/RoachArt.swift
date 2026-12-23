@@ -7,14 +7,14 @@ enum RoachArt {
     private static func drawing(of roach: Roach, clock: Double, palette: Palette) -> Drawing {
         let isScurrying = roach.position != roach.target
         let step = isScurrying ? Int(clock * 12) % 2 : 0
-        let colors: [Character: Drawing.Paint] = ["l": .init(ink: palette.roachLeg)]
+        let colors: [Character: Ink] = ["l": palette.roach.mixed(with: palette.background, 0.4)]
         switch roach.state {
         case .squashed:
             return Drawing("""
             \\ ' /
             - * -
             / , \\
-            """, base: .init(ink: palette.splat))
+            """, base: palette.splat)
         case .cornered:
             return Drawing("""
              \(step == 0 ? "\\|/" : "/|\\")
@@ -22,7 +22,7 @@ enum RoachArt {
              '''
             """, paint: """
              lll
-            """, base: .init(ink: palette.roach, fill: palette.roachFill), colors: colors)
+            """, base: palette.roach, colors: colors)
         case .loose:
             let legs = step == 0 ? "/|\\" : "\\|/"
             let kick = step == 0 ? "\\|/" : "/|\\"
@@ -38,7 +38,7 @@ enum RoachArt {
             llllll
             bbbbbb
             llllll
-            """, base: .init(ink: palette.roach, fill: palette.roachFill), colors: colors)
+            """, base: palette.roach, colors: colors)
         }
     }
 }

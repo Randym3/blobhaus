@@ -2,7 +2,7 @@ import Foundation
 
 /// What gold buys. Every upgrade has the same number of levels and starts at level 1.
 public enum Upgrade: String, CaseIterable, Codable, Identifiable, Sendable {
-    case sword, fireball, lightning, health, focus
+    case revolver, sword, fireball, lightning, health, focus
 
     public static let topLevel = 5
 
@@ -10,6 +10,7 @@ public enum Upgrade: String, CaseIterable, Codable, Identifiable, Sendable {
 
     public var name: String {
         switch self {
+        case .revolver: return "Revolver"
         case .sword: return "Sword"
         case .fireball: return "Fireball"
         case .lightning: return "Lightning"
@@ -20,6 +21,7 @@ public enum Upgrade: String, CaseIterable, Codable, Identifiable, Sendable {
 
     public func title(at level: Int) -> String {
         switch self {
+        case .revolver: return ["Print Statement", "Breakpoint", "Stack Trace", "Root Cause", "Rollback"][level - 1]
         case .sword: return ["Butter Knife", "Linter", "Refactorer", "Code Reviewer", "Banhammer"][level - 1]
         case .fireball: return ["Hot Take", "Hotfix", "Burn Rate", "Firewall", "Scorched Repo"][level - 1]
         case .lightning: return ["Static", "Short Circuit", "Power Surge", "Force Push", "sudo"][level - 1]
@@ -31,6 +33,7 @@ public enum Upgrade: String, CaseIterable, Codable, Identifiable, Sendable {
     public func effect(at level: Int) -> String {
         let gear = Gear(levels: [self: level])
         switch self {
+        case .revolver: return "\(Int(gear.revolverDamage)) damage a shot"
         case .sword: return "\(Int(gear.swordDamage)) damage a swing"
         case .fireball: return "\(Int(gear.fireballDamage)) damage and a wider blast"
         case .lightning: return "\(Int(gear.lightningDamage)) damage to \(gear.lightningTargets) enemies"
@@ -53,6 +56,7 @@ public struct Gear: Equatable, Sendable {
 
     private func steps(_ upgrade: Upgrade) -> Double { Double((levels[upgrade] ?? 1) - 1) }
 
+    var revolverDamage: Double { 18 + 8 * steps(.revolver) }
     var swordDamage: Double { 12 + 6 * steps(.sword) }
     var fireballDamage: Double { 20 + 9 * steps(.fireball) }
     var fireballBlast: Double { 11 + 1.5 * steps(.fireball) }

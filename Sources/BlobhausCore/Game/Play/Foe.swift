@@ -10,6 +10,7 @@ struct Foe: Identifiable, Sendable {
     let maxHealth: Double
     let damage: Double
     var position: Position
+    var velocity = Velocity.still
     var health: Double
     var hurtAt = -10.0
     var isAwake = true
@@ -20,6 +21,8 @@ struct Foe: Identifiable, Sendable {
     var nextMoveAt: Double
     /// One per trick, in the order of `enemy.tricks`.
     var nextTrickAt: [Double]
+    /// Only hackers have one.
+    var gunfight: Gunfight?
 
     init(id: Int, enemy: Enemy, position: Position, strength: Double, now: Double) {
         self.id = id
@@ -30,6 +33,7 @@ struct Foe: Identifiable, Sendable {
         health = maxHealth
         damage = enemy.damage * strength
         isAwake = enemy.movement != .lurks
+        gunfight = enemy.movement == .takesCover ? Gunfight(phase: .running(since: now)) : nil
         // Different ids act at different moments, so a crowd doesn't move as one.
         let offset = Double(id % 5) * 0.23
         nextMoveAt = now + Self.arrivalTime + offset
