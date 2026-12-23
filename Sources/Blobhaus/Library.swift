@@ -17,7 +17,7 @@ final class Library: ObservableObject {
         self.house = house
     }
 
-    /// Call once the house is open.
+    /// Call once the house is open. The memory stays off until the person turns it on, because it saves what they say.
     func open() {
         attempt {
             let opened = try MemoryStore.openRepairing(file: house.memory)
@@ -26,7 +26,6 @@ final class Library: ObservableObject {
                 problem = "The memory file was damaged, so Blobhaus went back to its last copy. The damaged file is still in ~/.blobhaus."
             }
         }
-        UserDefaults.standard.register(defaults: [Preference.remembers: true])
         turn(on: UserDefaults.standard.bool(forKey: Preference.remembers))
         refresh()
     }
