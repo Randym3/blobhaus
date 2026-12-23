@@ -28,7 +28,7 @@ Your agents share one memory. What Claude Code learns today, Codex and OpenCode 
 
 Agents save a memory by ending a reply with a line such as `Remember (decision): Prices are stored in cents.` You can do the same: start a line with `Remember:`. A newer memory can replace an older one, and the old wording is kept as history. Preferences hold for every project. Everything else stays with its repository, including its subfolders and worktrees.
 
-Command-Y shows every memory, so you can pin, change, or delete it. The switch there turns the memory off for all agents.
+Command-Y shows every memory, so you can pin, change, or delete it. The memory starts turned off. The switch there turns it on or off for all agents. Restart agents that are already running after turning it on.
 
 Search works by words, with SQLite's full-text search. It doesn't know that "mail" and "email" mean the same, so agents are told to add other names for a thing when they save it, and to try several words when they look something up. Apple's built-in sentence model was tried for searching by meaning, but it ranked wrong memories above right ones.
 
