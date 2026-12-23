@@ -36,7 +36,7 @@ struct SampleAd: View {
     var body: some View {
         VStack(alignment: .center, spacing: 16) {
             Text("SAMPLE AD").font(.caption).foregroundStyle(.secondary)
-            StillAsciiView(canvas: Enemy.named(.phishingEmail).portrait()).frame(width: 400, height: 260)
+            StillPictureView(picture: Enemy.named(.phishingEmail).portrait()).frame(width: 400, height: 260)
             Text("Your ad here").font(.title2.bold())
             Text("Nobody paid for this one. It stands in for a real ad.").foregroundStyle(.secondary)
             Text("Credits in \(secondsLeft) seconds")

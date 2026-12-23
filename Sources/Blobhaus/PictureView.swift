@@ -2,6 +2,9 @@ import AppKit
 import BlobhausCore
 import SwiftUI
 
+/// AppKit brings along an old QuickDraw type that is also called Picture. In this app the name means ours.
+typealias Picture = BlobhausCore.Picture
+
 /// Puts a picture on screen as big as its frame allows. Unlike in `AsciiView`, letters can stand anywhere.
 class PictureView: NSView {
     private static let margin: CGFloat = 12
