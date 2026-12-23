@@ -6,6 +6,11 @@ extension Quest {
         for index in foes.indices where foes[index].hasArrived(at: clock) {
             wakeIfClose(index)
             guard foes[index].isAwake else { continue }
+            foes[index].shield.recover(by: seconds, now: clock)
+            if foes[index].shield.isOwnerStunned(at: clock) {
+                reel(index, by: seconds)
+                continue
+            }
             move(index, by: seconds)
             playTricks(of: index)
             touchHero(index)
@@ -17,11 +22,22 @@ extension Quest {
         if foes[index].position.distance(to: hero.position) < 22 { foes[index].isAwake = true }
     }
 
+    /// Stunned: it slides to a stop and forgets what it was about to do.
+    private mutating func reel(_ index: Int, by seconds: Double) {
+        foes[index].velocity.approach(.still, grip: 7, seconds: seconds)
+        foes[index].position = pushedOutOfCover(foes[index].position.moved(foes[index].velocity, for: seconds), radius: footRadius(of: foes[index]))
+        foes[index].gunfight?.phase = .running(since: clock)
+        if foes[index].rush != nil {
+            foes[index].rush = nil
+            foes[index].nextRushAt = clock + 2.5
+        }
+    }
+
     private mutating func move(_ index: Int, by seconds: Double) {
         let foe = foes[index]
         let toHero = foe.position.heading(to: hero.position)
         let distance = foe.position.distance(to: hero.position)
-        var heading = toHero
+        var heading = distance > 16 && difficulty.cutsYouOff ? foe.position.heading(to: hero.position.moved(hero.velocity, for: 0.35)) : toHero
         var speed = foe.speed
         // How quickly it changes direction.
         var grip = 7.0
@@ -49,6 +65,10 @@ extension Quest {
             heading = planGunfight(index)
         }
         if foe.enemy.isBoss {
+            if let rush = planRush(index, toward: toHero) {
+                (heading, speed) = rush
+                grip = 14
+            }
             crushCover(under: foe)
         } else if heading != .still, foe.enemy.movement != .takesCover, foe.enemy.movement != .charges {
             heading = way(to: foe.position.moved(heading, by: min(distance, 20)), from: foe.position, radius: foe.enemy.radius)
@@ -66,13 +86,13 @@ extension Quest {
         show(.puff, at: foe.position)
         let side = Heading(angle: .random(in: 0..<(2 * .pi), using: &dice))
         foes[index].position = pushedOutOfCover(hero.position.moved(side, by: 24), radius: foe.enemy.radius)
-        foes[index].nextMoveAt = clock + 2.6
+        foes[index].nextMoveAt = clock + 2.6 * difficulty.pause
         show(.puff, at: foes[index].position)
     }
 
     /// Aims for a moment, dashes, and rests.
     private mutating func charge(_ index: Int, toward toHero: Heading) -> (Heading, speed: Double) {
-        let dashTime = 0.55, restTime = 1.5
+        let dashTime = 0.55, restTime = 1.5 * difficulty.pause
         if clock >= foes[index].nextMoveAt {
             foes[index].charge = toHero
             foes[index].nextMoveAt = clock + dashTime + restTime
@@ -87,11 +107,12 @@ extension Quest {
         for (number, trick) in foe.enemy.tricks.enumerated() where clock >= foe.nextTrickAt[number] {
             switch trick {
             case .summons(let id, let pause):
+                // Not shorter on hard, or you never get to the boss.
                 foes[index].nextTrickAt[number] = clock + pause
                 let side = Heading(angle: .random(in: 0..<(2 * .pi), using: &dice))
                 summon(id, at: foe.position.moved(side, by: 20))
             case .shoots(let kind, let pause):
-                foes[index].nextTrickAt[number] = clock + pause
+                foes[index].nextTrickAt[number] = clock + pause * difficulty.pause
                 shoot(kind, from: foe)
             default:
                 break
@@ -106,7 +127,7 @@ extension Quest {
                 ? Double(number) / Double(kind.count) * 2 * .pi
                 : (Double(number) - Double(kind.count - 1) / 2) * 0.35
             let heading = aim.turned(by: turn)
-            fire(Shot(kind: kind, heading: heading, damage: foe.damage * 0.8, position: foe.position.moved(heading, by: foe.enemy.radius)))
+            fire(Shot(kind: kind, heading: heading, pace: difficulty.shotSpeed, damage: foe.damage * 0.8, position: foe.position.moved(heading, by: foe.enemy.radius)))
         }
     }
 
@@ -147,13 +168,15 @@ extension Quest {
         }
     }
 
-    mutating func hurt(_ index: Int, _ damage: Double, push: Double) {
+    /// `shieldBreaking` multiplies what a hit does to a shield.
+    mutating func hurt(_ index: Int, _ damage: Double, push: Double, shieldBreaking: Double = 1) {
         let foe = foes[index]
         let above = Position(x: foe.position.x, y: foe.position.y - 5)
         guard foe.canBeHurt(at: clock) else {
             if foe.isPassing(at: clock) { show(.number("passed", .quiet), at: above) }
             return
         }
+        if foe.shield.isUp { return hurtShield(of: index, damage * shieldBreaking) }
         foes[index].health -= damage
         foes[index].hurtAt = clock
         foes[index].isAwake = true
@@ -162,6 +185,20 @@ extension Quest {
         if !foe.enemy.isBoss {
             foes[index].velocity.kick(hero.position.heading(to: foe.position), by: push * 12)
         }
+        rallyIfHalfDown(index)
+    }
+
+    /// Behind a shield nothing hurts and nothing pushes. Breaking it leaves the owner open.
+    private mutating func hurtShield(of index: Int, _ damage: Double) {
+        let foe = foes[index]
+        foes[index].isAwake = true
+        let above = Position(x: foe.position.x, y: foe.position.y - 5)
+        guard foes[index].shield.hurt(damage, now: clock) else {
+            return show(.number("\(Int(damage))", .shield), at: above)
+        }
+        show(.number("broken!", .shield), at: above)
+        show(.shatter(radius: foe.radius(at: clock) + 3), at: foe.position)
+        camera.shake(0.5)
     }
 
     mutating func buryFoes() {
@@ -193,7 +230,7 @@ extension Quest {
     }
 
     private mutating func dropLoot(of foe: Foe) {
-        let gold = Int.random(in: foe.enemy.gold, using: &dice)
+        let gold = Int(Double(Int.random(in: foe.enemy.gold, using: &dice)) * difficulty.gold)
         let piles = foe.enemy.isBoss ? 8 : 1
         for pile in 0..<piles {
             let side = Heading(angle: Double(pile) / Double(piles) * 2 * .pi)
@@ -201,8 +238,8 @@ extension Quest {
         }
         let beside = foe.position.moved(.right, by: 5)
         switch Int.random(in: 0..<100, using: &dice) {
-        case ..<14: leave(.heart, at: beside)
-        case ..<32: leave(.coffee, at: beside)
+        case ..<difficulty.hearts: leave(.heart, at: beside)
+        case ..<(difficulty.hearts + 18): leave(.coffee, at: beside)
         default: break
         }
     }

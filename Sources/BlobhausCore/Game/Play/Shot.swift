@@ -32,8 +32,11 @@ struct Shot: Sendable {
 
     let kind: Kind
     let heading: Heading
+    /// Above 1 is faster than usual.
+    var pace = 1.0
     let damage: Double
     var position: Position
+    var speed: Double { kind.speed * pace }
     /// Whoever leans out from behind cover shoots past it.
     var ignoredCover: Cover.ID?
 }

@@ -9,8 +9,8 @@ final class QuestTests: XCTestCase {
     }
 
     /// Plays by itself until it faints, gets through all four places, or runs out of time.
-    private func play(gear: Gear, seed: UInt64, minutes: Double = 8, watch: (Quest) -> Void = { _ in }) -> Quest {
-        var quest = Quest(gear: gear, seed: seed)
+    private func play(gear: Gear, on difficulty: Difficulty = .hard, seed: UInt64, minutes: Double = 8, watch: (Quest) -> Void = { _ in }) -> Quest {
+        var quest = Quest(gear: gear, difficulty: difficulty, seed: seed)
         let player = AutoPilot()
         var time = 0.0
         while !quest.isOver, quest.round == 1, time < minutes * 60 {
@@ -22,13 +22,13 @@ final class QuestTests: XCTestCase {
     }
 
     func testAStrongHeroCanFinishAllFourPlaces() {
-        let quest = play(gear: fullGear(level: 5), seed: 2)
+        let quest = play(gear: fullGear(level: 5), on: .easy, seed: 2)
         XCTAssertEqual(quest.round, 2)
         for enemy in Enemy.all { XCTAssertNotNil(quest.haul.defeated[enemy.id], "\(enemy.name) never showed up") }
     }
 
-    func testANewHeroCanBeatTheFirstBoss() {
-        let quests = (1...5).map { play(gear: Gear(), seed: $0) }
+    func testANewHeroCanBeatTheFirstBossOnEasy() {
+        let quests = (1...5).map { play(gear: Gear(), on: .easy, seed: $0) }
         let winners = quests.filter { $0.haul.defeated[.scopeCreep] != nil }
         XCTAssertGreaterThanOrEqual(winners.count, 4)
     }
@@ -135,12 +135,85 @@ final class QuestTests: XCTestCase {
         XCTAssertLessThan(quest.hero.aim.y, -0.5)
     }
 
+    // MARK: Hard mode
+
+    /// The computer player reacts quickly but plans badly. If it can win now and then, a person can.
+    func testHardModeIsHardButCanBeBeaten() {
+        let onHard = [10, 11, 18, 19].map { play(gear: fullGear(level: 5), seed: $0) }
+        let wins = onHard.filter { $0.round == 2 }.count
+        XCTAssertGreaterThan(wins, 0, "Nobody ever wins")
+        XCTAssertLessThan(wins, onHard.count, "Too easy")
+        for quest in (1...4).map({ play(gear: Gear(), seed: $0) }) { XCTAssertNotEqual(quest.round, 2, "Not without better gear") }
+    }
+
+    /// One enemy that has arrived, and nothing else.
+    private func duel(with id: Enemy.ID, on difficulty: Difficulty, at distance: Double = 60) -> Quest {
+        var quest = Quest(difficulty: difficulty, seed: 3)
+        quest.covers = []
+        quest.foes = []
+        quest.summon(id, at: quest.hero.position.moved(.right, by: distance))
+        while !quest.foes[0].hasArrived(at: quest.clock) { quest.advance(by: frame, controls: Controls()) }
+        return quest
+    }
+
+    func testAShieldTakesTheDamageAndBreakingItStuns() {
+        var quest = duel(with: .scriptKiddie, on: .hard)
+        let foe = quest.foes[0]
+        quest.hurt(0, foe.shield.full / 2, push: 0)
+        XCTAssertTrue(quest.foes[0].shield.isUp)
+        quest.hurt(0, foe.shield.full, push: 0)
+        XCTAssertFalse(quest.foes[0].shield.isUp)
+        XCTAssertEqual(quest.foes[0].health, foe.health, "Nothing gets through a shield")
+        XCTAssertTrue(quest.foes[0].shield.isOwnerStunned(at: quest.clock))
+        quest.hurt(0, 5, push: 0)
+        XCTAssertEqual(quest.foes[0].health, foe.health - 5)
+    }
+
+    func testAShieldComesBackWhenLeftAlone() {
+        var shield = Shield(40)
+        XCTAssertTrue(shield.hurt(40, now: 0))
+        shield.recover(by: 1, now: 3)
+        XCTAssertFalse(shield.isUp)
+        for second in 7...10 { shield.recover(by: 1, now: Double(second)) }
+        XCTAssertEqual(shield.left, 40)
+    }
+
+    func testOnlySomeEnemiesHaveShieldsAndNoneOnEasy() {
+        let shielded = Enemy.all.filter { $0.shield > 0 }
+        XCTAssertLessThan(shielded.count, Enemy.all.count * 2 / 3)
+        for enemy in shielded {
+            XCTAssertTrue(duel(with: enemy.id, on: .hard).foes[0].shield.isUp, enemy.name)
+            XCTAssertFalse(duel(with: enemy.id, on: .easy).foes[0].shield.isUp, enemy.name)
+        }
+    }
+
+    func testABossShowsWhereItWillChargeInTimeToStepAside() {
+        for stepsAside in [false, true] {
+            var quest = duel(with: .scopeCreep, on: .hard, at: 40)
+            quest.foes[0].nextRushAt = quest.clock
+            while quest.foes[0].rush?.isLocked(at: quest.clock) != true { quest.advance(by: 1.0 / 60, controls: Controls()) }
+            let walk = stepsAside ? hold(.up) : Controls()
+            while quest.foes[0].rush != nil { quest.advance(by: 1.0 / 60, controls: walk) }
+            XCTAssertEqual(quest.hero.health == 100, stepsAside, "Walking is enough, even without a dash")
+        }
+    }
+
+    func testABossRalliesOnceAtHalfHealth() {
+        var quest = duel(with: .monolith, on: .hard)
+        quest.hurt(0, 1000, push: 0)
+        quest.hurt(0, quest.foes[0].maxHealth * 0.6, push: 0)
+        XCTAssertTrue(quest.foes[0].shield.isUp)
+        quest.hurt(0, 1000, push: 0)
+        quest.hurt(0, 1, push: 0)
+        XCTAssertFalse(quest.foes[0].shield.isUp)
+    }
+
     // MARK: Gunfights
 
     func testTheRevolverClicksAndThenHitsAtOnce() {
         var quest = field()
         quest.foes = []
-        quest.summon(.scopeCreep, at: Position(x: 90, y: 28))
+        quest.summon(.zombieProcess, at: Position(x: 90, y: 28))
         for _ in 0..<10 { quest.advance(by: 0.1, controls: Controls()) }
         let health = quest.foes[0].health
 

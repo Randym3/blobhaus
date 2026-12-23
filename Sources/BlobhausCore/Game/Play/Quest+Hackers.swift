@@ -20,7 +20,7 @@ extension Quest {
                 return .still
             }
             guard foe.position.distance(to: spot) < 3 else { return way(to: spot, from: foe.position, radius: foe.enemy.radius) }
-            gunfight.phase = .hiding(until: clock + .random(in: 0.5...1.4, using: &dice))
+            gunfight.phase = .hiding(until: clock + .random(in: 0.5...1.4, using: &dice) * difficulty.pause)
             return .still
 
         case .hiding(let end):
@@ -33,11 +33,11 @@ extension Quest {
 
         case .aiming(let start):
             let toHero = foe.position.heading(to: hero.position)
-            if clock - start < Gunfight.aimTime - Gunfight.lockTime { gunfight.aim = toHero }
-            guard clock - start >= Gunfight.aimTime else { return .still }
+            if clock - start < difficulty.aimTime - difficulty.lockTime { gunfight.aim = toHero }
+            guard clock - start >= difficulty.aimTime else { return .still }
             if canSeeHero(from: foe) {
                 gunfight.phase = .shooting(left: foe.enemy.shotsInARow, nextAt: clock)
-            } else if clock - start > Gunfight.aimTime + 0.6 {
+            } else if clock - start > difficulty.aimTime + 0.6 {
                 // Nobody to shoot at from here. Try another side.
                 gunfight.cover = bestCover(for: foe, except: gunfight.cover)?.id
                 gunfight.phase = .running(since: clock)
@@ -47,7 +47,7 @@ extension Quest {
         case .shooting(let left, let next):
             guard clock >= next else { return .still }
             guard left > 0 else {
-                gunfight.phase = .hiding(until: clock + .random(in: 0.9...1.9, using: &dice))
+                gunfight.phase = .hiding(until: clock + .random(in: 0.9...1.9, using: &dice) * difficulty.pause)
                 return .still
             }
             shootHack(from: foe, gunfight)

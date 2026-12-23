@@ -36,6 +36,15 @@ Press Command-G and Mochi walks out the front door with a revolver and a sword. 
 
 **Hackers** are evil blobs, one kind in each place, and they fight by the same rules: they run to cover, duck, lean out, and aim. A red line shows where they aim. It locks and blinks just before the shot, and that is the time to step aside or duck.
 
+**Hard and easy.** Hard is the default. The sidebar has the switch, and it counts from the next trip on. On hard:
+
+- Enemies are a third quicker, rest less between attacks, hit a little harder, and bring friends. They run to where you are going, not to where you are.
+- Some carry a blue shield. Nothing hurts them until it breaks, and then they are stunned for a moment. The sword breaks shields twice as fast as anything else. A shield comes back after six quiet seconds.
+- Bosses charge. A red lane shows where, and the last blink is your cue to step aside. At half health a boss gets its shield back, once.
+- Enemies drop half again as much gold, and fewer hearts.
+
+The numbers are in `Difficulty.swift`.
+
 If you faint, you lose half of the gold from that trip. Your agents keep working while you play, and a line on top tells you when one needs you. The game pauses by itself when you click elsewhere.
 
 Command-B opens the shop. Gold buys better gear. A little gold a day, or an ad, buys credits, and credits buy passes for bigger models.

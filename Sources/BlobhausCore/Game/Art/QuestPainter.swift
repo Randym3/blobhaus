@@ -123,6 +123,10 @@ extension Quest {
             art.arrival = arrival
             art.paint(with: &brush, at: position)
         }
+        if let rush = foe.rush, rush.isWindingUp(at: clock) {
+            paintLane(of: rush, radius: foe.radius(at: clock), from: position, with: &brush)
+        }
+        if foe.shield.isUp, arrival >= 1 { ShieldArt(foe: foe, clock: clock).paint(with: &brush, at: position) }
         if !foe.enemy.isBoss && foe.health < foe.maxHealth { paintHealth(of: foe, at: position, with: &brush) }
     }
 
@@ -145,17 +149,40 @@ extension Quest {
             art.sinceShot = max(0, clock - next + 0.24)
         }
         art.paint(with: &brush)
-        if case .aiming(let start) = gunfight.phase { paintLaser(from: position, gunfight.aim, share: (clock - start) / Gunfight.aimTime, with: &brush) }
+        if case .aiming(let start) = gunfight.phase { paintLaser(from: position, gunfight.aim, isLocked: clock - start > difficulty.aimTime - difficulty.lockTime, with: &brush) }
     }
 
     /// A thin line that shows where the shot will go. It blinks when it is about to.
-    private func paintLaser(from position: Position, _ aim: Heading, share: Double, with brush: inout Brush) {
-        guard share < 1 - Gunfight.lockTime / Gunfight.aimTime || Int(clock * 24) % 2 == 0 else { return }
-        let color = brush.tone.tint(Ink(0xFF4B4B), 0.35 + 0.6 * share)
+    private func paintLaser(from position: Position, _ aim: Heading, isLocked: Bool, with brush: inout Brush) {
+        guard !isLocked || Int(clock * 24) % 2 == 0 else { return }
+        let color = brush.tone.tint(Ink(0xFF4B4B), isLocked ? 1 : 0.75)
         brush.letters { strokes in
             for step in 0..<30 {
                 let spot = position.moved(aim, by: 11 + Double(step) * 2.6 + (clock * 9).truncatingRemainder(dividingBy: 2.6))
-                strokes.put(UInt8(ascii: "."), x: spot.x, y: spot.y, up: 5.6, size: 0.8, color)
+                strokes.put(UInt8(ascii: "."), x: spot.x, y: spot.y, up: 5.6, size: 1.2, color)
+            }
+        }
+    }
+
+    /// The ground a charging boss is about to cross, as wide as the boss. It blinks once the direction is settled.
+    private func paintLane(of rush: Rush, radius: Double, from position: Position, with brush: inout Brush) {
+        let isLocked = rush.isLocked(at: clock)
+        guard !isLocked || Int(clock * 20) % 2 == 0 else { return }
+        let color = isLocked ? brush.tone.danger : brush.tone.tint(Ink(0xFF4B4B), 0.75)
+        let edge = ShieldArt.stroke(at: Heading(rush.heading.x, -rush.heading.y).turned(by: .pi / 2).angle + 2 * .pi)
+        let length = Rush.speed * Rush.length + radius
+        brush.letters { strokes in
+            for reach in stride(from: radius, to: length, by: 1.6) {
+                let middle = position.moved(rush.heading, by: reach)
+                for side in [-1.0, 1] {
+                    let spot = middle.moved(rush.heading.turned(by: side * .pi / 2), by: radius)
+                    strokes.put(edge, x: spot.x, y: spot.y, size: 1.2, color)
+                }
+            }
+            // Marks that run ahead, so you see which way.
+            for reach in stride(from: radius + (clock * 40).truncatingRemainder(dividingBy: 9), to: length, by: 9) {
+                let spot = position.moved(rush.heading, by: reach)
+                strokes.put(UInt8(ascii: "!"), x: spot.x, y: spot.y, size: 1.8, color)
             }
         }
     }
@@ -169,7 +196,7 @@ extension Quest {
     // MARK: Shots, loot, and effects
 
     private func paint(_ shot: Shot, with brush: inout Brush) {
-        let position = shot.position.moved(shot.heading, by: shot.kind.speed * unplayedTime)
+        let position = shot.position.moved(shot.heading, by: shot.speed * unplayedTime)
         // The ground is the position. Shots fly at chest height.
         let up = 5.5, tone = brush.tone
         switch shot.kind {

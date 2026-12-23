@@ -41,6 +41,16 @@ public enum Place: String, CaseIterable, Codable, Sendable {
         }
     }
 
+    /// Who joins each of those waves on hard.
+    var reinforcements: [[Enemy.ID]] {
+        switch self {
+        case .backlogFields: return [[.typo, .meetingInvite], [.nullPointer, .typo], [.bug, .bug]]
+        case .legacyWoods: return [[.zombieProcess, .techDebt], [.blackHat], [.mergeConflict]]
+        case .dependencySwamp: return [[.memoryLeak, .infiniteLoop], [.ransomer], [.raceCondition]]
+        case .productionCave: return [[.spamBot, .heisenbug], [.zeroDay], [.flakyTest, .spamBot]]
+        }
+    }
+
     var next: Place? {
         let all = Place.allCases
         let following = all.firstIndex(of: self)! + 1

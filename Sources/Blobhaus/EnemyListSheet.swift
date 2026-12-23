@@ -51,6 +51,6 @@ private struct EnemyRow: View {
     }
 
     private var numbers: String {
-        "Health \(Int(enemy.health))   Damage \(Int(enemy.damage))   Speed \(Int(enemy.speed))   Gold \(enemy.goldText)   Beaten \(defeated) times"
+        "Health \(Int(enemy.health))   Damage \(Int(enemy.damage))   \(enemy.shield > 0 ? "Shield on hard \(Int(enemy.shield))   " : "")Speed \(Int(enemy.speed))   Gold \(enemy.goldText)   Beaten \(defeated) times"
     }
 }

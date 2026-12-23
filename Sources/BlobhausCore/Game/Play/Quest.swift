@@ -31,6 +31,7 @@ public struct Quest: Sendable {
     /// After a hiccup, time is dropped instead of caught up on.
     private static let longestFrame = 0.1
 
+    let difficulty: Difficulty
     public private(set) var place = Place.backlogFields
     public internal(set) var haul = Haul()
     /// Rises each time you get through all four places. Enemies grow with it.
@@ -57,7 +58,8 @@ public struct Quest: Sendable {
     var dice: Dice
     private var foesSoFar = 0
 
-    public init(gear: Gear = Gear(), seed: UInt64 = 1) {
+    public init(gear: Gear = Gear(), difficulty: Difficulty = .hard, seed: UInt64 = 1) {
+        self.difficulty = difficulty
         let start = Position(x: 24, y: 28)
         hero = Hero(gear: gear, position: start)
         scarf = Scarf(at: start)
@@ -137,7 +139,8 @@ public struct Quest: Sendable {
     }
 
     private mutating func sendWave() {
-        for id in place.waves[wave] { summon(id, at: randomSpot()) }
+        let reinforcements = difficulty.hasReinforcements ? place.reinforcements[wave] : []
+        for id in place.waves[wave] + reinforcements { summon(id, at: randomSpot()) }
     }
 
     private mutating func enterNextPlace() {
@@ -176,7 +179,7 @@ public struct Quest: Sendable {
     mutating func summon(_ id: Enemy.ID, at position: Position) {
         guard foes.count < Limit.foes else { return }
         foesSoFar += 1
-        foes.append(Foe(id: foesSoFar, enemy: .named(id), position: pushedOutOfCover(position, radius: 6), strength: strength, now: clock))
+        foes.append(Foe(id: foesSoFar, enemy: .named(id), position: pushedOutOfCover(position, radius: 6), strength: strength, difficulty: difficulty, now: clock))
     }
 
     mutating func fire(_ shot: Shot) {

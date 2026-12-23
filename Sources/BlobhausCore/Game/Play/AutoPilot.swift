@@ -14,13 +14,22 @@ public struct AutoPilot: Sendable {
         let crowd = quest.foes.filter { $0.position.distance(to: hero.position) < 50 }.count
         if crowd >= 3 || target.enemy.isBoss { controls.press(.lightning) }
 
-        if mustDodge(quest) {
+        if let threat = settledThreat(in: quest) {
+            // Off the line, toward the middle, where there is room.
+            let line = threat.position.heading(to: hero.position)
+            let toMiddle = hero.position.heading(to: Position(x: 75, y: 28))
+            walk(line.turned(by: line.turned(by: 1.57).agreement(with: toMiddle) > 0 ? 1.57 : -1.57), quest, &controls)
+            controls.press(.dash)
+        } else if mustDodge(quest) {
             walk(hero.position.heading(to: target.position).turned(by: 1.4), quest, &controls)
             controls.press(.dash)
+        } else if hero.health < hero.gear.health * 0.6, let heart = nearestHeart(in: quest) {
+            walk(hero.position.heading(to: heart.position), quest, &controls)
+            if quest.canShoot(target) { controls.press(.shoot) }
         } else if target.enemy.isHacker {
             shootOut(with: target, quest, &controls)
-        } else if target.enemy.isBoss {
-            circle(around: target, quest, &controls)
+        } else if let boss = quest.foes.first(where: \.enemy.isBoss), target.enemy.isBoss || isTooClose(boss, quest) {
+            circle(around: boss, quest, &controls)
         } else {
             fence(with: target, quest, &controls)
         }
@@ -70,6 +79,10 @@ public struct AutoPilot: Sendable {
         if distance < 9 { controls.press(.dash) }
     }
 
+    private func isTooClose(_ boss: Foe, _ quest: Quest) -> Bool {
+        quest.hero.position.distance(to: boss.position) - boss.radius(at: quest.clock) < 22
+    }
+
     /// In and out: step in while the sword is ready, back off while it isn't. Shoot whoever is still far away.
     private func fence(with target: Foe, _ quest: Quest, _ controls: inout Controls) {
         let hero = quest.hero
@@ -95,6 +108,21 @@ public struct AutoPilot: Sendable {
         quest.shots.contains { shot in
             !shot.kind.isFromHero && shot.position.distance(to: quest.hero.position) < 15
                 && shot.heading.agreement(with: shot.position.heading(to: quest.hero.position)) > 0.7
+        }
+    }
+
+    private func nearestHeart(in quest: Quest) -> Drop? {
+        quest.drops.filter { $0.kind == .heart }.min { $0.position.distance(to: quest.hero.position) < $1.position.distance(to: quest.hero.position) }
+    }
+
+    /// Somebody has settled on a line, and the hero stands on it.
+    private func settledThreat(in quest: Quest) -> Foe? {
+        let hero = quest.hero
+        return quest.foes.first { foe in
+            let ahead = foe.position.heading(to: hero.position)
+            if let rush = foe.rush, rush.isLocked(at: quest.clock) { return rush.heading.agreement(with: ahead) > 0.5 }
+            guard let gunfight = foe.gunfight, case .aiming(let start) = gunfight.phase, quest.canSeeHero(from: foe) else { return false }
+            return quest.clock - start > quest.difficulty.aimTime - 0.1 && gunfight.aim.agreement(with: ahead) > 0.95
         }
     }
 

@@ -24,7 +24,8 @@ final class Arcade: ObservableObject {
 
     func goOutside() {
         guard !isOutside else { return }
-        quest = Quest(gear: wallet.gear, seed: .random(in: 0...UInt64.max))
+        let chosen = UserDefaults.standard.string(forKey: Preference.difficulty).flatMap(Difficulty.init(rawValue:)) ?? .hard
+        quest = Quest(gear: wallet.gear, difficulty: chosen, seed: .random(in: 0...UInt64.max))
         lastTick = Date()
         isOutside = true
     }

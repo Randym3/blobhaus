@@ -59,6 +59,8 @@ public struct Enemy: Identifiable, Equatable, Sendable {
     let radius: Double
     let movement: Movement
     var tricks: [Trick] = []
+    /// What you have to break before you can hurt it. Only on hard, and only some have one.
+    public var shield = 0.0
     /// Only for hackers.
     var shotsInARow = 1
 

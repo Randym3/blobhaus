@@ -105,7 +105,7 @@ extension Quest {
         faceNearestFoe(within: Hero.swordReach + 6)
         show(.swing(hero.facing), at: hero.position)
         for index in foes.indices where isInReach(foes[index]) {
-            hurt(index, hero.gear.swordDamage, push: 5)
+            hurt(index, hero.gear.swordDamage, push: 5, shieldBreaking: 2)
         }
     }
 
@@ -160,7 +160,7 @@ extension Quest {
         let moving = shots
         shots = []
         for var shot in moving {
-            shot.position = shot.position.moved(shot.heading, by: shot.kind.speed * seconds)
+            shot.position = shot.position.moved(shot.heading, by: shot.speed * seconds)
             if !land(shot) { flying.append(shot) }
         }
         shots = flying + shots

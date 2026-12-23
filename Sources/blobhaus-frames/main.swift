@@ -65,8 +65,8 @@ var options = RoomOptions()
 options.lighting = CommandLine.arguments.last == "day" ? .day : .night
 
 if CommandLine.arguments.dropFirst().first == "game" {
-    // Level 2 of everything, so the enemies last long enough to be worth watching.
-    var quest = Quest(gear: Gear(levels: Dictionary(uniqueKeysWithValues: Upgrade.allCases.map { ($0, 2) })), seed: 2)
+    // Level 3 of everything, so the enemies last long enough to be worth watching.
+    var quest = Quest(gear: Gear(levels: Dictionary(uniqueKeysWithValues: Upgrade.allCases.map { ($0, 3) })), seed: 2)
     let player = AutoPilot()
     var lastBackdrop = ""
     for _ in 0..<Int(numbers[0] * numbers[1]) where !quest.isOver {

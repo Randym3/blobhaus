@@ -7,11 +7,13 @@ struct Foe: Identifiable, Sendable {
     let id: Int
     let enemy: Enemy
     let arrivedAt: Double
+    let difficulty: Difficulty
     let maxHealth: Double
     let damage: Double
     var position: Position
     var velocity = Velocity.still
     var health: Double
+    var shield: Shield
     var hurtAt = -10.0
     var isAwake = true
     var hasStoodUpAgain = false
@@ -21,25 +23,32 @@ struct Foe: Identifiable, Sendable {
     var nextMoveAt: Double
     /// One per trick, in the order of `enemy.tricks`.
     var nextTrickAt: [Double]
+    /// Only bosses do these.
+    var rush: Rush?
+    var nextRushAt: Double
+    var hasRallied = false
     /// Only hackers have one.
     var gunfight: Gunfight?
 
-    init(id: Int, enemy: Enemy, position: Position, strength: Double, now: Double) {
+    init(id: Int, enemy: Enemy, position: Position, strength: Double, difficulty: Difficulty = .hard, now: Double) {
         self.id = id
         self.enemy = enemy
         self.position = position
         arrivedAt = now
-        maxHealth = enemy.health * strength
+        self.difficulty = difficulty
+        maxHealth = enemy.health * strength * difficulty.health
+        shield = Shield(difficulty.hasShields ? enemy.shield * strength : 0)
         health = maxHealth
-        damage = enemy.damage * strength
+        damage = enemy.damage * strength * difficulty.damage
         isAwake = enemy.movement != .lurks
         gunfight = enemy.movement == .takesCover ? Gunfight(phase: .running(since: now)) : nil
+        nextRushAt = now + Self.arrivalTime + 2.5
         // Different ids act at different moments, so a crowd doesn't move as one.
         let offset = Double(id % 5) * 0.23
         nextMoveAt = now + Self.arrivalTime + offset
         nextTrickAt = enemy.tricks.map { trick in
             switch trick {
-            case .summons(_, let pause), .shoots(_, let pause): return now + pause * 0.6 + offset
+            case .summons(_, let pause), .shoots(_, let pause): return now + pause * difficulty.pause * 0.6 + offset
             default: return now
             }
         }
@@ -55,8 +64,9 @@ struct Foe: Identifiable, Sendable {
     func radius(at now: Double) -> Double { enemy.radius * growth(at: now) }
 
     var speed: Double {
-        guard enemy.tricks.contains(.speedsUpWhenHurt) else { return enemy.speed }
-        return enemy.speed * (1 + 1.4 * (1 - health / maxHealth))
+        let usual = enemy.speed * difficulty.speed
+        guard enemy.tricks.contains(.speedsUpWhenHurt) else { return usual }
+        return usual * (1 + 1.4 * (1 - health / maxHealth))
     }
 
     /// A Flaky Test takes turns between passing and failing.

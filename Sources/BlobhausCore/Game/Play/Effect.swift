@@ -16,6 +16,8 @@ struct Effect: Sendable {
         case smoke
         /// Bits of cover that a shot knocks off.
         case chips(Heading)
+        /// A shield that breaks.
+        case shatter(radius: Double)
         /// An empty shell that hops away.
         case shell(toLeft: Bool)
         /// A ring on the water.
@@ -23,7 +25,7 @@ struct Effect: Sendable {
         case dust
     }
 
-    enum Tint: Sendable { case damage, pain, gold, healing, quiet }
+    enum Tint: Sendable { case damage, pain, gold, healing, shield, quiet }
 
     let kind: Kind
     let position: Position
@@ -35,7 +37,7 @@ struct Effect: Sendable {
         case .click: return 0.3
         case .swing: return 0.2
         case .bolt: return 0.28
-        case .chips, .blast: return 0.45
+        case .chips, .blast, .shatter: return 0.45
         case .sparks, .dust: return 0.45
         case .puff: return 0.5
         case .shell: return 0.7

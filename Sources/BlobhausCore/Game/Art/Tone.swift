@@ -1,5 +1,5 @@
 /// The colors of the world outside: chalk on black by night, pencil on paper by day. Color is saved for what matters:
-/// fire for you, green for hackers, red for danger.
+/// fire for you, green for hackers, blue for shields, red for danger.
 struct Tone: Sendable {
     let background: Ink
     private let ink: Ink
@@ -33,6 +33,7 @@ struct Tone: Sendable {
     var fire: Ink { tint(Ink(0xFFD23F)) }
     var ember: Ink { tint(Ink(0xF2701D)) }
     var hacker: Ink { tint(Ink(0x4DF08A)) }
+    var shield: Ink { tint(Ink(0x7CC4FF)) }
     var danger: Ink { tint(Ink(0xFF4B4B)) }
     var glow: Double { isDark ? 1 : 0.35 }
 }

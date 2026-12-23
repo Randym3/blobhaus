@@ -22,6 +22,7 @@ struct QuestDisplay {
         bar("FOCUS", hero.focus, of: hero.gear.focus, tone.gray(0.7), left: 36.5, with: &brush)
         paintChambers(left: 70, with: &brush)
         brush.write("$ \(quest.haul.gold)", left: 91, y: 0.8, tone.fire)
+        brush.write(quest.difficulty.name.uppercased(), left: 102, y: 0.8, quest.difficulty == .hard ? tone.danger : tone.gray(0.5))
         let isLastWave = quest.wave == quest.place.waves.count - 1
         let wave = isLastWave ? "BOSS" : "wave \(quest.wave + 1) of \(quest.place.waves.count)"
         let title = "\(quest.place.name)  \(wave)" + (quest.round > 1 ? "  round \(quest.round)" : "")
@@ -70,6 +71,10 @@ struct QuestDisplay {
         let width = 64
         let filled = Int((boss.health / boss.maxHealth * Double(width)).rounded(.up))
         let left = (columns - Double(width)) / 2
+        if boss.shield.isUp {
+            let shielded = Int((boss.shield.left / boss.shield.full * Double(width)).rounded(.up))
+            brush.write(String(repeating: "=", count: shielded), left: left, y: rows - 2.2, brush.tone.shield)
+        }
         paintLine(boss.enemy.name.uppercased(), y: rows - 4.2, brush.tone.gray(1), with: &brush)
         brush.write(String(repeating: "|", count: filled), left: left, y: rows - 3, brush.tone.danger)
         brush.write(String(repeating: ".", count: width - filled), left: left + Double(filled), y: rows - 3, brush.tone.gray(0.35))
@@ -84,7 +89,7 @@ struct QuestDisplay {
             if quest.wave == quest.place.waves.count - 1, let boss = quest.foes.first(where: \.enemy.isBoss)?.enemy {
                 announce(boss.name, boss.story, tone.danger, age, with: &brush)
             } else if quest.foes.contains(where: \.enemy.isHacker) {
-                announce("HACKERS", "They hide and shoot. So can you.", tone.hacker, age, with: &brush)
+                announce("HACKERS", hackerHint, tone.hacker, age, with: &brush)
             } else if quest.wave == 0 {
                 announce(quest.place.name, "Clear 3 waves to open the way.", tone.gray(1), age, with: &brush)
             } else {
@@ -99,6 +104,10 @@ struct QuestDisplay {
         case .fainted:
             announce("You fainted", "Your friends carry you home with half of the gold.", tone.danger, age, with: &brush)
         }
+    }
+
+    private var hackerHint: String {
+        quest.foes.contains { $0.shield.isUp } ? "Break the blue shields first. The sword does it twice as fast." : "They hide and shoot. So can you."
     }
 
     /// Slides in from wide apart to close together.

@@ -24,6 +24,7 @@ struct EffectArt {
         case .muzzle(let heading, let isEvil): paintMuzzle(heading, isEvil: isEvil, with: &brush)
         case .smoke: paintSmoke(with: &brush)
         case .chips(let heading): paintChips(heading, with: &brush)
+        case .shatter(let radius): paintShatter(radius, with: &brush)
         case .shell(let toLeft): paintShell(toLeft: toLeft, with: &brush)
         case .ripple: paintRipple(with: &brush)
         }
@@ -42,6 +43,7 @@ struct EffectArt {
         case .pain: color = tone.danger
         case .gold: color = tone.fire
         case .healing: color = tone.tint(Ink(0xFF8AB8))
+        case .shield: color = tone.shield
         case .quiet: color = tone.gray(0.6)
         }
         // Pops up, then floats.
@@ -130,6 +132,18 @@ struct EffectArt {
                     let reach = 1 + spread * 4 + Double(step) * 1.1
                     strokes.put(UInt8(ascii: "*"), x: x + heading.x * reach, y: y, up: Self.chest + heading.y * reach, size: 1 - age * 0.4, strokes.gray(1 - age * 0.5))
                 }
+            }
+        }
+    }
+
+    /// The ring of a shield, flying apart.
+    private func paintShatter(_ radius: Double, with brush: inout Brush) {
+        brush.glow(x: x, y: y, up: radius * 0.85, radius: radius * 2, brush.tone.shield, 0.4 * (1 - age))
+        brush.letters { strokes in
+            for step in 0..<Int(radius * 4) {
+                let angle = Double(step) / (radius * 4).rounded(.down) * 2 * .pi
+                let reach = radius * (1 + spread * (0.5 + 0.4 * Double(step * 7 % 5) / 5))
+                strokes.put(ShieldArt.stroke(at: angle + age * 3), x: x + cos(angle) * reach, y: y, up: radius * 0.85 + sin(angle) * reach - age * 3, size: 1 - age * 0.5, age < 0.6 ? strokes.tone.shield : strokes.gray(0.4))
             }
         }
     }
