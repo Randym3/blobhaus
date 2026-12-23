@@ -51,3 +51,11 @@ public enum Difficulty: String, CaseIterable, Identifiable, Sendable {
     /// Out of 100 fallen enemies.
     var hearts: Int { isHard ? 9 : 14 }
 }
+
+/// The turn-based game.
+extension Difficulty {
+    /// How long before a hit lands you can press the button.
+    var timingWindow: Double { isHard ? 0.24 : 0.38 }
+    /// What an enemy's hit is multiplied by.
+    var foePower: Double { isHard ? 1.5 : 0.95 }
+}

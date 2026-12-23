@@ -12,31 +12,21 @@ struct QuestDisplay {
         paintKeys(with: &brush)
         paintBossBar(with: &brush)
         paintAnnouncement(with: &brush)
-        if let notice { paintLine(notice, y: 3, brush.tone.fire, with: &brush) }
+        if let notice { paintLine(notice, y: 4.4, brush.tone.fire, with: &brush) }
     }
 
     private func paintStatus(with brush: inout Brush) {
         let tone = brush.tone, hero = quest.hero
-        fillRow(from: 0, to: 1.7, with: &brush)
-        let isWeak = hero.health < hero.gear.health * 0.35
-        bar("HEALTH", hero.health, of: hero.gear.health, isWeak ? tone.danger : tone.gray(1), left: 2.5, with: &brush)
-        bar("FOCUS", hero.focus, of: hero.gear.focus, tone.gray(0.7), left: 36.5, with: &brush)
-        paintChambers(left: 70, with: &brush)
-        brush.write("$ \(quest.haul.gold)", left: 91, y: 0.8, tone.fire)
-        brush.write(quest.difficulty.name.uppercased(), left: 102, y: 0.8, quest.difficulty == .hard ? tone.danger : tone.gray(0.5))
+        fillRow(from: 0, to: 3.2, with: &brush)
+        GaugeArt(name: "HP", value: hero.health, full: hero.gear.health, color: GaugeArt.health, width: 40, isBig: true, clock: quest.clock).paint(with: &brush, left: 2, y: 1.6)
+        GaugeArt(name: "FOCUS", value: hero.focus, full: hero.gear.focus, color: GaugeArt.mana, width: 20, isBig: false, clock: quest.clock).paint(with: &brush, left: 50, y: 1.6)
+        paintChambers(left: 80, with: &brush)
+        brush.write("$ \(quest.haul.gold)", left: 101, y: 1.6, tone.fire)
+        brush.write(quest.difficulty.name.uppercased(), left: 110, y: 1.6, quest.difficulty == .hard ? tone.danger : tone.gray(0.5))
         let isLastWave = quest.wave == quest.place.waves.count - 1
         let wave = isLastWave ? "BOSS" : "wave \(quest.wave + 1) of \(quest.place.waves.count)"
         let title = "Level \(quest.place.number)  \(wave)" + (quest.round > 1 ? "  round \(quest.round)" : "")
-        brush.write(title, left: columns - Double(title.count) - 2, y: 0.8, tone.gray(0.8))
-    }
-
-    private func bar(_ name: String, _ value: Double, of full: Double, _ color: Ink, left: Double, with brush: inout Brush) {
-        let width = 20
-        let filled = Int((value / full * Double(width)).rounded(.up))
-        brush.write(name, left: left, y: 0.8, brush.tone.gray(0.5))
-        let start = left + Double(name.count) + 1
-        brush.write(String(repeating: "|", count: filled), left: start, y: 0.8, color)
-        brush.write(String(repeating: ".", count: width - filled), left: start + Double(filled), y: 0.8, brush.tone.gray(0.35))
+        brush.write(title, left: columns - Double(title.count) - 2, y: 1.6, tone.gray(0.8))
     }
 
     /// Six chambers. They fill up one by one while you reload.
@@ -47,7 +37,7 @@ struct QuestDisplay {
         }
         for chamber in 0..<Hero.chambers {
             let isLoaded = chamber < loaded
-            brush.write(isLoaded ? "(o)" : "( )", left: left + Double(chamber) * 3, y: 0.8, isLoaded ? brush.tone.fire : brush.tone.gray(0.35))
+            brush.write(isLoaded ? "(o)" : "( )", left: left + Double(chamber) * 3, y: 1.6, isLoaded ? brush.tone.fire : brush.tone.gray(0.35))
         }
     }
 

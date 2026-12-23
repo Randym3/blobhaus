@@ -38,7 +38,8 @@ struct GunslingerArt {
         let isAimingAway = aim.y < -0.15
         if isAimingAway { paintRevolver(with: &brush, up: up) }
         ball.paint(with: &brush, at: position, up: up)
-        paintEyes(on: ball, with: &brush, up: up)
+        let isBlinking = isAsleep || (clock + position.x * 0.01).truncatingRemainder(dividingBy: 3.7) < 0.11
+        ball.paintEyes(with: &brush, at: position, up: up, color: look.eye, isClosed: isBlinking, isEvil: look.isEvil)
         if look.hasHat { paintHat(on: ball, with: &brush, up: up) } else if look.isEvil { paintHood(on: ball, with: &brush, up: up) }
         if !isAimingAway { paintRevolver(with: &brush, up: up) }
     }
@@ -68,23 +69,6 @@ struct GunslingerArt {
             for step in -5...5 {
                 strokes.put(UInt8(ascii: "_"), x: position.x + Double(step) * (1 - up * 0.06), y: position.y - 0.1, size: 0.9, strokes.gray(0.13))
             }
-        }
-    }
-
-    // MARK: Face
-
-    private func paintEyes(on ball: BallArt, with brush: inout Brush, up: Double) {
-        let isBlinking = isAsleep || (clock + position.x * 0.01).truncatingRemainder(dividingBy: 3.7) < 0.11
-        for side in [-0.36, 0.36] {
-            guard let spot = ball.face(side: side, height: 0.02, at: position, up: up) else { continue }
-            let height = isBlinking ? 0.25 : 1.75 * ball.stretch
-            brush.fillOval(x: spot.x, y: position.y, up: spot.up, halfWidth: 1.75 * spot.width, halfHeight: 2.6 * ball.stretch)
-            // Hackers squint down toward the nose, because they mean it.
-            let slant = look.isEvil ? side * 1.6 : 0
-            brush.fillOval(
-                x: spot.x, y: position.y, up: spot.up, halfWidth: (look.isEvil ? 1.3 : 1.05) * spot.width,
-                halfHeight: look.isEvil ? height * 0.5 : height, tilt: slant, look.eye
-            )
         }
     }
 

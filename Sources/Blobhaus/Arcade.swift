@@ -10,7 +10,10 @@ final class Arcade: ObservableObject {
     @Published private(set) var wallet = Wallet()
     @Published var problem: String?
 
+    /// Which of the two games the current trip is.
+    private(set) var mode = GameMode.turns
     private var quest = Quest()
+    private var adventure = Adventure()
     private var lastTick = Date()
     private let file: URL
 
@@ -25,7 +28,11 @@ final class Arcade: ObservableObject {
     func goOutside() {
         guard !isOutside else { return }
         let chosen = UserDefaults.standard.string(forKey: Preference.difficulty).flatMap(Difficulty.init(rawValue:)) ?? .hard
-        quest = Quest(gear: wallet.gear, difficulty: chosen, seed: .random(in: 0...UInt64.max))
+        mode = UserDefaults.standard.string(forKey: Preference.gameMode).flatMap(GameMode.init(rawValue:)) ?? .turns
+        switch mode {
+        case .turns: adventure = Adventure(journey: wallet.journey ?? Journey(), gold: wallet.gold, difficulty: chosen, seed: .random(in: 0...UInt64.max))
+        case .action: quest = Quest(gear: wallet.gear, difficulty: chosen, seed: .random(in: 0...UInt64.max))
+        }
         lastTick = Date()
         isOutside = true
     }
@@ -33,17 +40,35 @@ final class Arcade: ObservableObject {
     func goHome() {
         guard isOutside else { return }
         isOutside = false
-        change { $0.bank(quest.finalHaul) }
+        switch mode {
+        case .turns: saveAdventure()
+        case .action: change { $0.bank(quest.finalHaul) }
+        }
     }
 
     func advance(_ controls: Controls, isPaused: Bool) {
         let now = Date()
-        if !isPaused { quest.advance(by: now.timeIntervalSince(lastTick), controls: controls) }
+        let step = now.timeIntervalSince(lastTick)
         lastTick = now
-        if quest.isOver { goHome() }
+        switch mode {
+        case .turns:
+            if !isPaused { adventure.advance(by: step, controls: controls) }
+            if adventure.needsSaving { saveAdventure() }
+        case .action:
+            if !isPaused { quest.advance(by: step, controls: controls) }
+            if quest.isOver { goHome() }
+        }
     }
 
-    func painted(_ lighting: Lighting, notice: String?) -> QuestFrame { quest.painted(lighting, notice: notice) }
+    func painted(_ lighting: Lighting, notice: String?) -> QuestFrame {
+        mode == .turns ? adventure.painted(lighting, notice: notice) : quest.painted(lighting, notice: notice)
+    }
+
+    /// The turn-based game saves after every fight and purchase, so a crash never costs more than one fight.
+    private func saveAdventure() {
+        change { $0.keep(adventure.journey, gold: adventure.gold, defeated: adventure.defeated) }
+        adventure.markSaved()
+    }
 
     // MARK: Shop
 
@@ -56,6 +81,8 @@ final class Arcade: ObservableObject {
 
     private func change(_ update: (inout Wallet) -> Void) {
         update(&wallet)
+        // The shop can be open while the turn-based game is on.
+        adventure.gold = wallet.gold
         do { try JSONEncoder().encode(wallet).write(to: file, options: .atomic) } catch {
             problem = "Your game couldn't be saved. \(error.localizedDescription)"
         }

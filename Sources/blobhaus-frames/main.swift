@@ -4,6 +4,7 @@ import Foundation
 // Plays by itself and prints one JSON frame per line, for Tools/render_frames.py.
 // Usage: blobhaus-frames <seconds> <frames per second> [day], for a work day in the room
 //        blobhaus-frames game <seconds> <frames per second> [day], for a trip outside
+//        blobhaus-frames adventure <seconds> <frames per second> [knight|mage|rogue] [level] [stops] [bag|run] [day], for the turn-based game
 //        blobhaus-frames enemies, for the enemy list in ENEMIES.md
 //        blobhaus-frames portraits, for one picture of each enemy
 //        blobhaus-frames icon, for Tools/make_icon.py
@@ -56,29 +57,52 @@ default:
 }
 
 let numbers = CommandLine.arguments.dropFirst().compactMap(Double.init)
-guard numbers.count == 2 else {
-    FileHandle.standardError.write(Data("usage: blobhaus-frames [game] <seconds> <frames per second> [day]\n".utf8))
+guard numbers.count >= 2 else {
+    FileHandle.standardError.write(Data("usage: blobhaus-frames [game|adventure] <seconds> <frames per second> [day]\n".utf8))
     exit(64)
 }
 let frameLength = 1 / numbers[1]
 var options = RoomOptions()
 options.lighting = CommandLine.arguments.last == "day" ? .day : .night
 
+/// Backdrops are big, and the same for many frames in a row, so each is printed only when it changes.
+var lastBackdrop = ""
+
+func printLine(_ frame: QuestFrame) throws {
+    var line = describe(frame.front)
+    if frame.backdropName != lastBackdrop { line["newBackdrop"] = describe(frame.backdrop) }
+    lastBackdrop = frame.backdropName
+    line["offset"] = [frame.offset.x, frame.offset.y]
+    line["zoom"] = frame.zoom
+    try printLine(line)
+}
+
+if CommandLine.arguments.dropFirst().first == "adventure" {
+    let heroClass = CommandLine.arguments.compactMap(HeroClass.init(rawValue:)).first ?? .knight
+    // Without a level it starts where a new player does.
+    let journey = numbers.count > 2 ? Journey(heroClass: heroClass, level: Int(numbers[2]), stops: numbers.count > 3 ? Int(numbers[3]) : 0) : Journey()
+    var adventure = Adventure(journey: journey, gold: 40, seed: 4)
+    var player = AdventurePilot(heroClass: heroClass, timing: 0.75, hesitation: 0.45, isShy: CommandLine.arguments.contains("run"))
+    for index in 0..<Int(numbers[0] * numbers[1]) {
+        var controls = player.controls(for: adventure)
+        if CommandLine.arguments.contains("bag") {
+            // Only looks at the hero.
+            controls = Controls()
+            if index == 1 { controls.press(.bag) }
+        }
+        adventure.advance(by: frameLength, controls: controls)
+        try printLine(adventure.painted(options.lighting))
+    }
+    exit(0)
+}
+
 if CommandLine.arguments.dropFirst().first == "game" {
     // Level 3 of everything, so the enemies last long enough to be worth watching.
     var quest = Quest(gear: Gear(levels: Dictionary(uniqueKeysWithValues: Upgrade.allCases.map { ($0, 3) })), seed: 2)
     let player = AutoPilot()
-    var lastBackdrop = ""
     for _ in 0..<Int(numbers[0] * numbers[1]) where !quest.isOver {
         quest.advance(by: frameLength, controls: player.controls(for: quest))
-        let frame = quest.painted(options.lighting)
-        var line = describe(frame.front)
-        // Big, and the same for many frames in a row.
-        if frame.backdropName != lastBackdrop { line["newBackdrop"] = describe(frame.backdrop) }
-        lastBackdrop = frame.backdropName
-        line["offset"] = [frame.offset.x, frame.offset.y]
-        line["zoom"] = frame.zoom
-        try printLine(line)
+        try printLine(quest.painted(options.lighting))
     }
     exit(0)
 }

@@ -23,6 +23,13 @@ struct Effect: Sendable {
         /// A ring on the water.
         case ripple
         case dust
+        /// A cut across the body.
+        case slash(isMirrored: Bool)
+        case frost
+        /// Rises around whoever feels better.
+        case sparkle
+        /// A wave along the ground.
+        case ring(radius: Double)
     }
 
     enum Tint: Sendable { case damage, pain, gold, healing, shield, quiet }
@@ -34,14 +41,14 @@ struct Effect: Sendable {
     var lifetime: Double {
         switch kind {
         case .muzzle, .impact: return 0.16
-        case .click: return 0.3
+        case .click, .slash: return 0.3
         case .swing: return 0.2
         case .bolt: return 0.28
         case .chips, .blast, .shatter: return 0.45
         case .sparks, .dust: return 0.45
-        case .puff: return 0.5
+        case .puff, .ring: return 0.5
         case .shell: return 0.7
-        case .number: return 0.8
+        case .number, .frost, .sparkle: return 0.8
         case .smoke: return 1.1
         case .ripple: return 1.5
         }

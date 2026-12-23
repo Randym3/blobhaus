@@ -43,28 +43,9 @@ extension Quest {
     }
 
     /// Nobody can stand inside a boulder.
-    func pushedOutOfCover(_ position: Position, radius: Double) -> Position {
-        var position = position
-        for cover in covers {
-            let room = cover.radius + radius - cover.position.distance(to: position)
-            guard room > 0 else { continue }
-            let away = cover.position.heading(to: position)
-            position = position.moved(away == .still ? .right : away, by: room)
-        }
-        return Self.arena.keepInside(position)
-    }
+    func pushedOutOfCover(_ position: Position, radius: Double) -> Position { covers.pushOut(position, radius: radius) }
 
-    /// The way to `goal`, or along the side of whatever stands in between.
-    func way(to goal: Position, from position: Position, radius: Double) -> Heading {
-        let straight = position.heading(to: goal)
-        let obstacle = covers
-            .filter { $0.isBetween(position, goal, margin: radius - 1) && $0.position.distance(to: position) < $0.radius + radius + 6 }
-            .min { $0.position.distance(to: position) < $1.position.distance(to: position) }
-        guard let obstacle else { return straight }
-        let toObstacle = position.heading(to: obstacle.position)
-        let left = toObstacle.turned(by: -1.45), right = toObstacle.turned(by: 1.45)
-        return left.agreement(with: straight) > right.agreement(with: straight) ? left : right
-    }
+    func way(to goal: Position, from position: Position, radius: Double) -> Heading { covers.way(to: goal, from: position, radius: radius) }
 
     /// Bosses are too big to walk around things, so they walk through them.
     mutating func crushCover(under foe: Foe) {
@@ -75,6 +56,31 @@ extension Quest {
             show(.puff, at: cover.position)
             camera.shake(0.6)
         }
+    }
+}
+
+/// Walking among solid things works the same in both games.
+extension [Cover] {
+    func pushOut(_ position: Position, radius: Double) -> Position {
+        var position = position
+        for cover in self {
+            let room = cover.radius + radius - cover.position.distance(to: position)
+            guard room > 0 else { continue }
+            let away = cover.position.heading(to: position)
+            position = position.moved(away == .still ? .right : away, by: room)
+        }
+        return Quest.arena.keepInside(position)
+    }
+
+    /// The way to `goal`, or along the side of whatever stands in between.
+    func way(to goal: Position, from position: Position, radius: Double) -> Heading {
+        let straight = position.heading(to: goal)
+        let obstacle = filter { $0.isBetween(position, goal, margin: radius - 1) && $0.position.distance(to: position) < $0.radius + radius + 6 }
+            .min { $0.position.distance(to: position) < $1.position.distance(to: position) }
+        guard let obstacle else { return straight }
+        let toObstacle = position.heading(to: obstacle.position)
+        let left = toObstacle.turned(by: -1.45), right = toObstacle.turned(by: 1.45)
+        return left.agreement(with: straight) > right.agreement(with: straight) ? left : right
     }
 }
 

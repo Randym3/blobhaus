@@ -52,6 +52,19 @@ struct BallArt {
         return (feet.x + x * halfWidth + lean * (tipped + 1) / 2, up + halfHeight + tipped * halfHeight, min(1, z + 0.25))
     }
 
+    func paintEyes(with brush: inout Brush, at feet: Position, up: Double, color: Ink, isClosed: Bool = false, isEvil: Bool = false) {
+        for side in [-0.36, 0.36] {
+            guard let spot = face(side: side, height: 0.02, at: feet, up: up) else { continue }
+            let height = isClosed ? 0.25 : 1.75 * stretch
+            brush.fillOval(x: spot.x, y: feet.y, up: spot.up, halfWidth: 1.75 * spot.width, halfHeight: 2.6 * stretch)
+            // Evil blobs squint down toward the nose, because they mean it.
+            brush.fillOval(
+                x: spot.x, y: feet.y, up: spot.up, halfWidth: (isEvil ? 1.3 : 1.05) * spot.width,
+                halfHeight: isEvil ? height * 0.5 : height, tilt: isEvil ? side * 1.6 : 0, color
+            )
+        }
+    }
+
     private static let tipSin = sin(0.3), tipCos = cos(0.3)
 
     private struct Spot { let x: Double, y: Double, z: Double }

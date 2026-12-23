@@ -4,6 +4,7 @@ struct EffectArt {
     let effect: Effect
     /// From 0 at the start to 1 at the end.
     let age: Double
+    var numberSize = 1.0
 
     private var x: Double { effect.position.x }
     private var y: Double { effect.position.y }
@@ -27,6 +28,10 @@ struct EffectArt {
         case .shatter(let radius): paintShatter(radius, with: &brush)
         case .shell(let toLeft): paintShell(toLeft: toLeft, with: &brush)
         case .ripple: paintRipple(with: &brush)
+        case .slash(let isMirrored): paintSlash(isMirrored: isMirrored, with: &brush)
+        case .frost: paintFrost(with: &brush)
+        case .sparkle: paintSparkle(with: &brush)
+        case .ring(let radius): paintRing(radius, with: &brush)
         }
     }
 
@@ -47,7 +52,7 @@ struct EffectArt {
         case .quiet: color = tone.gray(0.6)
         }
         // Pops up, then floats.
-        let size = 1 + 0.6 * exp(-age * 12)
+        let size = numberSize * (1 + 0.6 * exp(-age * 12))
         brush.write(text, x: x, y: y - 2, up: spread * 5, size: size, color)
     }
 
@@ -211,6 +216,76 @@ struct EffectArt {
             for step in 0..<count where (step / 4) % 5 != 0 {
                 let angle = Double(step) / Double(count) * 2 * .pi
                 strokes.put(UInt8(ascii: "0"), x: x + cos(angle) * radius, y: y + sin(angle) * radius / 2, size: 0.65, strokes.gray(0.75 * (1 - age)))
+            }
+        }
+    }
+
+    // MARK: Fights in turns
+
+    /// Two bright lines that cross the body, thick in the middle.
+    private func paintSlash(isMirrored: Bool, with brush: inout Brush) {
+        let side = isMirrored ? -1.0 : 1
+        brush.glow(x: x, y: y, up: Self.chest, radius: 16, brush.tone.gray(1), 0.35 * (1 - age))
+        brush.letters { strokes in
+            for step in 0..<30 {
+                let share = Double(step) / 29
+                guard share < spread * 1.4 else { break }
+                let along = (share - 0.5) * 22, thickness = (1 - abs(share - 0.5) * 2) * (1 - age)
+                for layer in 0..<3 where Double(layer) < 0.4 + thickness * 3 {
+                    strokes.put(
+                        UInt8(ascii: isMirrored ? "\\" : "/"), x: x + along * side + Double(layer) * 0.9, y: y, up: Self.chest + along * 0.62,
+                        size: 0.9 + thickness * 0.7, strokes.gray(1 - age * 0.7)
+                    )
+                }
+            }
+        }
+    }
+
+    /// Crystals that grow out of the ground and burst.
+    private func paintFrost(with brush: inout Brush) {
+        let ice = Ink(0x9BE4FF)
+        brush.glow(x: x, y: y, up: 4, radius: 22, brush.tone.tint(ice), 0.5 * (1 - age))
+        var dice = dice
+        brush.letters { strokes in
+            for crystal in 0..<9 {
+                let side = (Double(crystal) - 4) * 1.9, tall = Double.random(in: 6...13, using: &dice) * (1 - abs(Double(crystal) - 4) * 0.11)
+                let grown = min(1, age * 5), burst = max(0, age - 0.55) * 2.2
+                for step in stride(from: 0, to: tall * grown, by: 1.1) {
+                    let isTip = step + 1.1 >= tall * grown
+                    strokes.put(
+                        UInt8(ascii: isTip ? "^" : (crystal % 2 == 0 ? "|" : "!")), x: x + side * (1 + burst * 1.6) + side * step * 0.05, y: y, up: step + burst * 5,
+                        size: 1.15 - burst * 0.5, strokes.tone.tint(ice, 1 - burst)
+                    )
+                }
+                strokes.put(UInt8(ascii: "*"), x: x + side * (1.3 + spread), y: y, up: Double(crystal * 5 % 12) + age * 4, size: 0.9, strokes.tone.tint(ice, 1 - age))
+            }
+        }
+    }
+
+    private func paintSparkle(with brush: inout Brush) {
+        let color = Ink(0x9CF0B0)
+        brush.glow(x: x, y: y, up: 5, radius: 18, brush.tone.tint(color), 0.35 * (1 - age))
+        brush.letters { strokes in
+            for index in 0..<18 {
+                let angle = Double(index) * 2.4 + age * 5
+                let height = (Double(index) / 18 + age).truncatingRemainder(dividingBy: 1) * 15
+                strokes.put(UInt8(ascii: index % 3 == 0 ? "+" : "*"), x: x + cos(angle) * 8.5, y: y + sin(angle) * 1.5, up: height, size: 1.2 - age * 0.5, strokes.tone.tint(color, 1 - age))
+            }
+        }
+    }
+
+    private func paintRing(_ radius: Double, with brush: inout Brush) {
+        brush.letters { strokes in
+            for ring in 0..<3 {
+                let reach = radius * (0.3 + spread) - Double(ring) * 2.2
+                guard reach > 1 else { continue }
+                for step in 0..<Int(reach * 4) {
+                    let angle = Double(step) / (reach * 4).rounded(.down) * 2 * .pi
+                    strokes.put(
+                        UInt8(ascii: ring == 0 ? "#" : "="), x: x + cos(angle) * reach, y: y + sin(angle) * reach / 2,
+                        up: max(0, sin(angle * 9) * 2 * (1 - age)), size: 0.9, strokes.gray((1 - age) * (1 - Double(ring) * 0.25))
+                    )
+                }
             }
         }
     }

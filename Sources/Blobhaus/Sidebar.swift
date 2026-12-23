@@ -8,6 +8,7 @@ struct Sidebar: View {
     @ObservedObject var arcade: Arcade
     @ObservedObject var board: TaskBoard
     @AppStorage(Preference.difficulty) private var difficulty = Difficulty.hard
+    @AppStorage(Preference.gameMode) private var gameMode = GameMode.turns
 
     var body: some View {
         List(selection: $office.selected) {
@@ -26,8 +27,13 @@ struct Sidebar: View {
                 } else {
                     Button { arcade.goOutside() } label: { Label("Go Outside", systemImage: "figure.walk") }
                 }
-                // Counts from the next trip on.
-                Picker("Mode", selection: $difficulty) {
+                // Both count from the next trip on.
+                Picker("Game", selection: $gameMode) {
+                    ForEach(GameMode.allCases) { Text($0.name).tag($0) }
+                }
+                .disabled(arcade.isOutside)
+                .help(gameMode.summary)
+                Picker("Difficulty", selection: $difficulty) {
                     ForEach(Difficulty.allCases) { Text($0.name).tag($0) }
                 }
                 .disabled(arcade.isOutside)

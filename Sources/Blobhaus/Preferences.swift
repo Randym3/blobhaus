@@ -6,6 +6,7 @@ enum Preference {
     static let showsNames = "showsNames"
     static let showsCode = "showsCode"
     static let difficulty = "difficulty"
+    static let gameMode = "gameMode"
     static let remembers = "remembers"
 }
 

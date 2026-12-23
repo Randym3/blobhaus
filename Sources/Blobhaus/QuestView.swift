@@ -37,6 +37,7 @@ final class QuestPictureView: PictureView {
         let hasKeyboard = window?.isKeyWindow == true && window?.firstResponder === self
         if !hasKeyboard { controls.releaseAll() }
         office.arcade.advance(controls, isPaused: !hasKeyboard)
+        controls.forgetFreshPresses()
 
         skipsNext = !skipsNext && drawingTime > Self.longestDrawing
         guard isOnScreen, !skipsNext else { return }
@@ -128,6 +129,8 @@ final class QuestPictureView: PictureView {
         static let keys: [UInt16: Controls.Key] = [
             13: .up, 126: .up, 1: .down, 125: .down, 0: .left, 123: .left, 2: .right, 124: .right,
             38: .shoot, 15: .reload, 49: .sword, 3: .fireball, 14: .lightning,
+            // Return, Enter, Escape, Delete, I, and C, for the turn-based game.
+            36: .confirm, 76: .confirm, 53: .back, 51: .back, 34: .bag, 8: .swap,
         ]
     }
 
@@ -139,7 +142,7 @@ final class QuestPictureView: PictureView {
         addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseMoved, .activeInKeyWindow, .inVisibleRect], owner: self))
     }
 
-    override func resetCursorRects() { addCursorRect(bounds, cursor: .crosshair) }
+    override func resetCursorRects() { addCursorRect(bounds, cursor: isTurnBased ? .arrow : .crosshair) }
 
     override func mouseMoved(with event: NSEvent) { aim(at: event) }
     override func mouseDragged(with event: NSEvent) { aim(at: event) }
@@ -149,10 +152,13 @@ final class QuestPictureView: PictureView {
         let isPlaying = window?.firstResponder === self
         takeKeyboard()
         aim(at: event)
-        if isPlaying { controls.press(.shoot) }
+        if isPlaying { controls.press(clickKey) }
     }
 
-    override func mouseUp(with event: NSEvent) { controls.release(.shoot) }
+    override func mouseUp(with event: NSEvent) { controls.release(clickKey) }
+
+    private var isTurnBased: Bool { office.arcade.mode == .turns }
+    private var clickKey: Controls.Key { isTurnBased ? .click : .shoot }
 
     private func aim(at event: NSEvent) {
         let spot = convert(event.locationInWindow, from: nil), area = pictureArea

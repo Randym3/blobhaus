@@ -36,7 +36,39 @@ Search works by words, with SQLite's full-text search. It doesn't know that "mai
 
 ## Go outside
 
-Press Command-G and Mochi walks out the front door with a revolver and a sword. Outside are four small screens: Backlog Fields, Legacy Woods, Dependency Swamp, and Production Cave. Each has two waves of enemies and a boss, all of them things that make a software engineer's life hard. The game itself never names them, so players get to work out the jokes. [ENEMIES.md](ENEMIES.md) says who is who. So does Admin > Enemy List in the app.
+Press Command-G and Mochi walks out the front door. Two games wait there, and the sidebar has the switch. The turn-based one is the default. Both share the same enemies, all of them things that make a software engineer's life hard. The games never name them, so players get to work out the jokes. [ENEMIES.md](ENEMIES.md) says who is who. So does Admin > Enemy List in the app.
+
+### Turn-based RPG
+
+Pick a class, walk the map, and fight in turns. There are two worlds with seven stops each: stages, a camp with a shop, and towers with a boss. Winning the last tower of world 1 opens the bridge to world 2.
+
+| Class | Good at | First skill, last skill |
+| --- | --- | --- |
+| Knight | Health and blocking | Power Strike, Earthsplitter |
+| Mage | Fire, ice, and lightning, and most enemies are weak to one of them | Fireball, Meteor |
+| Rogue | More turns, critical hits, stealing | Triple Cut, Thousand Cuts |
+
+- **Turns.** Everyone's TURN gauge fills with time. When yours is full, time stands still until you choose: Attack, Skills, Items, Defend, or Run.
+- **Three bars.** Red is health. Blue is mana, for spells, and comes back with items, by defending, with a new level, and on the map. Yellow is energy, for special moves, and comes back every turn and with every well-timed press.
+- **Blocking.** A ring closes around you when an enemy attacks. Press Space when it turns yellow. Luck decides whether that stops half of the hit or all of it, and Knights are luckiest. There is one try for each hit, so hammering the key doesn't work. The same press makes your own hits harder.
+- **Running.** It works about half of the time, and more often with every try. Afterward you blink for three seconds, and nobody can touch you. Bosses don't let you run.
+- **Growing.** The top is level 20. Each class has eight skills and learns them by itself on the way. A new level fills health and mana. Every class keeps its own level, and C on the map changes class.
+- **Things.** Potions and other items come from chests, camps, and stealing. Camps also sell better weapons and armor.
+
+| Key | What it does |
+| --- | --- |
+| Arrows or WASD | Walk, and move the cursor |
+| Space, Return, J, or a click | Choose, block, and hit harder |
+| Escape | Back |
+| I | Your bag, your gear, and your skills |
+| C | Change class, on the map |
+| H | Go home |
+
+If you faint, you go back to the map without half of the gold from that stage, and keep your experience. The game saves after every fight and purchase. On hard, enemies hit much harder and the moment to block is shorter. The numbers are in `FoeBook.swift`, `HeroClass.swift`, `Skill.swift`, `Stage.swift`, and `Difficulty.swift`.
+
+### Gunfights
+
+Here Mochi has a revolver and a sword. Four small screens follow each other, each with two waves of enemies and a boss.
 
 | Key | What it does |
 | --- | --- |
@@ -123,12 +155,12 @@ The copy comes with `node_modules` and `.env` files. Other things that git ignor
 
 ```
 agent's hook -> ~/.blobhaus/mailbox -> HookReport -> AgentEvent -> World -> AsciiCanvas -> window
-keys and mouse -> Controls -> Quest -> Picture -> window
+keys and mouse -> Controls -> Quest or Adventure -> Picture -> window
 ```
 
 The room is an `AsciiCanvas`, a grid of characters. The world outside is a `Picture`, where letters can stand anywhere, and that is what makes it move smoothly.
 
-- `Sources/BlobhausCore` is the office: who is at work (`Crew`), where things stand (`Room`), how blobs and roaches move (`World`), and how it all looks (`Art`). `Game` is the world outside: its `Rules`, its `Play`, and its `Art`. It has no Mac code, so it also runs and gets tested on Linux.
+- `Sources/BlobhausCore` is the office: who is at work (`Crew`), where things stand (`Room`), how blobs and roaches move (`World`), and how it all looks (`Art`). `Game` is the world outside with the gunfights: its `Rules`, its `Play`, and its `Art`. `Adventure` is the turn-based game, in the same three parts. It borrows the enemies, the places, and the brushes from `Game`. It has no Mac code, so it also runs and gets tested on Linux.
 - `Sources/BlobhausMemory` is the shared memory. `MemoryStore` is the only type that knows how it is stored. `Sources/blobhaus-memory` is the small program that agents run to reach it.
 - `Sources/BlobhausConnections` is the only part that knows the agents' tools: their hook formats, settings files, and commands.
 - `Sources/BlobhausTasks` runs tasks: the private copies (`WorkingCopy`), the changes to review (`Patch`), and the way from request to kept change (`TaskDesk`).
@@ -145,11 +177,11 @@ swift test
 swift run blobhaus-frames 60 15 | python3 Tools/render_frames.py /tmp/frames
 ```
 
-The second command turns the demo into pictures. It needs Python with Pillow. Add `day` after the two numbers for the light room, or `game` before them for a game that plays itself. After changing an enemy in `Bestiary.swift`, run `swift run blobhaus-frames enemies > ENEMIES.md`.
+The second command turns the demo into pictures. It needs Python with Pillow. Add `day` after the two numbers for the light room, `game` before them for gunfights that play themselves, or `adventure` for the turn-based game. After changing an enemy in `Bestiary.swift`, run `swift run blobhaus-frames enemies > ENEMIES.md`.
 
 ## Why it stays light
 
-The game moves in fixed steps of 1/60 second and draws 60 pictures a second, or 30 on a Mac that can't keep up. The room draws 15. Backgrounds are painted once and reused. There can never be more than 14 enemies, 40 shots, 24 pieces of loot, and 90 effects at a time. Nothing is drawn while the window is hidden, and time lost to a hiccup is dropped, not caught up on.
+The game moves in fixed steps of 1/60 second and draws 60 pictures a second, or 30 on a Mac that can't keep up. The room draws 15. Backgrounds are painted once and reused. There can never be more than 14 enemies, 40 shots, 24 pieces of loot, and 90 effects at a time, and a turn-based fight never has more than 3 enemies and 60 effects. Nothing is drawn while the window is hidden, and time lost to a hiccup is dropped, not caught up on.
 
 ## Known limits
 
