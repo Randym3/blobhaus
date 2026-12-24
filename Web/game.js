@@ -264,6 +264,7 @@ async function load() {
     // About how big it is once unpacked, for the bar.
     const size = Number(document.documentElement.dataset.gameSize) || 13e6
     const files = JSON.parse(new TextDecoder().decode(await read("sounds.json")))
+    window.BLOBHAUS_FILES = { ...window.BLOBHAUS_FILES, ...files.files }
     sound = new SoundBoard(read, files)
     const bytes = await read("game.wasm", loaded => { element("progress").value = Math.min(0.95, loaded / size) })
     game = await Game.load(bytes)

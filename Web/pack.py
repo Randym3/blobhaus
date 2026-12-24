@@ -8,7 +8,11 @@ import subprocess
 from concurrent.futures import ThreadPoolExecutor
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-PAGE, OUT = ROOT / "Web", ROOT / "dist" / "web"
+PAGE, OUT, SOUNDS = ROOT / "Web", ROOT / "dist" / "web", ROOT / "dist" / "web-sounds"
+
+
+def text(path):
+    return base64.b64encode(path.read_bytes()).decode()
 
 
 def make_mp3(job):
@@ -22,7 +26,7 @@ def make_mp3(job):
 def make_sounds():
     sounds = sorted((ROOT / "Resources/Sounds").glob("*.wav"))
     music = sorted((ROOT / "Resources/Music").glob("*.m4a"))
-    jobs = [(path, OUT / "sounds" / f"{path.stem}.mp3", ["-q:a", "4"]) for path in sounds]
+    jobs = [(path, SOUNDS / f"{path.stem}.mp3", ["-q:a", "4"]) for path in sounds]
     jobs += [(path, OUT / "music" / f"{path.stem}.mp3", ["-b:a", "96k"]) for path in music]
     with ThreadPoolExecutor() as workers:
         list(workers.map(make_mp3, jobs))
@@ -31,7 +35,9 @@ def make_sounds():
     for path in sorted(sounds, key=lambda path: (len(path.stem), path.stem)):
         variants.setdefault(path.stem.split("-")[0], []).append(path.stem)
     rounds = json.loads((ROOT / "Resources/Music/rounds.json").read_text())
-    (OUT / "sounds.json").write_text(json.dumps({"sounds": variants, "rounds": rounds}))
+    # The short ones travel together, because 79 requests take a phone longer than one.
+    files = {f"sounds/{path.stem}.mp3": text(SOUNDS / f"{path.stem}.mp3") for path in sounds}
+    (OUT / "sounds.json").write_text(json.dumps({"sounds": variants, "rounds": rounds, "files": files}))
 
 
 def make_page():
@@ -45,13 +51,10 @@ def make_page():
 
 def make_single_file(page):
     """Everything inside one HTML file, for playing without a server."""
-    def text(path):
-        return base64.b64encode(path.read_bytes()).decode()
-
     icon = f'href="data:image/png;base64,{text(PAGE / "icon.png")}"'
     page = page.replace('<link rel="stylesheet" href="style.css">', f"<style>\n{(PAGE / 'style.css').read_text()}</style>")
     page = page.replace('href="icon.png"', icon)
-    files = {str(path.relative_to(OUT)): text(path) for path in [OUT / "sounds.json", *OUT.glob("sounds/*.mp3"), *OUT.glob("music/*.mp3")]}
+    files = {str(path.relative_to(OUT)): text(path) for path in [OUT / "sounds.json", *OUT.glob("music/*.mp3")]}
     # A third of the size. Servers do the same by themselves.
     files["game.wasm.gz"] = base64.b64encode(gzip.compress((OUT / "game.wasm").read_bytes())).decode()
     page = page.replace("<script src=", f"<script>window.BLOBHAUS_FILES = {json.dumps(files)}</script>\n<script src=", 1)
