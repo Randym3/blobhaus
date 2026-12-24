@@ -53,6 +53,31 @@ final class BattleTests: XCTestCase {
         }
     }
 
+    func testTheHintShowsOnceJustBeforeAHitAndPressingThenCounts() {
+        for difficulty in Difficulty.allCases {
+            let window = difficulty.timingWindow
+            let action = Action(name: "Bites", style: .slash, hits: 2)
+            var performance = Performance(actor: 1, action: action, targets: [[0], [0]], pause: 0.6, beat: 0.42, now: 0)
+            for hit in performance.strikes.indices {
+                performance.landed = hit
+                let time = performance.strikes[hit].time, start = hit == 0 ? 0 : performance.strikes[hit - 1].time
+                let hints = stride(from: start, to: time, by: frame).filter { performance.isHinting(at: $0, window: window) }
+                XCTAssertEqual(hints.last! - hints[0], Performance.hintTime, accuracy: 2 * frame)
+                XCTAssertLessThan(time - hints[0], 0.5)
+                var pressed = performance
+                XCTAssertTrue(pressed.press(at: hints[0], window: window))
+                XCTAssertFalse(pressed.isHinting(at: hints[1], window: window))
+            }
+        }
+    }
+
+    func testInAQuickRowOfHitsAPressRightAfterTheLastOneIsTooSoon() {
+        let action = Action(name: "Cuts", style: .slash, hits: 2)
+        var performance = Performance(actor: 0, action: action, targets: [[1], [1]], pause: 0.3, beat: 0.3, now: 0)
+        performance.landed = 1
+        XCTAssertFalse(performance.press(at: performance.strikes[0].time + 0.02, window: 0.34))
+    }
+
     func testATimedAttackHitsHarder() {
         func strike(isTimed: Bool) -> Double {
             var battle = battle(against: [.scopeCreep])

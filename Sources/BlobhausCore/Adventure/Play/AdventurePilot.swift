@@ -106,7 +106,7 @@ public struct AdventurePilot: Sendable {
             plannedStrike = next.time
             willPress = Double.random(in: 0..<1, using: &dice) < timing
         }
-        if willPress, next.time - battle.clock < battle.difficulty.timingWindow * 0.6 {
+        if willPress, next.time - battle.clock < performance.opening(within: battle.difficulty.timingWindow) * 0.6 {
             controls.press(.confirm)
             willPress = false
         }

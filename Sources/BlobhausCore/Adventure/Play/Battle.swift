@@ -226,8 +226,10 @@ struct Battle: Sendable {
     /// The button that makes your hits harder and blocks theirs.
     mutating func pressInTime() {
         guard case .acting(var performance) = phase, performance.action.isAttack || performance.action.healing > 0 else { return }
+        let wasSpoiled = performance.next?.isSpoiled ?? false
         _ = performance.press(at: clock, window: difficulty.timingWindow)
         phase = .acting(performance)
+        if !wasSpoiled, performance.next?.isSpoiled == true { show(.number("too soon", .quiet), at: hero.home) }
     }
 }
 

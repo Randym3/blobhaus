@@ -17,7 +17,7 @@ struct BattlePainter {
         }
         if case .acting(let performance) = battle.phase {
             paintFlight(of: performance, with: &brush)
-            paintTimingRing(for: performance, with: &brush)
+            paintHint(for: performance, with: &brush)
         }
         for effect in battle.effects where !effect.isFlat { paint(effect, with: &brush) }
         if let aiming = battle.aiming { paintArrow(over: battle[aiming.target], with: &brush) }
@@ -36,7 +36,7 @@ struct BattlePainter {
         let radius = fighter.isBoss ? 18.0 : 10
         brush.letters { strokes in
             for step in 0..<Int(radius * 3) where step % 3 != 2 {
-                let angle = Double(step) / (radius * 3) * 2 * .pi + (isActing ? clock * 0.8 : 0)
+                let angle = Double(step) / (radius * 3) * 2 * .pi
                 strokes.put(UInt8(ascii: isActing ? "=" : "."), x: fighter.home.x + cos(angle) * radius, y: fighter.home.y + sin(angle) * radius * 0.36, size: 0.8, isActing ? strokes.tone.fire : strokes.gray(0.35))
             }
         }
@@ -123,7 +123,7 @@ struct BattlePainter {
     private func paintFlight(of performance: Performance, with brush: inout Brush) {
         guard let next = performance.next, let until = performance.untilNext(at: clock) else { return }
         let actor = battle[performance.actor]
-        if performance.action.style == .shoot { return paintAim(of: actor, isLocked: until < 0.3, with: &brush) }
+        if performance.action.style == .shoot { return paintAim(of: actor, with: &brush) }
         guard until < performance.flight else { return }
         let share = 1 - until / performance.flight
         for id in next.targets {
@@ -172,48 +172,43 @@ struct BattlePainter {
         case .hurl(let letters):
             brush.write(letters, x: spot.x, y: spot.y, up: arc, size: 1.7, tone.gray(1))
         case .spell(.ice), .spell(.lightning):
-            // Gathers over the target before it strikes.
+            // A small cloud over the target before it strikes.
             let color = tone.tint(style == .spell(.ice) ? Ink(0x9BE4FF) : Ink(0xF4F4F6))
             brush.letters { strokes in
                 for index in 0..<16 {
-                    let angle = Double(index) / 16 * 2 * .pi + clock * 7
-                    strokes.put(UInt8(ascii: "*"), x: target.home.x + cos(angle) * 14 * (1 - share), y: target.home.y, up: 6 + sin(angle) * 12 * (1 - share), size: 0.7 + share, color)
+                    let sway = sin(clock * 9 + Double(index) * 2.4)
+                    strokes.put(UInt8(ascii: "*"), x: target.home.x + Double(index % 8) * 2.4 - 8.4 + sway, y: target.home.y, up: 19 + Double(index / 8) * 2 + sway * 0.6, size: 1.1, color)
                 }
             }
         case .slash, .smash, .gather, .shoot, .quake: break
         }
     }
 
-    /// A red line that blinks when the shot is about to come.
-    private func paintAim(of foe: Fighter, isLocked: Bool, with brush: inout Brush) {
-        guard !isLocked || Int(clock * 24) % 2 == 0 else { return }
+    /// A steady red line. It doesn't tell when the shot comes, only the hint does.
+    private func paintAim(of foe: Fighter, with brush: inout Brush) {
         let start = Position(x: foe.home.x - 12, y: foe.home.y), end = battle.hero.home
         brush.letters { strokes in
             for step in 0..<22 {
                 let share = (Double(step) + (clock * 3).truncatingRemainder(dividingBy: 1)) / 22
-                strokes.put(UInt8(ascii: "."), x: start.x + (end.x + 6 - start.x) * share, y: start.y + (end.y - start.y) * share, up: 5.6, size: 1.3, isLocked ? strokes.tone.danger : strokes.tone.tint(Ink(0xFF4B4B), 0.7))
+                strokes.put(UInt8(ascii: "."), x: start.x + (end.x + 6 - start.x) * share, y: start.y + (end.y - start.y) * share, up: 5.6, size: 1.3, strokes.tone.tint(Ink(0xFF4B4B), 0.7))
             }
         }
     }
 
     // MARK: Timing
 
-    /// Closes around whoever is about to be hit. Yellow means now.
-    private func paintTimingRing(for performance: Performance, with brush: inout Brush) {
-        guard performance.action.isAttack, let next = performance.next, let until = performance.untilNext(at: clock), until < 0.65, let id = next.targets.first else { return }
+    /// One still circle around whoever is about to be hit. It is there for a moment, and then it's up to you.
+    private func paintHint(for performance: Performance, with brush: inout Brush) {
+        guard performance.action.isAttack, performance.isHinting(at: clock, window: battle.difficulty.timingWindow), let id = performance.next?.targets.first else { return }
         let target = battle[id]
         guard target.isStanding else { return }
-        let isNow = until <= battle.difficulty.timingWindow
-        let tone = brush.tone
-        let color = next.isSpoiled ? tone.gray(0.3) : (next.isTimed ? tone.shield : (isNow ? tone.fire : tone.gray(0.6)))
-        let radius = 8 + (next.isTimed ? 0 : until * 24), middle = target.isBoss ? 9.0 : 6
+        let radius = target.isBoss ? 14.0 : 10, middle = target.isBoss ? 9.0 : 6
         brush.letters { strokes in
             for step in 0..<36 {
                 let angle = Double(step) / 36 * 2 * .pi
-                strokes.put(ShieldArt.stroke(at: angle), x: target.home.x + cos(angle) * radius, y: target.home.y, up: middle + sin(angle) * radius, size: isNow || next.isTimed ? 1.25 : 0.9, color)
+                strokes.put(ShieldArt.stroke(at: angle), x: target.home.x + cos(angle) * radius, y: target.home.y, up: middle + sin(angle) * radius, size: 1.25, strokes.tone.fire)
             }
         }
-        if isNow, !next.isSpoiled, !next.isTimed { brush.write("!", x: target.home.x, y: target.home.y, up: middle + 13, size: 3, tone.fire) }
     }
 
     private func paintArrow(over foe: Fighter, with brush: inout Brush) {

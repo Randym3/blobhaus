@@ -91,7 +91,7 @@ struct BattleDisplay {
         }
         if case .acting(let performance) = battle.phase, performance.action.isAttack {
             let isHero = performance.actor == Battle.heroID
-            brush.write(isHero ? "Press SPACE as the ring closes: harder hit" : "Press SPACE as the ring closes: BLOCK", left: left, y: 37, size: 1.3, isHero ? tone.gray(0.8) : tone.fire)
+            brush.write(isHero ? "SPACE when the circle flashes: harder hit" : "SPACE when the circle flashes: BLOCK", left: left, y: 37, size: 1.3, isHero ? tone.gray(0.8) : tone.fire)
             brush.write(isHero ? "One try for each hit." : "In time, it stops half of the hit or all of it.", left: left, y: 39.6, tone.gray(0.6))
         }
     }

@@ -43,13 +43,31 @@ struct Performance: Sendable {
         endsAt = (strikes.last?.time ?? now) + (action.style == .meteor || action.style == .quake ? 0.75 : 0.5)
     }
 
+    /// How long the hint stays.
+    static let hintTime = 0.14
+    /// Nobody can react to a hint faster than this.
+    private static let quickestReaction = 0.25
+
+    /// How long before the next hit the button starts to count. In a quick row of hits it is shorter, or any press would do.
+    func opening(within window: Double) -> Double {
+        guard let next else { return 0 }
+        return min(window, (next.time - (last?.time ?? startedAt)) * 0.7)
+    }
+
+    /// Whether the hint shows: once, just before a hit. Hits too quick to react to have none, you go by their rhythm.
+    func isHinting(at now: Double, window: Double) -> Bool {
+        guard let next, !next.isTimed, !next.isSpoiled else { return false }
+        let opening = opening(within: window), until = next.time - now
+        return opening >= Self.quickestReaction && until <= opening && until > opening - Self.hintTime
+    }
+
     /// Seconds until the next hit.
     func untilNext(at now: Double) -> Double? { next.map { $0.time - now } }
 
     /// Takes one press of the button. Returns true when it was at the right moment.
     mutating func press(at now: Double, window: Double) -> Bool {
         guard let next, !next.isTimed, !next.isSpoiled, now - startedAt > 0.2 else { return false }
-        if next.time - now <= window {
+        if next.time - now <= opening(within: window) {
             strikes[landed].isTimed = true
         } else {
             strikes[landed].isSpoiled = true

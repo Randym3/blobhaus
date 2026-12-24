@@ -50,7 +50,7 @@ Pick a class, walk the map, and fight in turns. There are two worlds with seven 
 
 - **Turns.** Everyone's TURN gauge fills with time. When yours is full, time stands still until you choose: Attack, Skills, Items, Defend, or Run.
 - **Three bars.** Red is health. Blue is mana, for spells, and comes back with items, by defending, with a new level, and on the map. Yellow is energy, for special moves, and comes back every turn and with every well-timed press.
-- **Blocking.** A ring closes around you when an enemy attacks. Press Space when it turns yellow. Luck decides whether that stops half of the hit or all of it, and Knights are luckiest. There is one try for each hit, so hammering the key doesn't work. The same press makes your own hits harder.
+- **Blocking.** A circle flashes around you once, just before an enemy's hit lands. Press Space when you see it. Luck decides whether that stops half of the hit or all of it, and Knights are luckiest. There is one try for each hit, so hammering the key doesn't work. The same press makes your own hits harder. In a quick row of hits only the first has a circle, and the rest go by rhythm.
 - **Running.** It works about half of the time, and more often with every try. Afterward you blink for three seconds, and nobody can touch you. Bosses don't let you run.
 - **Growing.** The top is level 20. Each class has eight skills and learns them by itself on the way. A new level fills health and mana. Every class keeps its own level, and C on the map changes class.
 - **Things.** Potions and other items come from chests, camps, and stealing. Camps also sell better weapons and armor.
