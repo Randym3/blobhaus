@@ -3,12 +3,29 @@ import BlobhausCore
 
 /// Shows one moment after another. The backdrop is drawn once and kept as an image, so each moment only costs what moves.
 class MovingPictureView: PictureView {
-    var moment: PictureFrame { didSet { picture = moment.front } }
+    var moment: PictureFrame {
+        didSet {
+            changes = moment.changes(since: oldValue)
+            picture = moment.front
+        }
+    }
+    /// Nil when everything has changed.
+    private var changes: [CellArea]?
     private var backdrop: (name: String, columnWidth: CGFloat, pixels: CGFloat, image: CGImage)?
 
     init(moment: PictureFrame) {
         self.moment = moment
         super.init(picture: moment.front)
+    }
+
+    /// macOS keeps the rest of the picture from last time.
+    override func showChanges() {
+        guard let changes else { return needsDisplay = true }
+        let corner = pictureArea.origin, width = columnWidth
+        for area in changes {
+            let rect = CGRect(x: corner.x + area.left * width, y: corner.y + area.top * width * 2, width: (area.right - area.left) * width, height: (area.bottom - area.top) * width * 2)
+            setNeedsDisplay(rect.insetBy(dx: -1, dy: -1))
+        }
     }
 
     override func paintBackdrop(in context: CGContext, area: CGRect) {

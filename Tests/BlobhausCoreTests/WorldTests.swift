@@ -179,6 +179,28 @@ final class WorldTests: XCTestCase {
         XCTAssertTrue(world.painted(options).front.words.contains("Mochi"))
     }
 
+    func testOnlyWhatMovesIsDrawnAgain() throws {
+        tell(mochi, .startedTool(npmTest))
+        wait(15)
+        let before = world.painted()
+        wait(0.1)
+        let after = world.painted()
+        let changes = try XCTUnwrap(after.changes(since: before))
+        let share = changes.reduce(0) { $0 + ($1.right - $1.left) * ($1.bottom - $1.top) } / (after.front.columns * after.front.rows)
+        XCTAssertGreaterThan(share, 0)
+        XCTAssertLessThan(share, 0.3)
+        // Every point of the blob and its desk is inside.
+        for mark in before.front.marks + after.front.marks {
+            guard case .shapes(let outlines, _) = mark else { continue }
+            for point in outlines.flatMap(\.points) where point.x >= 0 && point.y >= 0 {
+                XCTAssertTrue(changes.contains { ($0.left...$0.right).contains(point.x) && ($0.top...$0.bottom).contains(point.y) })
+            }
+        }
+        var day = RoomOptions()
+        day.lighting = .day
+        XCTAssertNil(world.painted(day).changes(since: before))
+    }
+
     func testTheLightRoomHasTheSameDrawingsInOtherColors() {
         var day = RoomOptions()
         day.lighting = .day

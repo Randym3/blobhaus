@@ -181,7 +181,7 @@ The second command turns the demo into pictures. It needs Python with `skia-pyth
 
 ## Why it stays light
 
-The game moves in fixed steps of 1/60 second and draws 60 pictures a second, or 30 on a Mac that can't keep up. The room draws 15. Walls, floors, trees and hills are drawn once and reused, and so are soft light and everything that looks the same in each picture, such as desks, rocks and menu boxes (see `Brush.stamp`). There can never be more than 14 enemies, 40 shots, 24 pieces of loot, and 90 effects at a time, and a turn-based fight never has more than 3 enemies and 60 effects. Nothing is drawn while the window is hidden, and time lost to a hiccup is dropped, not caught up on.
+The game moves in fixed steps of 1/60 second and draws 60 pictures a second, or 30 on a Mac that can't keep up. The room draws 15. Walls, floors, trees and hills are drawn once and reused, and so are soft light and everything that looks the same in each picture, such as desks, rocks and menu boxes (see `Brush.stamp`). While the camera stands still, only the parts of the screen where something moves are drawn again. There can never be more than 14 enemies, 40 shots, 24 pieces of loot, and 90 effects at a time, and a turn-based fight never has more than 3 enemies and 60 effects. Nothing is drawn while the window is hidden, and time lost to a hiccup is dropped, not caught up on.
 
 ## Known limits
 

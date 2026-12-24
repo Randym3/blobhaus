@@ -9,7 +9,7 @@ typealias Picture = BlobhausCore.Picture
 class PictureView: NSView {
     private static let margin: CGFloat = 12
 
-    var picture: Picture { didSet { needsDisplay = true } }
+    var picture: Picture { didSet { showChanges() } }
     let painter = PicturePainter()
 
     init(picture: Picture) {
@@ -33,6 +33,9 @@ class PictureView: NSView {
         paintBackdrop(in: context, area: area)
         painter.paint(picture, in: context, origin: area.origin, columnWidth: columnWidth)
     }
+
+    /// For views that know which part has changed.
+    func showChanges() { needsDisplay = true }
 
     /// For views that have something still behind the picture.
     func paintBackdrop(in context: CGContext, area: CGRect) {}
