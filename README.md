@@ -143,6 +143,23 @@ You need macOS 14 or newer and Xcode 16 or newer, or its free command line tools
 
 This makes `dist/Blobhaus.app` and opens it. Press Command-D to watch a pretend work day first.
 
+## Play in a browser or on a phone
+
+The turn-based game also runs as a web page. It is the same Swift code, compiled to WebAssembly, so a change to the game changes both. The agent room, tasks, chat, and gunfights stay in the Mac app.
+
+```sh
+Web/build.sh
+node Web/test.js 1
+```
+
+The first command makes `dist/web`, a folder for any web server, and `dist/Blobhaus.html`, the same page as one file. The second lets the computer play it from the first scene to the last, and fails if it doesn't get there.
+
+- **Phone.** Hold it sideways. The left thumb steers, the round button on the right does what it says, and everything on the picture can be tapped. When the screen is locked upright, the page turns itself.
+- **Computer.** The same keys as in the Mac app.
+- **Saves** stay in the browser. Where the page is a Claude artifact, they also go to your own private storage there, so your phone and your computer share one story. They are separate from the Mac app's.
+
+`Sources/BlobhausWeb` hands pictures to the page as rows of numbers, and `Web/painter.js` draws them. `Buttons.swift` says what each screen offers on a touch screen.
+
 ## Add your subscriptions
 
 Type `ChatGPT`, `Claude`, or `OpenCode` in the window that opens the first time, then press Return. Command-K brings it back later. Pressing Return without typing adds every tool already on your Mac.

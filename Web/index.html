@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Blobhaus: The Crooked Light</title>
+<meta name="claude:search" content="Blobhaus, a turn-based role-playing game with a story, playable with touch or a keyboard. The player picks a knight, mage, or rogue, walks across a map, fights in turns with timed blocks, and opens locked chests. Night scenes of round blobs with colored outlines and a soft glow. An RPG, video game, browser game.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Blobhaus">
+<meta name="theme-color" content="#0c0d14">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="stage">
+  <canvas id="picture" aria-label="The game"></canvas>
+  <section id="buttons" hidden aria-label="Buttons">
+    <div id="stick"><i></i></div>
+    <div id="more"></div>
+    <button id="back" type="button"></button>
+    <button id="go" type="button"></button>
+  </section>
+  <section id="cover">
+    <h1>BLOBHAUS</h1>
+    <p id="status" role="status">Loading</p>
+    <progress id="progress" max="1" value="0"></progress>
+    <button id="play" type="button" hidden>Play</button>
+    <p id="hint"></p>
+  </section>
+</main>
+<script src="painter.js"></script>
+<script src="sound.js"></script>
+<script src="saves.js"></script>
+<script src="controls.js"></script>
+<script src="game.js"></script>
+</body>
+</html>

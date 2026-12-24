@@ -55,7 +55,7 @@ struct StoriesScreen {
             art.paint(with: &scene.display)
             scene.display.write(story.summary, left: 50, y: y - 1.1, size: 1.5, isHere ? color : tone.gray(0.7))
             scene.display.write("\(story.seen.count) of \(Moment.allCases.count) scenes    \(story.pages.count) of \(Notebook.pages.count) pages    \(story.charms.count) of \(Charm.allCases.count) charms", left: 50, y: y + 1.2, tone.gray(0.6))
-            if toErase == index { panel.notice("Press C again to erase it. There is no way back.", y: y + 3.4, tone.danger, with: &scene.display) }
+            if toErase == index { panel.notice("Press \(Buttons.current.erase) again to erase it. There is no way back.", y: y + 3.4, tone.danger, with: &scene.display) }
         }
         panel.keys([("ARROWS", "pick"), ("SPACE", "open"), ("C", "erase"), ("ESC", "back")], with: &scene.display)
     }
@@ -102,7 +102,7 @@ struct NotebookScreen {
         case .page(let number)? where journey.pages.contains(number):
             write("Page \(number + 1)", Notebook.pages[number], ink, on: &scene)
         case .page?: write("", "Torn out. Somebody hid it well.", ink.mixed(with: paper, 0.4), on: &scene)
-        case .scene(let moment)?: write(moment.title, "Press SPACE to watch it again.", ink, on: &scene)
+        case .scene(let moment)?: write(moment.title, "Press \(Buttons.current.go) to watch it again.", ink, on: &scene)
         case nil: break
         }
         // Where the charms hang.

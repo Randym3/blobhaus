@@ -80,7 +80,7 @@ struct BattleDisplay {
             brush.write("Whom?", left: left, y: 37, size: 1.5, tone.gray(1))
             brush.write("Level \(foe.level)   \(Int(foe.health))/\(Int(foe.stats.health)) HP", left: left, y: 39.6, size: 1.2, tone.gray(0.8))
             if battle.heroClass == .mage, let weakness = foe.enemy?.book.weakness { brush.write("Weak to \(weakness.rawValue)", left: left, y: 41.4, size: 1.2, tone.shield) }
-            brush.write("Arrows pick, SPACE goes, ESC goes back", left: left, y: 43.9, tone.gray(0.5))
+            brush.write(Buttons.current.howToPick, left: left, y: 43.9, tone.gray(0.5))
             return
         }
         if battle.menus.count > 1, let list = battle.menus.last {
@@ -91,12 +91,12 @@ struct BattleDisplay {
         if let commands = battle.menus.first {
             brush.write("What now?", left: left, y: 37, size: 1.5, tone.gray(1))
             brush.write(commands.current?.hint ?? "", left: left, y: 39.8, tone.gray(0.75))
-            brush.write("Arrows pick, SPACE goes, ESC goes back", left: left, y: 43.9, tone.gray(0.5))
+            brush.write(Buttons.current.howToPick, left: left, y: 43.9, tone.gray(0.5))
             return
         }
         if case .acting(let performance) = battle.phase, performance.action.isAttack {
             let isHero = performance.actor == Battle.heroID
-            brush.write(isHero ? "SPACE when the circle flashes: harder hit" : "SPACE when the circle flashes: BLOCK", left: left, y: 37, size: 1.3, isHero ? tone.gray(0.8) : tone.fire)
+            brush.write(Buttons.current.go + (isHero ? " when the circle flashes: harder hit" : " when the circle flashes: BLOCK"), left: left, y: 37, size: 1.3, isHero ? tone.gray(0.8) : tone.fire)
             brush.write(isHero ? "One try for each hit." : "In time, it stops half of the hit or all of it.", left: left, y: 39.6, tone.gray(0.6))
         }
     }
@@ -155,6 +155,6 @@ struct BattleDisplay {
             y += 1.9
         }
         if !spoils.items.isEmpty { brush.write("Taken: " + spoils.items.map(\.name).joined(separator: ", "), x: 75, y: y, size: 1.1, tone.gray(0.9)) }
-        if age > 1.2, Int(battle.clock * 2.5) % 2 == 0 { brush.write("SPACE", x: 75, y: bottom + 1.4, size: 1.2, tone.gray(0.9)) }
+        if age > 1.2, Int(battle.clock * 2.5) % 2 == 0 { brush.write(Buttons.current.go, x: 75, y: bottom + 1.4, size: 1.2, tone.gray(0.9)) }
     }
 }

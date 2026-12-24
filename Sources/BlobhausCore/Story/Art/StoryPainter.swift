@@ -345,8 +345,8 @@ struct StoryPainter {
             brush.write(String(text.prefix(remaining)), left: left, y: first + Double(row) * 1.95, size: size, line.speaker == .thought ? white : white.mixed(with: color, 0.25))
             remaining -= text.utf8.count + 1
         }
-        if projector.isTyped, sin(clock * 5) > -0.3 { brush.write("SPACE", left: 137, y: Camera.rows - 1.2, white, opacity: 0.6) }
-        if clock < 5 { brush.write("ESC skips the scene", left: 3, y: Camera.rows - 1.2, white, opacity: 0.4) }
+        if projector.isTyped, sin(clock * 5) > -0.3 { brush.write(Buttons.current.go, left: 137, y: Camera.rows - 1.2, white, opacity: 0.6) }
+        if clock < 5, Buttons.current.areOnKeyboard { brush.write("ESC skips the scene", left: 3, y: Camera.rows - 1.2, white, opacity: 0.4) }
     }
 }
 

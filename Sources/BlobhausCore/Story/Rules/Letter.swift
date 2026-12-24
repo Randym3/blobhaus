@@ -41,5 +41,14 @@ extension Crew {
 
 private extension String {
     /// The game only has the letters of a typewriter.
-    var plain: String { String(folding(options: .diacriticInsensitive, locale: nil).unicodeScalars.map { (32..<127).contains($0.value) ? Character($0) : "?" }) }
+    var plain: String { String(withoutAccents.unicodeScalars.map { (32..<127).contains($0.value) ? Character($0) : "?" }) }
+
+    private var withoutAccents: String {
+        #if os(WASI)
+        // Too big for a web page, where no letters arrive anyway.
+        return self
+        #else
+        return folding(options: .diacriticInsensitive, locale: nil)
+        #endif
+    }
 }

@@ -108,10 +108,11 @@ struct PanelArt {
 
     /// What the keys do, along the bottom.
     func keys(_ keys: [(key: String, name: String)], with brush: inout Brush) {
+        guard Buttons.current.areOnKeyboard else { return }
         let y = brush.picture.rows - 0.85
         Self.strip(from: y - 0.95, to: y + 1, with: &brush)
         var left = 2.5
-        for (key, name) in keys {
+        for (key, name) in keys where key != "H" || Buttons.current == .macKeyboard {
             brush.write("[\(key)]", left: left, y: y, brush.tone.gray(1))
             brush.write(name, left: left + Double(key.count) + 3, y: y, brush.tone.gray(0.6))
             left += Double(key.count + name.count) + 6

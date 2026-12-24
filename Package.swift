@@ -10,6 +10,7 @@ var targets: [Target] = [
     .target(name: "BlobhausChat", dependencies: ["BlobhausCore", "BlobhausConnections", "BlobhausMemory", "BlobhausTasks"]),
     .executableTarget(name: "blobhaus-memory", dependencies: ["BlobhausConnections"]),
     .executableTarget(name: "blobhaus-frames", dependencies: ["BlobhausCore", "BlobhausConnections"]),
+    .executableTarget(name: "BlobhausWeb", dependencies: ["BlobhausCore"]),
     .testTarget(name: "BlobhausCoreTests", dependencies: ["BlobhausCore"]),
     .testTarget(name: "BlobhausMemoryTests", dependencies: ["BlobhausMemory"]),
     .testTarget(name: "BlobhausConnectionsTests", dependencies: ["BlobhausConnections"]),

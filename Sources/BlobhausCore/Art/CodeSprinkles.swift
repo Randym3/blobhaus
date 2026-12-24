@@ -10,7 +10,8 @@ enum CodeSprinkles {
             let round = Int(age)
             let share = age - Double(round)
             // The same bit gets the same path in every frame of its life.
-            var dice = Dice(seed: UInt64((desk.column * 97 + desk.row) * 1_000_003 + index * 7919 + round * 104_729))
+            // Counted in 64 bits, because an Int in a browser only has 32.
+            var dice = Dice(seed: UInt64(desk.column * 97 + desk.row) * 1_000_003 + UInt64(index * 7919) + UInt64(round) * 104_729)
             let drift = Double.random(in: -11...11, using: &dice)
             let peak = Double.random(in: 4...8.5, using: &dice)
             // Up fast, then slowly over the top.

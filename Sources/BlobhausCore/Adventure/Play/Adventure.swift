@@ -277,7 +277,8 @@ public struct Adventure: Sendable {
         case .settings: settingsMenu?.point(at: pointer)
         case .notebook: notebookMenu?.point(at: pointer)
         case .scene: projector?.point(at: pointer)
-        case .choosingClass: classMenu.point(at: pointer)
+        // The whole column under a portrait counts, like for a click.
+        case .choosingClass: classMenu.point(at: Position(x: pointer.x, y: classMenu.top))
         case .camp: shopMenu?.point(at: pointer)
         case .bag: bagMenu?.point(at: pointer)
         case .battle:

@@ -246,4 +246,22 @@ final class StoryTests: XCTestCase {
             XCTAssertGreaterThan(try XCTUnwrap(rounds[track.rawValue]), 30)
         }
     }
+
+    // MARK: Touch screens
+
+    func testEveryScreenOffersAWayOnOrOut() {
+        for name in Moment.allCases.map(\.rawValue) + ["title", "stories", "settings", "notebook", "letters", "camp"] {
+            let choices = Adventure(watching: name, as: .knight)!.choices
+            XCTAssertNotNil(choices.go ?? choices.back, name)
+        }
+        for stage in Stage.all where stage.vault != nil { XCTAssertEqual(Adventure(watching: stage.id, as: .knight)!.choices.back, "Leave") }
+    }
+
+    func testAFingerOnAPortraitMovesTheCursorThere() {
+        var adventure = Adventure(), controls = Controls()
+        controls.point(atColumn: 117, row: 15)
+        adventure.advance(by: 0.1, controls: controls)
+        XCTAssertEqual(adventure.choices.cursor, 2)
+        XCTAssertNil(adventure.journey.heroClass)
+    }
 }
