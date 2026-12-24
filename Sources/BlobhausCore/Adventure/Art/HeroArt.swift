@@ -41,10 +41,12 @@ struct HeroArt {
         let up = up + hop * size
         let color = Self.color(of: heroClass), ball = body
         brush.shadow(x: position.x, y: position.y, up: up, halfWidth: ball.halfWidth * size)
+        brush.aura(x: position.x, y: position.y, up: up + ball.halfHeight * size, radius: 12 * size, color)
         let isWalkingAway = turn.y < -0.3
         let isBlinking = pose == .fainted || clock.truncatingRemainder(dividingBy: 3.7) < 0.11
         func part(_ paint: (inout Figure) -> Void) {
             brush.figure(at: position, up: up, scale: size) { figure in
+                figure.drawAsOutline(color)
                 if isHurt { figure.flash = Ink(0xFF4B4B) }
                 paint(&figure)
             }

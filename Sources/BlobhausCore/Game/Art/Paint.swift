@@ -17,6 +17,20 @@ enum Paint {
     static func across(_ left: Ink, _ right: Ink) -> Paint { .across([.init(left), .init(right, at: 1)]) }
     static func down(_ top: Ink, _ bottom: Ink) -> Paint { .down([.init(top), .init(bottom, at: 1)]) }
 
+    /// The same, but darker.
+    func shaded(_ share: Double) -> Paint {
+        guard share > 0 else { return self }
+        func darker(_ stops: [Picture.Stop]) -> [Picture.Stop] { stops.map { .init($0.color.shaded(share), $0.opacity, at: $0.share) } }
+        switch self {
+        case .flat(let ink, let opacity): return .flat(ink.shaded(share), opacity)
+        case .down(let stops): return .down(darker(stops))
+        case .across(let stops): return .across(darker(stops))
+        case .solid(let ink): return .solid(ink.shaded(share))
+        case .round(let ink): return .round(ink.shaded(share))
+        case .rings(let stops): return .rings(darker(stops))
+        }
+    }
+
     /// `flash` is what everything turns to for a moment, for example when hit.
     func fill(within edges: Bounds, opacity: Double, flash: Ink?) -> Picture.Fill {
         func lit(_ stops: [Picture.Stop]) -> [Picture.Stop] {

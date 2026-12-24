@@ -21,8 +21,9 @@ struct BlobArt {
         let feet = position.feet, color = persona.color, stretch = stretch, up = isMoving ? abs(sin(steps)) * 1.8 : 0
         let halfWidth = Self.radius / stretch.squareRoot(), halfHeight = Self.radius * 0.94 * stretch
         brush.shadow(x: feet.x, y: feet.y - 0.1, up: up, halfWidth: halfWidth)
+        brush.aura(x: feet.x, y: feet.y, up: up + halfHeight, radius: 10, color)
         brush.figure(at: feet, up: up) { figure in
-            figure.edge = color.shaded(0.82)
+            figure.drawAsOutline(color)
             if pose == .sweeping { paintBroom(on: &figure) }
             // Small feet that peek out.
             for side in [-1.0, 1] { figure.oval(side * 2.1 + (isMoving ? sin(steps + side) * 0.9 : 0), 0.5, 1.5, 0.75, .round(color.shaded(0.3)), weight: 0.3) }

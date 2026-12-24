@@ -10,6 +10,7 @@ struct RoachArt {
         if case .squashed(let time) = roach.state { return paintSplat(at: feet, age: clock - time, with: &brush) }
         brush.shadow(x: feet.x, y: feet.y - 0.15, halfWidth: 3)
         brush.figure(at: feet) { figure in
+            figure.drawAsOutline(color)
             roach.state == .cornered ? paintOnItsBack(on: &figure) : paintRunning(on: &figure)
         }
     }

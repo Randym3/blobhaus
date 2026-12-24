@@ -18,7 +18,11 @@ struct EnemyArt {
     func paint(with brush: inout Brush, at feet: Position) {
         let hop = enemy.isBoss ? 0 : abs(sin(clock * 5)) * 1.6, up = up + hop
         brush.shadow(x: feet.x, y: feet.y, up: up, halfWidth: enemy.drawingWidth / 2 * growth, strength: isFaint ? 0.25 : 1)
+        // A Flaky Test only shows that it passes by its color.
+        let color = isPassing ? Ink(0x4DF08A) : enemy.color
+        if !isFaint { brush.aura(x: feet.x, y: feet.y, up: up + 5 * growth, radius: enemy.drawingWidth * 0.85 * growth * arrival, color) }
         brush.figure(at: feet, up: up, scale: growth) { figure in
+            figure.drawAsOutline(color)
             figure.stretch = max(0.05, (1 + 0.05 * sin(clock * 7)) * arrival)
             // Tall ones lean less, or their heads would leave their feet behind.
             let lean = max(-0.24, min(0.24, velocity.x * 0.007)) * (enemy.isBoss ? 0.5 : 1)

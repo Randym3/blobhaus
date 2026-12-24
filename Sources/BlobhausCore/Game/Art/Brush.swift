@@ -120,6 +120,11 @@ struct Brush {
         light(x: x, y: y - up / 2, radius: radius, squash: squash, color, strength * tone.glow)
     }
 
+    /// The soft light around a character.
+    mutating func aura(x: Double, y: Double, up: Double, radius: Double, _ color: Ink, strength: Double = 0.5) {
+        with(colorfulness: Calm.outlines) { $0.glow(x: x, y: y, up: up, radius: radius, color, strength) }
+    }
+
     /// Lies on the ground, a little to the right, because the light comes from the left.
     /// The higher something is, the smaller and lighter its shadow.
     mutating func shadow(x: Double, y: Double, up: Double = 0, halfWidth: Double, strength: Double = 1) {
@@ -149,9 +154,9 @@ struct Brush {
 
     /// Something upright with its feet at one spot. See `Figure`.
     mutating func figure(at feet: Position, up: Double = 0, scale: Double = 1, _ paint: (inout Figure) -> Void) {
-        var figure = Figure(feet: Position(x: feet.x, y: feet.y - up / 2), scale: scale, tone: tone, lens: lens)
+        var figure = Figure(feet: Position(x: feet.x, y: feet.y - up / 2), scale: scale, tone: tone, lens: lens, colorfulness: colorfulness)
         paint(&figure)
-        figure.marks.forEach { put($0) }
+        figure.marks.forEach { picture.add($0) }
     }
 }
 
