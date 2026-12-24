@@ -53,6 +53,7 @@ struct OfficeWindow: View {
         options.showsNames = showsNames
         options.showsCode = showsCode
         options.highlighted = office.selected
+        options.beacon = arcade.beacon
         return options
     }
 

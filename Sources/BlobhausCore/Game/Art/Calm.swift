@@ -11,6 +11,8 @@ enum Calm {
     static let blobs = 0.62
     /// The health bar, and red warnings you have to see in time.
     static let alarms = 0.92
+    /// The light that the story is about. It should be the warmest thing on screen.
+    static let lamplight = 0.85
 }
 
 extension Picture.Mark {

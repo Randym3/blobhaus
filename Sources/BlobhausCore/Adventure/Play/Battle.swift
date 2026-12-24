@@ -41,6 +41,9 @@ struct Battle: Sendable {
     private(set) var phaseBeganAt = 0.0
     private(set) var effects: [Effect] = []
     private(set) var shaking = 0.0
+    var mayShake = true
+    /// What to play, since the last look.
+    var cues: [Cue] = []
     private var frozenFor = 0.0
 
     var menus: [Menu<Order>] = []
@@ -141,7 +144,7 @@ struct Battle: Sendable {
     }
 
     mutating func freeze(for seconds: Double) { frozenFor = max(frozenFor, seconds) }
-    mutating func shake(_ strength: Double) { shaking = min(1, shaking + strength) }
+    mutating func shake(_ strength: Double) { if mayShake { shaking = min(1, shaking + strength) } }
 
     /// `up` is height above the ground, in columns.
     mutating func show(_ kind: Effect.Kind, at position: Position) {
@@ -203,6 +206,7 @@ struct Battle: Sendable {
             case .anyone: return [others.randomElement(using: &dice) ?? target]
             }
         }
+        if let cue = action.openingCue { cues.append(cue) }
         // Eight hits in a row have to be quick.
         change(to: .acting(Performance(actor: id, action: action, targets: targets, pause: pause, beat: action.hits > 4 && id == Self.heroID ? 0.2 : beat, now: clock)))
     }

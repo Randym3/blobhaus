@@ -6,6 +6,8 @@ public struct World: Sendable {
     private(set) var blobs: [Blob] = []
     private(set) var roaches: [Roach] = []
     private(set) var clock = 0.0
+    /// Finished work gives off light. See `Beacon`.
+    private(set) var lastFinishAt = -100.0
     private var dice: Dice
 
     private enum Pace {
@@ -27,6 +29,7 @@ public struct World: Sendable {
     }
 
     public mutating func hear(_ event: AgentEvent, on date: Date = Date()) {
+        if event.happening == .finishedTurn, crew[event.agent] != nil { lastFinishAt = clock }
         crew.hear(event, at: clock, on: date)
     }
 

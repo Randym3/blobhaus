@@ -16,21 +16,29 @@ struct Menu<Choice: Equatable & Sendable>: Sendable {
     var top: Double
     var columnWidth: Double
     var columns = 1
+    var rowHeight = 2.0
     private(set) var cursor = 0
 
-    static var rowHeight: Double { 2 }
+    init(rows: [Row], left: Double, top: Double, columnWidth: Double, columns: Int = 1, rowHeight: Double = 2) {
+        self.rows = rows
+        self.left = left
+        self.top = top
+        self.columnWidth = columnWidth
+        self.columns = columns
+        self.rowHeight = rowHeight
+    }
 
     var current: Row? { rows.indices.contains(cursor) ? rows[cursor] : nil }
 
     /// The left end and the middle line of a row.
     func spot(of index: Int) -> Position {
-        Position(x: left + Double(index % columns) * columnWidth, y: top + Double(index / columns) * Self.rowHeight)
+        Position(x: left + Double(index % columns) * columnWidth, y: top + Double(index / columns) * rowHeight)
     }
 
     func row(under pointer: Position) -> Int? {
         rows.indices.first { index in
             let spot = spot(of: index)
-            return (spot.x..<(spot.x + columnWidth)).contains(pointer.x) && abs(pointer.y - spot.y) <= Self.rowHeight / 2
+            return (spot.x..<(spot.x + columnWidth)).contains(pointer.x) && abs(pointer.y - spot.y) <= rowHeight / 2
         }
     }
 

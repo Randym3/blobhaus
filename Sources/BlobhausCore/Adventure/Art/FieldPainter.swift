@@ -16,6 +16,7 @@ struct FieldPainter {
         }
         figures += field.groups.map { group in (group.position.y, { paint(group, with: &$0) }) }
         if let chest = field.chest { figures.append((chest.position.y, { paint(chest, with: &$0) })) }
+        if let locked = field.lockedChest { figures.append((locked.position.y, { paint(locked, with: &$0) })) }
         figures.append((Field.flag.y, { paintFlag(with: &$0) }))
         figures.append((field.position.y, { paintHero(with: &$0) }))
         for figure in figures.sorted(by: { $0.row < $1.row }) { figure.paint(&brush) }
@@ -54,6 +55,27 @@ struct FieldPainter {
         if group.members.count > 1 { brush.writeBold("x\(group.members.count)", x: group.position.x + (enemy.isBoss ? 15 : 8), y: group.position.y, size: 1.3, brush.tone.gray(1)) }
         // Sees you.
         if !field.isSafe, group.position.distance(to: field.position) < 34 { brush.writeBold("!", x: group.position.x, y: group.position.y, up: enemy.isBoss ? 21 : 13, size: 2.2, brush.tone.danger) }
+    }
+
+    /// Iron, with a sign over it that says what kind of lock it has.
+    private func paint(_ chest: Field.LockedChest, with brush: inout Brush) {
+        let x = chest.position.x, y = chest.position.y, iron = Ink(0x59607A), trim = brush.tone.shield, lock = field.stage.vault?.lock
+        brush.shadow(x: x, y: y, halfWidth: 6.4)
+        if !chest.isOpen { brush.glow(x: x, y: y - 1.6, radius: 13, trim, 0.3 + 0.1 * sin(clock * 3)) }
+        brush.figure(at: chest.position, scale: 1.15) { figure in
+            figure.drawAsOutline(trim)
+            if chest.isOpen {
+                figure.shape([(-4.6, 3.4), (4.6, 3.4), (4.9, 7), (3.8, 8), (-3.8, 8), (-4.9, 7)], .down(iron.shaded(0.5), iron.shaded(0.75)))
+            } else {
+                figure.shape([(-4.7, 3.2), (-4.7, 5), (-3.6, 6.4), (3.6, 6.4), (4.7, 5), (4.7, 3.2)], .solid(iron.lit(0.12)))
+            }
+            figure.box(-4.6, 0, 4.6, 3.4, .solid(iron))
+            for side in [-3.3, 3.3] { figure.box(side - 0.4, 0, side + 0.4, 3.4, .solid(iron.lit(0.3)), weight: 0.15) }
+            if !chest.isOpen { figure.oval(0, 3.3, 1.5, 1.5, .round(iron.lit(0.4)), weight: 0.3) }
+        }
+        guard !chest.isOpen else { return }
+        let sign = lock == .pins ? "|||" : (lock == .echo ? "- -." : "*")
+        brush.writeBold(sign, x: x, y: y, up: 11 + sin(clock * 2.4) * 0.6, size: 1.6, lock == .spark ? brush.tone.fire : trim)
     }
 
     private func paint(_ chest: Field.Chest, with brush: inout Brush) {

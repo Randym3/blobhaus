@@ -23,6 +23,7 @@ extension Battle {
         let foe = self[id]
         if foe.has(.elusive), Double.random(in: 0..<1, using: &dice) < 0.5 {
             show(.number("miss", .quiet), at: foe.home)
+            cues.append(.miss)
             return
         }
         var damage = hero.damage(of: action, to: foe) * .random(in: 0.92...1.08, using: &dice)
@@ -33,6 +34,7 @@ extension Battle {
             show(.number("nice!", .gold), at: Position(x: foe.home.x, y: foe.home.y - 3.4))
         }
         if isCritical { damage *= 1.6 }
+        if isTimed || isCritical { cues.append(.critical) }
         showHit(of: action, on: foe, isStrong: isTimed || isCritical)
         if let force = action.force, foe.enemy?.book.weakness == force {
             show(.number("weak!", .shield), at: Position(x: foe.home.x + 6, y: foe.home.y - 1.6))
@@ -64,6 +66,7 @@ extension Battle {
         let foe = self[id]
         if hero.has(.elusive), Double.random(in: 0..<1, using: &dice) < 0.5 {
             show(.number("dodged", .quiet), at: hero.home)
+            cues.append(.miss)
             return
         }
         var damage = foe.damage(of: action, to: hero) * difficulty.foePower * .random(in: 0.92...1.08, using: &dice)
@@ -76,13 +79,16 @@ extension Battle {
                 show(.number("BLOCKED!", .shield), at: hero.home)
                 show(.shatter(radius: 9), at: hero.home)
                 freeze(for: 0.07)
+                cues.append(.block)
                 return
             }
             damage /= 2
+            cues.append(.halfBlock)
             show(.number("half blocked", .shield), at: Position(x: hero.home.x, y: hero.home.y - 3))
         }
         showHit(of: action, on: hero, isStrong: !isTimed)
         hero.gain(energy: 5 / Double(action.hits))
+        if !isTimed { cues.append(.hurt) }
         hurt(Battle.heroID, by: damage, tint: .pain)
         guard !isTimed, hero.isStanding else { return }
         if let lasting = action.lasting { hero.suffer(lasting) }
@@ -101,6 +107,7 @@ extension Battle {
             let amount = self[id].stats.health * action.healing * (isTimed ? 1.25 : 1)
             self[id].heal(amount)
             show(.number("+\(Int(amount))", .healing), at: spot)
+            cues.append(.heal)
         }
         if let lasting = action.lasting { self[id].suffer(lasting) }
         if let friend = action.summons {
@@ -132,6 +139,7 @@ extension Battle {
         }
         self[id].health = 0
         self[id].fellAt = clock
+        cues.append(.fall)
         show(.puff, at: self[id].home)
         show(.sparks(enemy.color), at: self[id].home)
         defeated[enemy.id, default: 0] += 1
@@ -167,12 +175,14 @@ extension Battle {
             return
         }
         hero.fellAt = clock
+        cues.append(.fainted)
         shake(0.8)
         change(to: .lost)
     }
 
     private mutating func showHit(of action: Action, on target: Fighter, isStrong: Bool) {
         let spot = target.home
+        if let cue = action.landingCue { cues.append(cue) }
         switch action.style {
         case .slash, .knives: show(.slash(isMirrored: Bool.random(using: &dice)), at: spot)
         case .smash: show(.ring(radius: 14), at: spot)
@@ -190,6 +200,35 @@ extension Battle {
         if isStrong {
             freeze(for: 0.05)
             shake(0.2)
+        }
+    }
+}
+
+private extension Action {
+    var landingCue: Cue? {
+        switch style {
+        case .slash: return .slash
+        case .smash: return .smash
+        case .spell(.fire), .meteor: return .fire
+        case .spell(.ice): return .ice
+        case .spell(.lightning): return .bolt
+        case .spell(nil): return .charge
+        case .hurl: return .hurl
+        case .knives: return .knife
+        case .shoot: return .shot
+        case .quake: return .quake
+        case .gather: return nil
+        }
+    }
+}
+
+extension Action {
+    /// Before anything lands. Never at the same distance from the hit, so it doesn't give the moment away.
+    var openingCue: Cue? {
+        switch style {
+        case .gather: return healing > 0 ? nil : .charge
+        case .shoot: return .hammer
+        default: return nil
         }
     }
 }

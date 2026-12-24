@@ -83,8 +83,8 @@ final class QuestPictureView: MovingPictureView {
         static let keys: [UInt16: Controls.Key] = [
             13: .up, 126: .up, 1: .down, 125: .down, 0: .left, 123: .left, 2: .right, 124: .right,
             38: .shoot, 15: .reload, 49: .sword, 3: .fireball, 14: .lightning,
-            // Return, Enter, Escape, Delete, I, and C, for the turn-based game.
-            36: .confirm, 76: .confirm, 53: .back, 51: .back, 34: .bag, 8: .swap,
+            // Return, Enter, Escape, Delete, I, C, and N, for the turn-based game.
+            36: .confirm, 76: .confirm, 53: .back, 51: .back, 34: .bag, 8: .swap, 45: .notebook,
         ]
     }
 

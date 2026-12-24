@@ -4,6 +4,8 @@ public struct RoomOptions: Equatable, Sendable {
     public var showsCode = true
     /// This agent's blob gets an arrow above it.
     public var highlighted: AgentID?
+    /// What the story has left in the window.
+    public var beacon = Beacon.none
 
     public init() {}
 }
@@ -39,6 +41,7 @@ extension World {
             Speech(blob: blob, activity: activity(of: blob), clock: clock, palette: palette)
                 .paint(showsName: options.showsNames, isHighlighted: blob.id == options.highlighted, with: &brush)
         }
+        options.beacon.paint(clock: clock, sinceSomebodyFinished: clock - lastFinishAt, with: &brush)
         return PictureFrame(backdrop: room, backdropName: "room" + options.lighting.rawValue, offset: Position(x: 0, y: 0), zoom: 1, front: brush.picture)
     }
 

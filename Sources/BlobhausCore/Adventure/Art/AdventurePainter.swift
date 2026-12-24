@@ -3,9 +3,18 @@ import Foundation
 extension Adventure {
     /// `notice` is a line from home, such as "Mochi needs you".
     public func painted(_ lighting: Lighting = .night, notice: String? = nil) -> PictureFrame {
+        // The story happens at night, even when the workroom is bright.
+        let lighting = screen == .scene || screen == .title ? .night : lighting
         let tone = Tone.of(lighting)
         var scene = Scene(tone: tone)
         switch screen {
+        case .title: if let titleMenu { TitleScreen(menu: titleMenu, heroClass: journey.heroClass, ending: journey.ending, clock: clock).paint(on: &scene) }
+        case .stories: if let storyMenu { StoriesScreen(shelf: shelf, menu: storyMenu, toErase: storyToErase, clock: clock).paint(on: &scene) }
+        case .settings: if let settingsMenu { SettingsScreen(menu: settingsMenu, clock: clock).paint(on: &scene) }
+        case .notebook: if let notebookMenu { NotebookScreen(menu: notebookMenu, journey: journey, clock: clock).paint(on: &scene) }
+        case .letters: LettersScreen(letters: journey.letters, sparks: journey.sparks, clock: clock).paint(on: &scene)
+        case .scene: if let projector { StoryPainter(projector: projector, heroClass: journey.heroClass).paint(on: &scene) }
+        case .vault: if let lockGame { VaultScreen(game: lockGame, sparks: journey.sparks).paint(on: &scene) }
         case .choosingClass: ClassScreen(menu: classMenu, clock: clock).paint(on: &scene)
         case .map: paintMap(on: &scene, lighting)
         case .camp: paintCamp(on: &scene, lighting)
@@ -17,6 +26,7 @@ extension Adventure {
         var front = scene.world.picture
         var display = scene.display
         if let notice { PanelArt(clock: clock).notice(notice, y: 5, tone.fire, with: &display) }
+        if clock - savedAt < 1.4, screen != .scene { display.write("saved", left: 143, y: 4.2, tone.gray(0.7), opacity: min(1, 1.4 - (clock - savedAt))) }
         if let wipe { paintWipe(wipe, with: &display) }
         display.picture.marks.forEach { front.add($0) }
         return PictureFrame(backdrop: scene.backdrop, backdropName: scene.backdropName, offset: scene.offset, zoom: scene.zoom, front: front)
@@ -63,7 +73,8 @@ extension Adventure {
         case .fights: about = "\(stage.id)   Level \(stage.level)" + (stage.hasBoss ? "   BOSS" : "") + (journey.hasCleared(stage) ? "   done" : "")
         }
         panel.notice(about, y: 42.8, stage.hasBoss ? tone.danger : tone.gray(1), with: &scene.display)
-        panel.keys([("ARROWS", "walk"), ("SPACE", "enter"), ("I", "bag and skills"), ("C", "change class"), ("H", "go home")], with: &scene.display)
+        panel.keys([("ARROWS", "walk"), ("SPACE", "enter"), ("I", "bag and skills"), ("N", "notebook"), ("C", "change class"), ("ESC", "title"), ("H", "go home")], with: &scene.display)
+        if let news, clock - news.at < 3 { panel.notice(news.text, y: 6, tone.fire, with: &scene.display) }
     }
 
     private func paintHeader(on scene: inout Scene) {
@@ -72,6 +83,7 @@ extension Adventure {
         scene.display.write("Mochi the \(heroClass.name)", left: 3, y: 1.6, size: 1.4, tone.tint(HeroArt.color(of: heroClass)))
         GaugeArt(name: "Lv \(journey.level)", value: journey.progress, full: 1, color: Ink(0x7CF09A), width: 34, isBig: false, clock: clock, showsNumbers: false).paint(with: &scene.display, left: 36, y: 1.6)
         scene.display.write("$ \(gold)", left: 84, y: 1.6, size: 1.4, tone.fire)
+        scene.display.write("* \(journey.sparks)", left: 104, y: 1.6, size: 1.4, tone.ember)
         scene.display.write(difficulty.name.uppercased(), left: 138, y: 1.6, size: 1.2, difficulty == .hard ? tone.danger : tone.gray(0.6))
     }
 
@@ -84,12 +96,12 @@ extension Adventure {
         HeroArt(heroClass: journey.heroClass ?? .knight, position: Position(x: 21, y: 33), clock: clock).paint(with: &scene.world)
         paintHeader(on: &scene)
         let panel = PanelArt(clock: clock)
-        panel.box(left: 73, top: 7, right: 138, bottom: 35.5, with: &scene.display)
+        panel.box(left: 73, top: 7, right: 138, bottom: 38.5, with: &scene.display)
         scene.display.write("SHOP", left: 80, y: 9.6, size: 2, tone.fire)
         scene.display.write("$ \(gold)", left: 120, y: 9.6, size: 1.5, tone.fire)
         if let shopMenu {
             panel.paint(shopMenu, with: &scene.display)
-            scene.display.write(shopMenu.current?.hint ?? "", left: 78, y: 33.6, tone.gray(0.75))
+            scene.display.write(shopMenu.current?.hint ?? "", left: 76, y: 36.6, size: 0.72, tone.gray(0.75))
         }
         panel.keys([("ARROWS", "pick"), ("SPACE", "buy"), ("ESC", "back to the map")], with: &scene.display)
     }
@@ -143,6 +155,9 @@ extension Adventure {
         } else if let news, clock - news.at < 2.4 {
             panel.notice(news.text, y: 6, tone.fire, with: &scene.display)
         }
+        if let musing, field.clock > 2.2, field.clock < 7.5 {
+            scene.display.writeBold(musing, x: 75, y: 41.4, size: 1.15, tone.gray(0.9), opacity: min(1, min(field.clock - 2.2, 7.5 - field.clock) * 2))
+        }
         panel.keys([("ARROWS", "walk"), ("I", "bag and skills"), ("ESC", "back to the map"), ("H", "go home")], with: &scene.display)
     }
 
@@ -176,7 +191,7 @@ extension Adventure {
             art.paint(with: &scene.display)
         }
         let panel = PanelArt(clock: clock)
-        panel.title("You did it", "Both worlds are safe. Everything stays open, and there are two more classes to try.", y: 9, tone.fire, age: age, with: &scene.display)
+        panel.title("Keep a light on", "The road stays open, and there are two more coats by the door.", y: 9, tone.fire, age: age, with: &scene.display)
         if age > 1.5 { panel.keys([("SPACE", "back to the map")], with: &scene.display) }
     }
 

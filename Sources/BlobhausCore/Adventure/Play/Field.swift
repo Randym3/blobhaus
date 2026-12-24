@@ -23,9 +23,18 @@ struct Field: Sendable {
         var isOpen: Bool
     }
 
+    /// The second chest, with a lock.
+    struct LockedChest: Sendable {
+        let position: Position
+        var isOpen: Bool
+        /// You have to step back before it asks again.
+        var isWaiting = true
+    }
+
     enum Event: Equatable, Sendable {
         case met(Group.ID)
         case opened(Item)
+        case touchedLock
         case reachedFlag
     }
 
@@ -40,6 +49,7 @@ struct Field: Sendable {
     let covers: [Cover]
     private(set) var groups: [Group]
     private(set) var chest: Chest?
+    private(set) var lockedChest: LockedChest?
     private(set) var position = Position(x: 18, y: 28)
     private(set) var velocity = Velocity.still
     private(set) var facing = Heading.right
@@ -52,7 +62,7 @@ struct Field: Sendable {
     private(set) var foundAt = -10.0
     private var dice: Dice
 
-    init(stage: Stage, chestIsOpen: Bool, seed: UInt64) {
+    init(stage: Stage, chestIsOpen: Bool, lockIsOpen: Bool = false, seed: UInt64) {
         self.stage = stage
         dice = Dice(seed: seed)
         covers = stage.place.covers
@@ -67,6 +77,7 @@ struct Field: Sendable {
             return Group(id: index, members: members, home: spot, position: spot)
         }
         chest = stage.treasure.map { Chest(item: $0, position: solid.pushOut(Position(x: 88, y: 17), radius: 5), isOpen: chestIsOpen) }
+        lockedChest = stage.vault.map { LockedChest(position: solid.pushOut($0.position, radius: 6), isOpen: lockIsOpen) }
     }
 
     var isSafe: Bool { clock < safeUntil }
@@ -77,6 +88,8 @@ struct Field: Sendable {
         safeUntil = clock + Self.safeTimeAfterWinning
         if groups.isEmpty { clearedAt = clock }
     }
+
+    mutating func openLock() { lockedChest?.isOpen = true }
 
     mutating func runAway() { safeUntil = clock + Self.safeTimeAfterRunning }
 
@@ -92,6 +105,16 @@ struct Field: Sendable {
             self.chest?.isOpen = true
             foundAt = clock
             return .opened(chest.item)
+        }
+        if let lockedChest, !lockedChest.isOpen {
+            let distance = lockedChest.position.distance(to: position)
+            if lockedChest.isWaiting, distance < 9 {
+                self.lockedChest?.isWaiting = false
+                // Nobody sneaks up on you while you have your head in a chest.
+                safeUntil = max(safeUntil, clock + Self.safeTimeAfterWinning)
+                return .touchedLock
+            }
+            if distance > 13 { self.lockedChest?.isWaiting = true }
         }
         if isCleared, position.distance(to: Self.flag) < 9 { return .reachedFlag }
         guard !isSafe, let met = groups.first(where: { $0.position.distance(to: position) < $0.reach }) else { return nil }

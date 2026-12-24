@@ -10,8 +10,11 @@ public struct Wallet: Codable, Equatable, Sendable {
     public private(set) var levels: [Upgrade: Int] = [:]
     public private(set) var defeated: [Enemy.ID: Int] = [:]
     public private(set) var passes: [ModelTier: Int] = [:]
-    /// How far the turn-based game is. Missing in games saved before there was one.
+    /// The open story of the turn-based game. Missing in games saved before there was one.
     public private(set) var journey: Journey?
+    /// All stories. Missing in games saved when there was only one.
+    private var shelf: Bookshelf?
+    private var gameSettings: GameSettings?
     private var today = Today(date: .distantPast)
 
     private struct Today: Codable, Equatable {
@@ -32,10 +35,23 @@ public struct Wallet: Codable, Equatable, Sendable {
     }
 
     /// The turn-based game spends and earns as it goes, so it says what is in the purse now.
-    public mutating func keep(_ journey: Journey, gold: Int, defeated: [Enemy.ID: Int]) {
-        self.journey = journey
+    public mutating func keep(_ stories: Bookshelf, gold: Int, defeated: [Enemy.ID: Int]) {
+        self.stories = stories
         self.gold = gold
         self.defeated.merge(defeated, uniquingKeysWith: +)
+    }
+
+    public var stories: Bookshelf {
+        get { shelf ?? Bookshelf(journey: journey) }
+        set {
+            shelf = newValue
+            journey = newValue.journey
+        }
+    }
+
+    public var settings: GameSettings {
+        get { gameSettings ?? GameSettings() }
+        set { gameSettings = newValue }
     }
 
     public func canBuy(_ upgrade: Upgrade) -> Bool {

@@ -14,6 +14,7 @@ final class Arcade: ObservableObject {
     private(set) var mode = GameMode.turns
     private var quest = Quest()
     private var adventure = Adventure()
+    private let sounds = SoundBoard()
     private var lastTick = Date()
     private let file: URL
 
@@ -30,7 +31,9 @@ final class Arcade: ObservableObject {
         let chosen = UserDefaults.standard.string(forKey: Preference.difficulty).flatMap(Difficulty.init(rawValue:)) ?? .hard
         mode = UserDefaults.standard.string(forKey: Preference.gameMode).flatMap(GameMode.init(rawValue:)) ?? .turns
         switch mode {
-        case .turns: adventure = Adventure(journey: wallet.journey ?? Journey(), gold: wallet.gold, difficulty: chosen, seed: .random(in: 0...UInt64.max))
+        case .turns:
+            adventure = Adventure(stories: wallet.stories, settings: wallet.settings, gold: wallet.gold, difficulty: chosen, seed: .random(in: 0...UInt64.max))
+            sounds.load()
         case .action: quest = Quest(gear: wallet.gear, difficulty: chosen, seed: .random(in: 0...UInt64.max))
         }
         lastTick = Date()
@@ -40,6 +43,7 @@ final class Arcade: ObservableObject {
     func goHome() {
         guard isOutside else { return }
         isOutside = false
+        sounds.rest()
         switch mode {
         case .turns: saveAdventure()
         case .action: change { $0.bank(quest.finalHaul) }
@@ -54,6 +58,8 @@ final class Arcade: ObservableObject {
         case .turns:
             if !isPaused { adventure.advance(by: step, controls: controls) }
             if adventure.needsSaving { saveAdventure() }
+            let cues = adventure.takeCues()
+            if isPaused { sounds.rest() } else { sounds.play(cues, over: adventure.track, settings: adventure.settings) }
         case .action:
             if !isPaused { quest.advance(by: step, controls: controls) }
             if quest.isOver { goHome() }
@@ -66,9 +72,23 @@ final class Arcade: ObservableObject {
 
     /// The turn-based game saves after every fight and purchase, so a crash never costs more than one fight.
     private func saveAdventure() {
-        change { $0.keep(adventure.journey, gold: adventure.gold, defeated: adventure.defeated) }
+        change {
+            $0.keep(adventure.stories, gold: adventure.gold, defeated: adventure.defeated)
+            $0.settings = adventure.settings
+        }
         adventure.markSaved()
     }
+
+    /// An agent finished something. The hero hears about it, on the road or at home.
+    func deliver(_ letter: Letter) {
+        if isOutside, mode == .turns { return adventure.receive(letter) }
+        // Nobody writes to somebody who never left.
+        guard wallet.stories.journey != nil else { return }
+        change { $0.stories.receive(letter) }
+    }
+
+    /// What the story has left in the window of the workroom.
+    var beacon: Beacon { wallet.stories.journey?.beacon ?? .none }
 
     // MARK: Shop
 

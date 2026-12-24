@@ -67,9 +67,30 @@ Pick a class, walk the map, and fight in turns. There are two worlds with seven 
 | Escape | Back |
 | I | Your bag, your gear, and your skills |
 | C | Change class, on the map |
+| N | The notebook, on the map |
 | H | Go home |
 
 If you faint, you go back to the map without half of the gold from that stage, and keep your experience. The game saves after every fight and purchase. On hard, enemies hit much harder and the moment to block is shorter. The numbers are in `FoeBook.swift`, `HeroClass.swift`, `Skill.swift`, `Stage.swift`, and `Difficulty.swift`.
+
+The game has its own title screen, with three saved stories, a notebook, and settings.
+
+**The Crooked Light.** Everyone in the workroom gets a slip of paper with their work on it. Mochi's is blank. Then a light blinks on a mountain, long, long, long, short, and Mochi goes to ask it what it means. The story is told in 21 short scenes between the stops, and in 12 notebook pages. One question at the end is yours to answer. Space goes on, Escape skips a scene, and N on the map opens the notebook, where you can watch every scene again.
+
+**Locked chests.** Every stage has one, next to the open chest:
+
+| Lock | How it opens |
+| --- | --- |
+| Three pins | Stop each one while it is in the light |
+| A blinking gem | Repeat what it blinks, with the left arrow for short and the right arrow for long |
+| No keyhole | Costs a spark |
+
+No mistake means half again as much gold. A mistake never locks you out. Four of the chests hold charms, which make you stronger for good.
+
+**Your agents are part of it.** Every time an agent finishes a job in the workroom, Mochi gets a letter from that blob and a spark. A light shows in the real workroom's window: far away while Mochi is on the road, and on the sill once Mochi is home.
+
+**Settings.** Music, sounds, how fast words appear, whether scenes go on by themselves, whether they show at all, and whether the screen shakes. They are saved with your stories in `~/.blobhaus`.
+
+**Sound.** All music and sounds are computed by `Tools/make_sounds.py`, from formulas and notes written down in `Tools/sounds`. Nothing is recorded or borrowed. The gunfights have no sound yet.
 
 ### Gunfights
 

@@ -84,7 +84,7 @@ final class AdventureTests: XCTestCase {
                 case .met(let id): field.beat(id)
                 case .opened: foundChest = true
                 case .reachedFlag: hasFlag = true
-                case nil: break
+                case .touchedLock, nil: break
                 }
             }
             XCTAssertTrue(hasFlag && foundChest, stage.id)
@@ -170,7 +170,7 @@ final class AdventureTests: XCTestCase {
         wallet = try JSONDecoder().decode(Wallet.self, from: JSONSerialization.data(withJSONObject: saved))
         XCTAssertNil(wallet.journey)
 
-        wallet.keep(Journey(heroClass: .rogue, level: 7, stops: 4), gold: 55, defeated: [.bug: 2])
+        wallet.keep(Bookshelf(journey: Journey(heroClass: .rogue, level: 7, stops: 4)), gold: 55, defeated: [.bug: 2])
         let copy = try JSONDecoder().decode(Wallet.self, from: JSONEncoder().encode(wallet))
         XCTAssertEqual(copy, wallet)
         XCTAssertEqual(copy.journey?.level, 7)

@@ -78,6 +78,7 @@ extension Battle {
     }
 
     private mutating func choose(_ press: Press, underneath: Position?) {
+        if press.movesCursor { cues.append(.move) }
         if aiming != nil { return aim(press, underneath: underneath) }
         if press == .back, menus.count > 1 {
             menus.removeLast()
@@ -89,6 +90,7 @@ extension Battle {
         }
         guard let order = menus[menus.count - 1].hear(press) else { return }
         lastCommand = menus[0].cursor
+        cues.append(.pick)
         switch order {
         case .openSkills: openSkills()
         case .openItems: openItems()
@@ -121,7 +123,7 @@ extension Battle {
             guard let underneath, let foe = foe(near: underneath) else { return }
             carryOut(aiming.order, on: foe)
         case .back: self.aiming = nil
-        case .bag, .swap: break
+        case .bag, .swap, .notebook: break
         }
     }
 
@@ -148,11 +150,13 @@ extension Battle {
             hero.gain(energy: 16)
             hero.gain(mana: hero.stats.mana * 0.08)
             show(.sparkle, at: hero.home)
+            cues.append(.charge)
             endTurn(of: Battle.heroID)
         case .run:
             let succeeds = Double.random(in: 0..<1, using: &dice) < chanceToRun
             turnsSpentRunning += 1
             show(.dust, at: hero.home)
+            cues.append(.away)
             change(to: .running(succeeds: succeeds))
         case .openSkills, .openItems: break
         }
@@ -179,6 +183,7 @@ extension Battle {
         case .bomb: perform(Action(name: item.name, style: .spell(.fire), reach: .everyone, power: bombPower), by: Battle.heroID, on: Battle.heroID)
         case .smokeBall:
             show(.puff, at: hero.home)
+            cues.append(.away)
             change(to: .running(succeeds: true))
         case .spareHeart: endTurn(of: Battle.heroID)
         }

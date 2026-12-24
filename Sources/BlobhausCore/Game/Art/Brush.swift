@@ -24,6 +24,9 @@ struct Brush {
         self.colorfulness = usual
     }
 
+    /// Puts something on top that is painted already.
+    mutating func add(_ mark: Picture.Mark) { picture.add(mark) }
+
     /// Puts everything from another brush on top.
     mutating func add(_ other: Brush) { other.picture.marks.forEach { picture.add($0) } }
 

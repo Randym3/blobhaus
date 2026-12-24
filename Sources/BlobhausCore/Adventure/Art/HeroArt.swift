@@ -1,6 +1,6 @@
 import Foundation
 
-/// The hero in one of its three outfits.
+/// The hero in one of its three outfits, or without any, the way the story begins.
 struct HeroArt {
     enum Pose: Equatable {
         case standing
@@ -12,9 +12,12 @@ struct HeroArt {
         case guarding
         case cheering
         case fainted
+        /// On the ground, with nothing in its hands.
+        case sitting
     }
 
-    let heroClass: HeroClass
+    /// Nil before Mochi has picked a coat.
+    let heroClass: HeroClass?
     let position: Position
     var up = 0.0
     var velocity = Velocity.still
@@ -25,8 +28,9 @@ struct HeroArt {
     var isHurt = false
     var size = 1.0
 
-    static func color(of heroClass: HeroClass) -> Ink {
+    static func color(of heroClass: HeroClass?) -> Ink {
         switch heroClass {
+        case nil: return Persona.cast[0].color
         case .knight: return Ink(0xFFB03A)
         case .mage: return Ink(0xB79CFF)
         case .rogue: return Ink(0x3FE0C5)
@@ -52,7 +56,7 @@ struct HeroArt {
             }
         }
         part { figure in
-            if !isWalkingAway { paintScarf(color, on: &figure) }
+            if !isWalkingAway, heroClass != nil { paintScarf(color, on: &figure) }
             if isWalkingAway || heroClass == .rogue { paintGear(color, isBehind: true, on: &figure) }
         }
         part { figure in
@@ -61,7 +65,7 @@ struct HeroArt {
             ball.paintEyes(on: &figure, color: Ink(0xFBFBFF), isClosed: isBlinking || pose == .cheering)
         }
         part { figure in
-            if isWalkingAway { paintScarf(color, on: &figure) } else { paintGear(color, isBehind: false, on: &figure) }
+            if isWalkingAway, heroClass != nil { paintScarf(color, on: &figure) } else { paintGear(color, isBehind: false, on: &figure) }
         }
     }
 
@@ -73,6 +77,7 @@ struct HeroArt {
         case .striking(let share): stretch += 0.14 * (1 - share)
         case .guarding: stretch -= 0.12
         case .fainted: stretch = 0.6
+        case .sitting: stretch -= 0.2
         case .cheering: stretch += 0.1 * sin(clock * 12)
         case .standing, .casting: break
         }
@@ -112,7 +117,7 @@ struct HeroArt {
     // MARK: Weapons
 
     private func paintGear(_ color: Ink, isBehind: Bool, on figure: inout Figure) {
-        guard pose != .fainted else { return }
+        guard pose != .fainted, pose != .sitting, let heroClass else { return }
         let middle = 5.6
         switch heroClass {
         case .knight:
@@ -140,7 +145,7 @@ struct HeroArt {
         case .striking(let share): return -0.75 + 1.8 * share * share
         case .guarding: return 1.6
         case .cheering: return 1.45 + 0.2 * sin(clock * 12)
-        case .fainted: return -0.4
+        case .fainted, .sitting: return -0.4
         }
     }
 
@@ -187,7 +192,7 @@ struct HeroArt {
             glow = 0.9 * (1 - share) + 0.3
         case .cheering: lift = 3
         case .guarding: tilt = -0.25
-        case .standing, .fainted: break
+        case .standing, .fainted, .sitting: break
         }
         let foot = (x: side * 7, up: middle - 5 + lift), length = 12.5
         func at(_ along: Double, _ off: Double = 0) -> (Double, Double) {

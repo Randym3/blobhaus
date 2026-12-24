@@ -4,7 +4,7 @@ public struct Controls: Equatable, Sendable {
         case up, down, left, right
         case shoot, reload, sword, fireball, lightning, dash
         /// Only the turn-based game uses these.
-        case confirm, click, back, bag, swap
+        case confirm, click, back, bag, swap, notebook
     }
 
     public private(set) var held: Set<Key> = []

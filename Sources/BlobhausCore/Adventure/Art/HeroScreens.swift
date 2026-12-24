@@ -101,7 +101,7 @@ struct BagScreen {
     }
 }
 
-private extension String {
+extension String {
     /// Breaks between words.
     func wrapped(to width: Int) -> [String] {
         split(separator: " ").reduce(into: [""]) { lines, word in

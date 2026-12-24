@@ -12,11 +12,15 @@ public struct AdventurePilot: Sendable {
     /// Tries to run from the first fight, to show how that works.
     private let isShy: Bool
 
-    public init(heroClass: HeroClass = .knight, timing: Double = 0.6, hesitation: Double = 0.3, isShy: Bool = false) {
+    /// Lets every line of a scene stand for this long, for the video.
+    private let readingTime: Double
+
+    public init(heroClass: HeroClass = .knight, timing: Double = 0.6, hesitation: Double = 0.3, isShy: Bool = false, readingTime: Double = 0) {
         self.heroClass = heroClass
         self.timing = timing
         self.hesitation = hesitation
         self.isShy = isShy
+        self.readingTime = readingTime
         nextPressAt = hesitation * 5
     }
 
@@ -24,16 +28,24 @@ public struct AdventurePilot: Sendable {
         var controls = Controls()
         guard adventure.wipe == nil else { return controls }
         if adventure.screen == .field, let field = adventure.field {
-            walk(in: field, &controls)
+            walk(in: field, sparks: adventure.journey.sparks, &controls)
             return controls
         }
         if adventure.screen == .battle, let battle = adventure.battle, case .acting(let performance) = battle.phase {
             time(performance, in: battle, &controls)
             return controls
         }
+        if adventure.screen == .vault, let game = adventure.lockGame, let key = pick(game, sparks: adventure.journey.sparks) {
+            controls.press(key)
+            return controls
+        }
+        if adventure.screen == .scene, let projector = adventure.projector, !hasRead(projector) { return controls }
         guard adventure.clock >= nextPressAt else { return controls }
         let key: Controls.Key?
         switch adventure.screen {
+        case .title, .scene: key = .confirm
+        case .stories, .settings, .notebook, .letters: key = .back
+        case .vault: key = adventure.lockGame?.isEmpty == true ? .confirm : nil
         case .choosingClass: key = step(in: adventure.classMenu, to: heroClass)
         case .map: key = travel(adventure)
         case .camp: key = adventure.shopMenu.flatMap { step(in: $0, to: purchase(adventure)) }
@@ -54,6 +66,30 @@ public struct AdventurePilot: Sendable {
         guard let goal = menu.rows.firstIndex(where: { $0.choice == choice }), goal != menu.cursor else { return .confirm }
         if goal / menu.columns != menu.cursor / menu.columns { return goal > menu.cursor ? .down : .up }
         return goal > menu.cursor ? .right : .left
+    }
+
+    // MARK: The story
+
+    private func hasRead(_ projector: Projector) -> Bool {
+        guard readingTime > 0, projector.question == nil else { return true }
+        guard projector.line != nil else { return false }
+        return projector.isTyped && projector.clock - projector.lineBeganAt > readingTime
+    }
+
+    /// Opens every lock at the first try, except those it can't pay for.
+    private func pick(_ game: LockGame, sparks: Int) -> Controls.Key? {
+        guard game.phase == .locked else { return nil }
+        switch game.vault.lock {
+        case .pins:
+            guard game.pinsSet < LockGame.Limit.pins, game.clock - game.pinSetAt > 0.3, game.clock > 0.6 else { return nil }
+            return abs(game.pinHeight - game.notches[game.pinsSet]) < game.notchWidth * 0.2 ? .confirm : nil
+        case .echo:
+            guard game.isListening, game.heard.count < game.pattern.count, game.clock - game.pressedAt > 0.4 else { return nil }
+            return game.pattern[game.heard.count] ? .right : .left
+        case .spark:
+            guard game.sparkSpentAt == nil, game.clock > 1 else { return nil }
+            return sparks > 0 ? .confirm : .back
+        }
     }
 
     // MARK: On the road
@@ -87,10 +123,12 @@ public struct AdventurePilot: Sendable {
         return adventure.gold >= wish.price ? wish.choice : .leave
     }
 
-    private func walk(in field: Field, _ controls: inout Controls) {
+    private func walk(in field: Field, sparks: Int, _ controls: inout Controls) {
         let chest = field.chest.flatMap { $0.isOpen ? nil : $0.position }
+        let canPay = field.stage.vault?.lock != .spark || sparks > 0
+        let lock = field.lockedChest.flatMap { $0.isOpen || !canPay ? nil : $0.position }
         let group = field.groups.first
-        let goal = chest ?? group?.position ?? Field.flag
+        let goal = lock ?? chest ?? group?.position ?? Field.flag
         let heading = field.covers.way(to: goal, from: field.position, radius: Hero.radius)
         if heading.x > 0.38 { controls.press(.right) }
         if heading.x < -0.38 { controls.press(.left) }
