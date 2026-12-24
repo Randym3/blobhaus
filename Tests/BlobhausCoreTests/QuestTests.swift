@@ -138,6 +138,16 @@ final class QuestTests: XCTestCase {
         XCTAssertLessThan(quest.hero.aim.y, -0.5)
     }
 
+    func testCalmColorsKeepTheirBrightness() {
+        let red = Ink(0xFF3B3B)
+        XCTAssertEqual(red.calmed(to: 1), red)
+        let gray = red.calmed(to: 0)
+        XCTAssertEqual(gray.red, gray.green)
+        XCTAssertEqual(gray.red, gray.blue)
+        XCTAssertGreaterThan(Calm.alarms, Calm.things)
+        XCTAssertGreaterThan(Calm.things, Calm.places)
+    }
+
     func testTheScreenNeverExplainsTheJoke() {
         let secrets = Enemy.all.map(\.name) + Place.allCases.map(\.name) + ["hacker"]
         _ = play(gear: fullGear(level: 5), on: .easy, seed: 2, minutes: 2) { quest in

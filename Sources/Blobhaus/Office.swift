@@ -28,6 +28,7 @@ final class Office: ObservableObject {
     private var world = World(seed: .random(in: 0...UInt64.max))
     private var demo: DemoShift?
     private var lastTick = Date()
+    private var nextMailCheck = Date()
     private let house = House()
     private let mailbox: Mailbox
 
@@ -52,7 +53,7 @@ final class Office: ObservableObject {
         let now = Date()
         let step = min(now.timeIntervalSince(lastTick), Self.longestStep)
         lastTick = now
-        for event in mailbox.collect().compactMap({ board.screen($0) }) { world.hear(event) }
+        collectMail(now: now)
         for event in demo?.advance(by: step) ?? [] { world.hear(event) }
         if demo?.isOver == true { demo = nil }
         world.advance(by: step)
@@ -64,6 +65,13 @@ final class Office: ObservableObject {
     /// What to shout into the game when an agent waits for an answer.
     var callForYou: String? {
         crew.agents(.needsYou).first.map { "\($0.persona.name) needs you. Press H to go home." }
+    }
+
+    /// Looking into the folder takes longer than drawing some frames, so not every frame does it.
+    private func collectMail(now: Date) {
+        guard now >= nextMailCheck else { return }
+        nextMailCheck = now.addingTimeInterval(0.2)
+        for event in mailbox.collect().compactMap({ board.screen($0) }) { world.hear(event) }
     }
 
     private func updateSidebar(now: Date) {

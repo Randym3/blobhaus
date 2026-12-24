@@ -49,6 +49,7 @@ struct MapArt {
 
     private static func paintedBackdrop(_ lighting: Lighting) -> Picture {
         var brush = Brush(columns: Camera.columns, rows: Camera.rows, tone: .of(lighting))
+        brush.colorfulness = Calm.places
         var dice = Dice(seed: 12)
         let isNight = lighting == .night, sea = isNight ? Ink(0x10305A) : Ink(0x5FAEDC)
         brush.box(left: 0, top: 0, right: Camera.columns, bottom: Camera.rows, .down(sea.shaded(isNight ? 0.45 : 0), sea.lit(isNight ? 0.02 : 0.2)))

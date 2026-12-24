@@ -8,6 +8,7 @@ struct RoomArt {
 
     private static func painted(_ lighting: Lighting) -> Picture {
         var brush = Brush(columns: Double(FloorPlan.columns), rows: Double(FloorPlan.rows), tone: .of(lighting))
+        brush.colorfulness = Calm.places
         RoomArt(palette: .of(lighting), isNight: lighting == .night).paint(with: &brush)
         return brush.picture
     }

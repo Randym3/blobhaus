@@ -21,13 +21,16 @@ extension World {
         }
         layers += blobs.map { blob in
             let art = BlobArt(persona: blob.persona, position: blob.position, facesLeft: blob.facesLeft, pose: pose(of: blob), clock: clock, palette: palette)
-            return Layer(baseRow: blob.position.y) { art.paint(with: &$0) }
+            return Layer(baseRow: blob.position.y) { $0.with(colorfulness: Calm.blobs, art.paint) }
         }
         layers += roaches.map { roach in
-            Layer(baseRow: roach.position.y) { RoachArt(roach: roach, clock: clock, palette: palette).paint(with: &$0) }
+            Layer(baseRow: roach.position.y) { $0.with(colorfulness: Calm.things, RoachArt(roach: roach, clock: clock, palette: palette).paint) }
         }
+        // Furniture that is painted again has to match the backdrop.
+        brush.colorfulness = Calm.places
         for layer in layers.sorted(by: { $0.baseRow < $1.baseRow }) { layer.paint(&brush) }
 
+        brush.colorfulness = Calm.blobs
         for (index, desk) in FloorPlan.desks.enumerated() {
             guard options.showsCode, let typist = typist(at: index), activity(of: typist)?.isTyping == true else { continue }
             CodeSprinkles.paint(above: desk, color: palette.name(typist.persona), clock: clock, with: &brush)

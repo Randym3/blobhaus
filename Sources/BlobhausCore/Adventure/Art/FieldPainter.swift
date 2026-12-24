@@ -8,10 +8,11 @@ struct FieldPainter {
     private var clock: Double { field.clock }
 
     func paint(with brush: inout Brush, scenery: Scenery) {
-        scenery.paintMovingParts(with: &brush, clock: clock, passers: [field.position] + field.groups.map(\.position))
+        let passers = [field.position] + field.groups.map(\.position)
+        brush.with(colorfulness: Calm.places) { scenery.paintMovingParts(with: &$0, clock: clock, passers: passers) }
         // Back to front.
         var figures: [(row: Double, paint: (inout Brush) -> Void)] = field.covers.map { cover in
-            (cover.position.y, { CoverArt(cover: cover, clock: clock).paint(with: &$0) })
+            (cover.position.y, { $0.with(colorfulness: Calm.places, CoverArt(cover: cover, clock: clock).paint) })
         }
         figures += field.groups.map { group in (group.position.y, { paint(group, with: &$0) }) }
         if let chest = field.chest { figures.append((chest.position.y, { paint(chest, with: &$0) })) }

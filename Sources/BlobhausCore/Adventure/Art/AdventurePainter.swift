@@ -78,7 +78,7 @@ extension Adventure {
     private func paintCamp(on scene: inout Scene, _ lighting: Lighting) {
         let place = Stage.all[walk.to].place, scenery = Scenery.of(place, lighting), tone = scene.tone
         scene.look(at: scenery.backdrop, named: scenery.name, offset: Position(x: 0, y: -4), zoom: Camera.zoom)
-        scenery.paintMovingParts(with: &scene.world, clock: clock, passers: [])
+        scene.world.with(colorfulness: Calm.places) { scenery.paintMovingParts(with: &$0, clock: clock, passers: []) }
         paintTent(with: &scene.world)
         paintFire(at: Position(x: 38, y: 32), with: &scene.world)
         HeroArt(heroClass: journey.heroClass ?? .knight, position: Position(x: 21, y: 33), clock: clock).paint(with: &scene.world)

@@ -40,7 +40,9 @@ struct FurnitureArt {
         brush.glow(x: left + 14.1, y: top + 2.7, radius: 13, codeColor, 0.42)
         // Named after the color, because all desks look the same.
         brush.stamp("busy desk \(codeColor)", left: left - 1, top: top - 1, right: left + 22, bottom: top + 9) { paintDesk(at: corner, codeColor: codeColor, with: &$0) }
-        brush.figure(at: deskFeet(corner)) { paintCode(codeColor, time: clock + left, on: &$0) }
+        brush.with(colorfulness: Calm.blobs) { brush in
+            brush.figure(at: deskFeet(corner)) { paintCode(codeColor, time: clock + left, on: &$0) }
+        }
     }
 
     private func deskFeet(_ corner: Cell) -> Position { Position(x: Double(corner.column) + 10.5, y: Double(corner.row) + 8) }

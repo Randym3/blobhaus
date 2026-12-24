@@ -168,7 +168,7 @@ A `PictureFrame` is a still backdrop, drawn once and kept, and a `Picture` of ev
 
 Hook reports contain what your agent is working on. They stay in a folder only you can read, and each is deleted as soon as it is read. While the app is closed, agents write no reports, only to the memory.
 
-To change the look, edit the drawings in `Sources/BlobhausCore/Art`. Every color of the dark room and the light one is in `Palette.swift`, and those of the world outside are in `Tone.swift`. To change names and blob colors, edit `Persona.swift`. To move furniture, edit `FloorPlan.swift`. The tests check that every seat can still be reached.
+To change the look, edit the drawings in `Sources/BlobhausCore/Art`. How colorful everything is, from places to health bars, is in `Calm.swift`. Every color of the dark room and the light one is in `Palette.swift`, and those of the world outside are in `Tone.swift`. To change names and blob colors, edit `Persona.swift`. To move furniture, edit `FloorPlan.swift`. The tests check that every seat can still be reached.
 
 The tests need the full Xcode app, or Linux with Swift, `libsqlite3-dev` and `zsh`.
 

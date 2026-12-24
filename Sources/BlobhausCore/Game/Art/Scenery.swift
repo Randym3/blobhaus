@@ -54,6 +54,7 @@ struct Scenery: Sendable {
         grass = [border.filter { $0.y < Self.horizon + 0.35 }, border.filter { $0.y >= Self.horizon + 0.35 }, tufts]
 
         var brush = Brush(columns: Self.width, rows: Self.depth, tone: .of(lighting))
+        brush.colorfulness = Calm.places
         let painter = BackdropPainter(place: place, land: land, isNight: lighting == .night, horizon: Self.horizon, width: Self.width, depth: Self.depth)
         painter.paint(with: &brush, &dice)
         backdrop = brush.picture

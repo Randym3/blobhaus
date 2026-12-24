@@ -19,6 +19,10 @@ struct GaugeArt {
 
     /// `y` is the middle line.
     func paint(with brush: inout Brush, left: Double, y: Double) {
+        brush.with(colorfulness: color == Self.health ? Calm.alarms : Calm.things) { paintBar(with: &$0, left: left, y: y) }
+    }
+
+    private func paintBar(with brush: inout Brush, left: Double, y: Double) {
         let tone = brush.tone, letterSize = isBig ? 1.4 : 1
         brush.writeBold(name, x: left + Double(name.count - 1) / 2 * letterSize, y: y, size: letterSize, tone.tint(color), on: tone.panel)
         let start = left + Double(name.count) * letterSize + 1.2, end = start + width, half = height / 2

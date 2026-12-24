@@ -5,11 +5,23 @@ struct Brush {
     private(set) var picture: Picture
     let tone: Tone
     let lens: Lens
+    /// See `Calm`.
+    var colorfulness = Calm.things
 
     init(columns: Double, rows: Double, tone: Tone, offset: Position = Position(x: 0, y: 0), zoom: Double = 1) {
         picture = Picture(columns: columns, rows: rows, background: tone.background)
         self.tone = tone
         lens = Lens(columns: columns, rows: rows, offset: offset, zoom: zoom)
+    }
+
+    private mutating func put(_ mark: Picture.Mark) { picture.add(mark.calmed(to: colorfulness)) }
+
+    /// Paints something with more or less color than the rest.
+    mutating func with(colorfulness: Double, _ paint: (inout Brush) -> Void) {
+        let usual = self.colorfulness
+        self.colorfulness = colorfulness
+        paint(&self)
+        self.colorfulness = usual
     }
 
     /// Puts everything from another brush on top.
@@ -39,7 +51,7 @@ struct Brush {
     mutating func letters(_ paint: (inout Strokes) -> Void) {
         var strokes = Strokes(tone: tone, lens: lens)
         paint(&strokes)
-        picture.add(.letters(strokes.letters))
+        put(.letters(strokes.letters))
     }
 
     /// Centered on `x`.
@@ -74,7 +86,7 @@ struct Brush {
         let outlines = shapes.map { Picture.Outline(points: $0.map(lens.onScreen), isSmooth: isSmooth) }
         let edges = Paint.Bounds(outlines)
         guard opacity > 0, lens.shows(edges) else { return }
-        picture.add(.shapes(outlines, paint.fill(within: edges, opacity: opacity, flash: nil)))
+        put(.shapes(outlines, paint.fill(within: edges, opacity: opacity, flash: nil)))
     }
 
     mutating func shape(_ points: [(Double, Double)], isSmooth: Bool = false, _ paint: Paint, opacity: Double = 1) {
@@ -92,7 +104,7 @@ struct Brush {
     mutating func lines(_ paths: [[Position]], isSmooth: Bool = false, isClosed: Bool = false, width: Double, _ color: Ink, opacity: Double = 1) {
         let outlines = paths.map { Picture.Outline(points: $0.map(lens.onScreen), isSmooth: isSmooth) }
         guard opacity > 0, !paths.isEmpty, lens.shows(Paint.Bounds(outlines)) else { return }
-        picture.add(.lines(outlines, width: width * lens.zoom, color: color, opacity: min(1, opacity), isClosed: isClosed))
+        put(.lines(outlines, width: width * lens.zoom, color: color, opacity: min(1, opacity), isClosed: isClosed))
     }
 
     mutating func line(_ points: [(Double, Double)], isSmooth: Bool = false, isClosed: Bool = false, width: Double, _ color: Ink, opacity: Double = 1) {
@@ -118,7 +130,7 @@ struct Brush {
     private mutating func light(x: Double, y: Double, radius: Double, squash: Double, _ color: Ink, _ strength: Double) {
         let middle = lens.onScreen(Position(x: x, y: y)), reach = radius * lens.zoom
         guard strength > 0.01, reach > 0, middle.x + reach > 0, middle.x - reach < lens.columns, middle.y + reach / 2 > 0, middle.y - reach / 2 < lens.rows else { return }
-        picture.add(.glow(middle: middle, radius: reach, squash: squash, color: color, strength: min(1, strength)))
+        put(.glow(middle: middle, radius: reach, squash: squash, color: color, strength: min(1, strength)))
     }
 
     // MARK: Parts that stay the same
@@ -128,8 +140,9 @@ struct Brush {
         let zoom = lens.zoom, corner = lens.onScreen(Position(x: left, y: top))
         guard corner.x < lens.columns, corner.y < lens.rows, corner.x + (right - left) * zoom > 0, corner.y + (bottom - top) * zoom > 0 else { return }
         var inside = Brush(columns: (right - left) * zoom, rows: (bottom - top) * zoom, tone: tone, offset: Position(x: -left * zoom, y: -top * zoom), zoom: zoom)
+        inside.colorfulness = colorfulness
         paint(&inside)
-        picture.add(.stamp(name: "\(name) \(tone.name)", corner: corner, inside.picture))
+        picture.add(.stamp(name: "\(name) \(tone.name) \(colorfulness)", corner: corner, inside.picture))
     }
 
     // MARK: Things that stand up
@@ -138,7 +151,7 @@ struct Brush {
     mutating func figure(at feet: Position, up: Double = 0, scale: Double = 1, _ paint: (inout Figure) -> Void) {
         var figure = Figure(feet: Position(x: feet.x, y: feet.y - up / 2), scale: scale, tone: tone, lens: lens)
         paint(&figure)
-        figure.marks.forEach { picture.add($0) }
+        figure.marks.forEach { put($0) }
     }
 }
 

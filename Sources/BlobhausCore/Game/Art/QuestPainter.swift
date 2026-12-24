@@ -8,13 +8,14 @@ extension Quest {
         let offset = camera.offset(at: clock)
         var brush = Brush(columns: Camera.columns, rows: Camera.rows, tone: tone, offset: offset, zoom: Camera.zoom)
 
-        scenery.paintMovingParts(with: &brush, clock: clock, passers: [hero.position] + foes.filter(\.isAwake).map(\.position))
+        let passers = [hero.position] + foes.filter(\.isAwake).map(\.position)
+        brush.with(colorfulness: Calm.places) { scenery.paintMovingParts(with: &$0, clock: clock, passers: passers) }
         for effect in effects where effect.isOnGround { paint(effect, with: &brush) }
         for drop in drops { paint(drop, with: &brush) }
 
         // Back to front, so whatever stands lower on screen covers what is behind it.
         var figures: [(row: Double, paint: (inout Brush) -> Void)] = covers.map { cover in
-            (cover.position.y, { CoverArt(cover: cover, clock: clock).paint(with: &$0) })
+            (cover.position.y, { $0.with(colorfulness: Calm.places, CoverArt(cover: cover, clock: clock).paint) })
         }
         figures += foes.map { foe in (foe.position.y, { paint(foe, with: &$0) }) }
         figures.append((hero.position.y, { paintHero(with: &$0) }))
@@ -118,10 +119,10 @@ extension Quest {
             art.paint(with: &brush, at: position)
         }
         if let rush = foe.rush, rush.isWindingUp(at: clock) {
-            paintLane(of: rush, radius: foe.radius(at: clock), from: position, with: &brush)
+            brush.with(colorfulness: Calm.alarms) { paintLane(of: rush, radius: foe.radius(at: clock), from: position, with: &$0) }
         }
         if foe.shield.isUp, arrival >= 1 { ShieldArt(foe: foe, clock: clock).paint(with: &brush, at: position) }
-        if !foe.enemy.isBoss && foe.health < foe.maxHealth { paintHealth(of: foe, at: position, with: &brush) }
+        if !foe.enemy.isBoss && foe.health < foe.maxHealth { brush.with(colorfulness: Calm.alarms) { paintHealth(of: foe, at: position, with: &$0) } }
     }
 
     private func paintHacker(_ foe: Foe, _ gunfight: Gunfight, at position: Position, arrival: Double, with brush: inout Brush) {
@@ -143,7 +144,10 @@ extension Quest {
             art.sinceShot = max(0, clock - next + 0.24)
         }
         art.paint(with: &brush)
-        if case .aiming(let start) = gunfight.phase { paintLaser(from: position, gunfight.aim, isLocked: clock - start > difficulty.aimTime - difficulty.lockTime, with: &brush) }
+        if case .aiming(let start) = gunfight.phase {
+            let isLocked = clock - start > difficulty.aimTime - difficulty.lockTime
+            brush.with(colorfulness: Calm.alarms) { paintLaser(from: position, gunfight.aim, isLocked: isLocked, with: &$0) }
+        }
     }
 
     /// A thin line that shows where the shot will go. It blinks when it is about to.

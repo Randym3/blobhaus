@@ -7,7 +7,7 @@ struct BattlePainter {
     private var clock: Double { battle.clock }
 
     func paint(with brush: inout Brush, scenery: Scenery) {
-        scenery.paintMovingParts(with: &brush, clock: clock, passers: [], lastRow: BattleDisplay.panelTop)
+        brush.with(colorfulness: Calm.places) { scenery.paintMovingParts(with: &$0, clock: clock, passers: [], lastRow: BattleDisplay.panelTop) }
         for effect in battle.effects where effect.isFlat { paint(effect, with: &brush) }
 
         let figures = battle.fighters.filter { $0.isStanding || $0.isHero }.map { ($0, battle.stance(of: $0)) }
@@ -125,7 +125,7 @@ struct BattlePainter {
     private func paintFlight(of performance: Performance, with brush: inout Brush) {
         guard let next = performance.next, let until = performance.untilNext(at: clock) else { return }
         let actor = battle[performance.actor]
-        if performance.action.style == .shoot { return paintAim(of: actor, with: &brush) }
+        if performance.action.style == .shoot { return brush.with(colorfulness: Calm.alarms) { paintAim(of: actor, with: &$0) } }
         guard until < performance.flight else { return }
         let share = 1 - until / performance.flight
         for id in next.targets {
