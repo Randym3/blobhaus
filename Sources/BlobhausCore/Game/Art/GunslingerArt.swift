@@ -40,10 +40,12 @@ struct GunslingerArt {
         let up = up + hop
         let ball = body(brush.tone)
         brush.shadow(x: position.x, y: position.y, up: up, halfWidth: ball.halfWidth)
+        brush.aura(x: position.x, y: position.y, up: up + ball.halfHeight, radius: 12 * arrival, look.rim)
         let isAimingAway = aim.y < -0.15
         if isAimingAway { paintRevolver(with: &brush, up: up) }
         let isBlinking = isAsleep || (clock + position.x * 0.01).truncatingRemainder(dividingBy: 3.7) < 0.11
         brush.figure(at: position, up: up) { figure in
+            figure.drawAsOutline(look.rim)
             if isHit { figure.flash = .white }
             if look.isEvil && !look.hasHat { paintHood(on: ball, with: &figure) }
             ball.paint(on: &figure)
@@ -115,6 +117,7 @@ struct GunslingerArt {
         }
         let steel = Ink(0xA9B4CC), wood = Ink(0x8A5A34)
         brush.figure(at: position, up: up) { figure in
+            figure.drawAsOutline(look.rim)
             figure.shape([at(-0.5, -0.4), at(0.7, -0.4), (hand.x + grip.x * 2.3 + along.x * 0.5, hand.up - grip.y * 2.3 - along.y * 0.5), (hand.x + grip.x * 2.4 - along.x * 0.8, hand.up - grip.y * 2.4 + along.y * 0.8)], .solid(wood), weight: 0.3)
             figure.shape([at(0.4, -0.15), at(5.4, -0.05), at(5.4, 0.85), at(0.4, 0.95)], .down(steel.lit(0.5), steel.shaded(0.35)), weight: 0.3)
             // The hammer, which goes back until the click.

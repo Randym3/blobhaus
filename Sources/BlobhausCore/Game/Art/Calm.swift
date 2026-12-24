@@ -1,9 +1,13 @@
 /// How much of their color things keep. One place to make everything quieter or louder.
-/// Places are the quietest, so whoever stands in them is easy to see. Depth comes from light and dark, not from color.
+/// Places and bodies are almost gray. Characters show their color in their outline, their eyes, and the glow around them.
+/// Depth comes from light and dark, not from color.
 enum Calm {
-    static let places = 0.3
+    static let places = 0.1
+    static let bodies = 0.08
+    static let outlines = 0.75
+    /// Abilities, loot, and menus.
     static let things = 0.5
-    /// Blobs in the office. Their colors tell the agents apart.
+    /// The code and the names of the agents in the office. Their colors tell them apart.
     static let blobs = 0.62
     /// The health bar, and red warnings you have to see in time.
     static let alarms = 0.92

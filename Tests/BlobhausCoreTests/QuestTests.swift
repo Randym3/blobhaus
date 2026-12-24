@@ -145,6 +145,7 @@ final class QuestTests: XCTestCase {
         XCTAssertEqual(gray.red, gray.green)
         XCTAssertEqual(gray.red, gray.blue)
         XCTAssertGreaterThan(Calm.alarms, Calm.things)
+        XCTAssertGreaterThan(Calm.outlines, Calm.bodies)
         XCTAssertGreaterThan(Calm.things, Calm.places)
     }
 

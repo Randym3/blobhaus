@@ -333,7 +333,7 @@ struct EnemyDrawings {
             return (cos(angle) * 6.6 / narrow, 4.6 + sin(angle) * cos(angle) * 6.6 / narrow)
         }
         let path = (0..<24).map { spot(Double($0) / 24) }
-        figure.line(path, isSmooth: true, isClosed: true, width: 3.5, figure.edge)
+        figure.contour(path, isSmooth: true, isClosed: true, width: 3.5)
         figure.line(path, isSmooth: true, isClosed: true, width: 2.7, color.shaded(0.25))
         figure.line(path.map { ($0.0 - 0.15, $0.1 + 0.4) }, isSmooth: true, isClosed: true, width: 1.3, color.lit(0.12))
         figure.line(path.map { ($0.0 - 0.2, $0.1 + 0.8) }, isSmooth: true, isClosed: true, width: 0.35, color.lit(0.6))

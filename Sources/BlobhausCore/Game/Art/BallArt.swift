@@ -85,7 +85,7 @@ struct BallArt {
             // Evil blobs squint down toward the nose, because they mean it.
             let slant = isEvil ? (side < 0 ? -0.5 : 0.5) : 0
             figure.oval(spot.x, spot.up, socket, tall + 0.55 * size, turned: slant, .flat(self.color.shaded(0.88)), weight: 0)
-            figure.oval(spot.x, spot.up, width, tall, turned: slant, .down(color.lit(0.4), color), weight: 0)
+            figure.withColor { $0.oval(spot.x, spot.up, width, tall, turned: slant, .down(color.lit(0.4), color), weight: 0) }
         }
     }
 

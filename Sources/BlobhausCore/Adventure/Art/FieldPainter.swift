@@ -60,7 +60,9 @@ struct FieldPainter {
         let x = chest.position.x, y = chest.position.y, wood = Ink(0x9A5E34), brass = Ink(0xFFC83A)
         brush.shadow(x: x, y: y, halfWidth: 5.4)
         if !chest.isOpen { brush.glow(x: x, y: y - 1, radius: 11, brush.tone.fire, 0.28 + 0.1 * sin(clock * 4)) }
+        let gold = brush.tone.fire
         brush.figure(at: chest.position) { figure in
+            figure.drawAsOutline(gold)
             if chest.isOpen {
                 figure.shape([(-4.2, 3.4), (4.2, 3.4), (4.5, 6.8), (3.6, 7.8), (-3.6, 7.8), (-4.5, 6.8)], .down(wood.shaded(0.5), wood.shaded(0.75)))
                 figure.oval(0, 3.5, 3.9, 0.7, .flat(Ink(0x120A08)), weight: 0)

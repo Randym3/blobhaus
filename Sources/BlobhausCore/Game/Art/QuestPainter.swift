@@ -51,7 +51,7 @@ extension Quest {
         if let act = hero.act, act.kind == .shoot, act.hasClicked, !act.hasLanded { art.sinceClick = clock - act.startedAt - Act.hammerTime }
         art.duck = isHeroHiding && !hero.isMoving && !foes.isEmpty ? 1 : 0
         art.isAsleep = hero.hasFainted
-        paintScarf(duck: art.duck, with: &brush)
+        brush.with(colorfulness: 1) { paintScarf(duck: art.duck, with: &$0) }
         art.paint(with: &brush)
     }
 
@@ -71,9 +71,10 @@ extension Quest {
             scarf.knots.enumerated().map { index, knot in (knot.x, (knot.y - up - off * (1.15 - Double(index) * 0.07)) / 2) }
         }
         let color = Ink(0xFFB03A)
-        brush.line(edge(1) + edge(-1).reversed(), isSmooth: true, isClosed: true, width: 0.9, brush.tone.edge)
-        brush.shape(edge(1) + edge(-1).reversed(), isSmooth: true, .across(color, Ink(0xE8662A)))
-        brush.line(edge(-0.45), isSmooth: true, width: 0.45, color.shaded(0.5), opacity: 0.5)
+        brush.line(edge(1) + edge(-1).reversed(), isSmooth: true, isClosed: true, width: 0.9, color.calmed(to: Calm.outlines))
+        let cloth = color.calmed(to: Calm.bodies)
+        brush.shape(edge(1) + edge(-1).reversed(), isSmooth: true, .across(cloth.shaded(0.35), cloth.shaded(0.6)))
+        brush.line(edge(-0.45), isSmooth: true, width: 0.45, cloth.shaded(0.8), opacity: 0.5)
     }
 
     /// Closes in while the hammer goes back, and jumps open with the bang.
@@ -210,10 +211,12 @@ extension Quest {
         brush.figure(at: drop.position, up: up) { figure in
             switch drop.kind {
             case .gold(let amount):
+                figure.drawAsOutline(Ink(0xFFC83A))
                 if amount > 6 { paintCoin(x: 1.9, up: 3.4, turn: clock * 4 + x + 1, on: &figure) }
                 paintCoin(x: 0, up: 1.9, turn: clock * 4 + x, on: &figure)
             case .heart:
                 let pink = Ink(0xFF6FA5)
+                figure.drawAsOutline(pink)
                 figure.glow(0, 2.2, radius: 6, pink, 0.4)
                 figure.shape([(0, 0), (-2.2, 2.2), (-2.3, 3.7), (-1.1, 4.4), (0, 3.4), (1.1, 4.4), (2.3, 3.7), (2.2, 2.2)], .round(pink))
             case .coffee:

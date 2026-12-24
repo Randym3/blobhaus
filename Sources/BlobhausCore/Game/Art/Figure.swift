@@ -7,6 +7,8 @@ struct Figure {
     let tone: Tone
     fileprivate let lens: Lens
     private(set) var marks: [Picture.Mark] = []
+    /// See `Calm`.
+    var colorfulness: Double
 
     /// How far to the right it leans at a height.
     var bend: (Double) -> Double = { _ in 0 }
@@ -19,12 +21,30 @@ struct Figure {
     /// The dark line around every part. It is what makes the parts look solid.
     var edge: Ink
 
-    init(feet: Position, scale: Double, tone: Tone, lens: Lens) {
+    /// Set for characters: the color of the line around every part. The parts themselves are dark and almost gray.
+    private(set) var outline: Ink?
+
+    init(feet: Position, scale: Double, tone: Tone, lens: Lens, colorfulness: Double) {
+        self.colorfulness = colorfulness
         self.feet = feet
         self.scale = scale
         self.tone = tone
         self.lens = lens
         edge = tone.edge
+    }
+
+    /// From here on, color is only in the outlines.
+    mutating func drawAsOutline(_ color: Ink) {
+        outline = color
+        colorfulness = Calm.bodies
+    }
+
+    private mutating func put(_ mark: Picture.Mark) { marks.append(mark.calmed(to: colorfulness)) }
+
+    /// The line around a part, a flat one or a bar.
+    private mutating func putEdge(_ outlines: [Picture.Outline], width: Double, isClosed: Bool) {
+        let line = Picture.Mark.lines(outlines, width: width * scale * lens.zoom, color: seen(outline ?? edge), opacity: opacity, isClosed: isClosed)
+        marks.append(line.calmed(to: outline == nil ? colorfulness : Calm.outlines))
     }
 
     private func seen(_ color: Ink) -> Ink { flash.map { color.mixed(with: $0, 0.75) } ?? color }
@@ -44,8 +64,10 @@ struct Figure {
         let edges = Paint.Bounds(outlines)
         guard opacity > 0.02, lens.shows(edges) else { return }
         // Underneath, so only the outer half of the line shows.
-        if weight > 0 { marks.append(.lines(outlines, width: weight * 2 * scale * lens.zoom, color: seen(edge), opacity: opacity, isClosed: true)) }
-        marks.append(.shapes(outlines, paint.fill(within: edges, opacity: opacity, flash: flash)))
+        if weight > 0 { putEdge(outlines, width: weight * 2, isClosed: true) }
+        // Bodies are darker than the light of their outline.
+        let shade = outline != nil && weight > 0 ? 0.35 : 0
+        put(.shapes(outlines, paint.shaded(shade).fill(within: edges, opacity: opacity, flash: flash)))
     }
 
     mutating func oval(_ x: Double, _ up: Double, _ halfWidth: Double, _ halfHeight: Double, turned angle: Double = 0, _ paint: Paint, weight: Double = 0.45) {
@@ -68,19 +90,25 @@ struct Figure {
     mutating func lines(_ paths: [[(Double, Double)]], isSmooth: Bool = false, isClosed: Bool = false, width: Double, _ color: Ink, opacity share: Double = 1) {
         let outlines = paths.map { points in Picture.Outline(points: points.map { spot($0.0, $0.1) }, isSmooth: isSmooth) }
         guard opacity * share > 0.02, lens.shows(Paint.Bounds(outlines)) else { return }
-        marks.append(.lines(outlines, width: width * scale * lens.zoom, color: seen(color), opacity: min(1, opacity * share), isClosed: isClosed))
+        put(.lines(outlines, width: width * scale * lens.zoom, color: seen(color), opacity: min(1, opacity * share), isClosed: isClosed))
+    }
+
+    /// The outline of a thick line that is drawn on top of it next.
+    mutating func contour(_ points: [(Double, Double)], isSmooth: Bool, isClosed: Bool = false, width: Double) {
+        putEdge([Picture.Outline(points: points.map { spot($0.0, $0.1) }, isSmooth: isSmooth)], width: width, isClosed: isClosed)
     }
 
     /// A round bar, such as a leg or a pipe: dark at the edge, with light along the top.
     mutating func bar(_ points: [(Double, Double)], isSmooth: Bool = true, width: Double, _ color: Ink, weight: Double = 0.4) {
-        line(points, isSmooth: isSmooth, width: width + weight * 2, edge)
+        contour(points, isSmooth: isSmooth, width: width + weight * 2)
         line(points, isSmooth: isSmooth, width: width, color.shaded(0.18))
         line(points.map { ($0.0 - width * 0.1, $0.1 + width * 0.18) }, isSmooth: isSmooth, width: width * 0.32, color.lit(0.35))
     }
 
     mutating func glow(_ x: Double, _ up: Double, radius: Double, _ color: Ink, _ strength: Double) {
         let middle = spot(x, up)
-        marks.append(.glow(middle: middle, radius: radius * scale * lens.zoom, squash: 1, color: color, strength: min(1, strength * tone.glow * opacity)))
+        let light = Picture.Mark.glow(middle: middle, radius: radius * scale * lens.zoom, squash: 1, color: color, strength: min(1, strength * tone.glow * opacity))
+        marks.append(light.calmed(to: outline == nil ? colorfulness : Calm.outlines))
     }
 
     /// Centered on `x`.
@@ -99,7 +127,15 @@ struct Figure {
             let spot = spot(letter.x, letter.up)
             return Picture.Letter(code: letter.code, x: spot.x, y: spot.y, size: size * scale * lens.zoom, color: color, opacity: min(1, opacity))
         }.filter { lens.shows(Position(x: $0.x, y: $0.y)) }
-        marks.append(.letters(visible))
+        put(.letters(visible))
+    }
+
+    /// Eyes keep their color, also in a gray body.
+    mutating func withColor(_ paint: (inout Figure) -> Void) {
+        let usual = colorfulness
+        colorfulness = max(usual, Calm.things)
+        paint(&self)
+        colorfulness = usual
     }
 
     /// A glowing eye in a dark socket. Angry ones slant toward the nose, which is at `x` 0 unless told otherwise.
@@ -107,7 +143,7 @@ struct Figure {
         let turn = slant ?? (isAngry ? (x < 0 ? -0.5 : 0.5) : 0)
         let tall = isAngry ? 0.72 : 1.25
         oval(x, up, 1.35 * size, tall * 1.35 * size, turned: turn, .flat(edge), weight: 0)
-        oval(x, up, 0.95 * size, tall * 0.95 * size, turned: turn, .down(color.lit(0.35), color), weight: 0)
+        withColor { $0.oval(x, up, 0.95 * size, tall * 0.95 * size, turned: turn, .down(color.lit(0.35), color), weight: 0) }
         oval(x - 0.28 * size, up + 0.36 * tall * size, 0.26 * size, 0.26 * size, .flat(.white, 0.9), weight: 0)
     }
 
