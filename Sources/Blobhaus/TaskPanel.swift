@@ -1,3 +1,5 @@
+import BlobhausChat
+import BlobhausConnections
 import BlobhausCore
 import BlobhausTasks
 import SwiftUI
@@ -6,6 +8,11 @@ import SwiftUI
 struct TaskPanel: View {
     let task: AgentTask
     @ObservedObject var board: TaskBoard
+    let office: Office
+    @ObservedObject var talk: ChatBoard
+    @AppStorage("mayDownload") private var mayDownload = false
+    @AppStorage(Preference.lead) private var leadName = ""
+    @AppStorage(Preference.letsOpenCodeWork) private var letsOpenCodeWork = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -13,7 +20,10 @@ struct TaskPanel: View {
             Divider()
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 12) {
-                    ForEach(task.messages) { MessageRow(message: $0, provider: task.provider) }
+                    // A team's conversation is in the chat.
+                    if task.role != .team {
+                        ForEach(task.messages) { MessageRow(message: $0, provider: task.provider) }
+                    }
                     if task.isBusy { ProgressView(task.summary.capitalizedFirstLetter + "…").controlSize(.small) }
                     if let problem = task.problem { Notice(text: problem) }
                     if !task.conflicts.isEmpty { conflictNotice }
@@ -37,21 +47,45 @@ struct TaskPanel: View {
         HStack(alignment: .top) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(task.title).font(.headline).lineLimit(2)
-                Text("\(task.provider.displayName) in \(task.folder.lastPathComponent)").font(.callout).foregroundStyle(.secondary)
+                Text(subtitle).font(.callout).foregroundStyle(.secondary)
             }
             Spacer()
             Button { board.open(nil) } label: { Label("Close", systemImage: "xmark") }
                 .labelStyle(.iconOnly)
                 .buttonStyle(.borderless)
-                .help("Close. The task stays in the sidebar.")
+                .help(task.role == nil ? "Close. The task stays in the sidebar." : "Back to the chat")
+        }
+    }
+
+    private var subtitle: String {
+        let place = task.folder.lastPathComponent
+        return task.role == .team ? "Everything the team changed in \(place)" : "\(task.provider.displayName) in \(place)"
+    }
+
+    /// The chat that this team or piece belongs to.
+    private var chat: Chat? {
+        switch task.role {
+        case nil: return nil
+        case .team: return talk.chat(ofTeam: task.id)
+        case .piece(let team): return talk.chat(ofTeam: team)
         }
     }
 
     private var conflictNotice: some View {
         VStack(alignment: .leading, spacing: 8) {
             Notice(text: "Nothing was saved. You and the agent both changed \(task.conflicts.joined(separator: ", ")).")
-            Button("Ask the Agent to Combine Them") { board.askToMerge() }
+            Button("Ask the Agent to Combine Them") { combine() }
         }
+    }
+
+    private func combine() {
+        guard task.role == .team else { return board.askToMerge() }
+        let options = talk.options(
+            connected: office.connected, lead: Provider(rawValue: leadName), letsOpenCodeWork: letsOpenCodeWork, mayDownload: mayDownload
+        )
+        guard let chat, let options else { return }
+        talk.combine(chat, options)
+        board.open(nil)
     }
 
     private var changes: some View {
@@ -68,6 +102,24 @@ struct TaskPanel: View {
     }
 
     @ViewBuilder private var footer: some View {
+        if case .piece = task.role {
+            backToChat("This is one piece of the chat's work. You review all of it together.")
+        } else if let chat, talk.isBusy(chat) {
+            backToChat("The team is still at work.")
+        } else {
+            decision
+        }
+    }
+
+    private func backToChat(_ explanation: String) -> some View {
+        HStack {
+            Text(explanation).font(.callout).foregroundStyle(.secondary)
+            Spacer()
+            Button("Back to Chat") { board.open(nil) }.keyboardShortcut(.cancelAction)
+        }
+    }
+
+    @ViewBuilder private var decision: some View {
         switch task.stage {
         case .preparing, .working:
             HStack {
@@ -86,13 +138,7 @@ struct TaskPanel: View {
             }
         case .waiting:
             VStack(spacing: 12) {
-                HStack {
-                    TextField("Ask for changes, or answer the agent", text: $board.reply, axis: .vertical)
-                        .lineLimit(1...5)
-                        .textFieldStyle(.roundedBorder)
-                        .onSubmit { board.sendReply() }
-                    Button("Send") { board.sendReply() }.disabled(board.reply.isEmpty)
-                }
+                if task.role == nil { replyField }
                 HStack {
                     if task.changes.isEmpty {
                         Spacer()
@@ -104,6 +150,16 @@ struct TaskPanel: View {
                     }
                 }
             }
+        }
+    }
+
+    private var replyField: some View {
+        HStack {
+            TextField("Ask for changes, or answer the agent", text: $board.reply, axis: .vertical)
+                .lineLimit(1...5)
+                .textFieldStyle(.roundedBorder)
+                .onSubmit { board.sendReply() }
+            Button("Send") { board.sendReply() }.disabled(board.reply.isEmpty)
         }
     }
 }

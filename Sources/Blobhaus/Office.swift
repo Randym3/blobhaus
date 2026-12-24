@@ -25,6 +25,7 @@ final class Office: ObservableObject {
     let library: Library
     /// Tasks given in this window.
     private(set) lazy var board = TaskBoard(house: house) { [weak self] in self?.world.hear($0) }
+    private(set) lazy var chat = ChatBoard(house: house, tasks: board.desk)
     private var world = World(seed: .random(in: 0...UInt64.max))
     private var demo: DemoShift?
     private var lastTick = Date()
@@ -40,6 +41,7 @@ final class Office: ObservableObject {
         arcade = Arcade(house: house)
         library = Library(house: house)
         attempt { try house.open() }
+        library.onMemory = { [weak self] in self?.chat.remember(with: $0) }
         library.open()
         mailbox.throwAwayOldMail()
         refreshConnections()
@@ -120,7 +122,10 @@ final class Office: ObservableObject {
         NotificationCenter.default.addObserver(
             forName: NSApplication.willTerminateNotification, object: nil, queue: .main
         ) { [weak self, house] _ in
-            MainActor.assumeIsolated { self?.board.stopEverything() }
+            MainActor.assumeIsolated {
+                self?.chat.stopEverything()
+                self?.board.stopEverything()
+            }
             house.close()
         }
     }

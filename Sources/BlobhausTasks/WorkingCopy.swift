@@ -62,7 +62,7 @@ struct WorkingCopy: Sendable {
 
     private func linkToProject() throws {
         let git = copy.appendingPathComponent(".git")
-        try Data(project.root.path.utf8).write(to: git.appendingPathComponent(ProjectFolder.originalMark))
+        try Data(ProjectFolder.root(of: project.root).utf8).write(to: git.appendingPathComponent(ProjectFolder.originalMark))
         try copyExclusions(to: git)
     }
 

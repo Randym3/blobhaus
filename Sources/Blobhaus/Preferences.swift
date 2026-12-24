@@ -8,6 +8,10 @@ enum Preference {
     static let difficulty = "difficulty"
     static let gameMode = "gameMode"
     static let remembers = "remembers"
+    static let showsChat = "showsChat"
+    static let lead = "chatLead"
+    static let letsOpenCodeWork = "letsOpenCodeWork"
+    static let models = "chatModels"
 }
 
 enum Appearance: String, CaseIterable, Identifiable {

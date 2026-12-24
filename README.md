@@ -30,7 +30,12 @@ Agents save a memory by ending a reply with a line such as `Remember (decision):
 
 Command-Y shows every memory, so you can pin, change, or delete it. The memory starts turned off. The switch there turns it on or off for all agents. Restart agents that are already running after turning it on.
 
-Search works by words, with SQLite's full-text search. It doesn't know that "mail" and "email" mean the same, so agents are told to add other names for a thing when they save it, and to try several words when they look something up. Apple's built-in sentence model was tried for searching by meaning, but it ranked wrong memories above right ones.
+Search works in two ways at once, and what does well in both comes first:
+
+- **By words**, with SQLite's full-text search. Best for names, such as a file or a library.
+- **By meaning**, with a small language model inside the app (BGE small, 34 MB, MIT license). "How do customers hear from us" finds a note about the newsletter. Long answers are cut into pieces, and each is found on its own.
+
+The model puts the right note among the first few, but not always first. That is why the chat gets up to ten notes and picks what fits, while agents in their own windows are only shown what fits for sure. The first time, working out the meaning of everything that is already saved can take a few minutes in the background. `Tools/make_meaning_model.py` makes the model's file.
 
 **Privacy.** The memory is one file on your Mac, `~/.blobhaus/memory.sqlite`, with a daily copy next to it. Blobhaus sends it nowhere, but what an agent is shown goes to that agent's model, like the rest of its conversation. Something you told Claude Code can therefore reach OpenAI through Codex. Common kinds of keys and passwords are removed before anything is saved, though no filter catches all of them. It keeps saving while the app is closed.
 
@@ -129,6 +134,21 @@ If a tool is missing, Blobhaus opens Terminal and runs its official installer. I
 
 Restart any agent that was already running. The first time it changes a settings file, Blobhaus saves a copy next to it ending in `.before-blobhaus`. Pressing Remove takes out what was added. With OpenCode 2, a blob whose session ended naps for up to half an hour before it leaves, because OpenCode keeps running in the background.
 
+## Talk to your agents
+
+Press Command-J for the chat, choose a project, and say what you want. One agent leads. It answers questions itself, and hands work to the others:
+
+1. **The lead reads** your message, the project's files, and what the memory knows about it. It can't change files or run commands.
+2. **It splits the work** into up to six pieces and rates each as light, standard, or deep. That decides the model, so a rename doesn't use up your best one. Pieces that don't depend on each other run at the same time, three at most.
+3. **Every piece works in its own copy.** Finished pieces come together in the team's copy, and later pieces start from there. If two clash, the agent combines them.
+4. **The lead looks at the results** and hands out what is missing, or sums up. Then you review everything at once and press Keep, as with a single task.
+
+If a model isn't in your subscription, or a limit is used up, the same tool's usual model steps in, and then the next tool. You can write while the team works. The lead sees it in its next turn.
+
+Each project has one endless conversation. Every turn, the lead gets the latest messages plus whatever fits from the memory, and it can look up more. So nothing gets too long, and any tool can take over the lead. This needs the memory turned on. Without it, the chat knows only its latest messages.
+
+The models for each level are in Settings. OpenCode has no sandbox, so it gets pieces only if you allow that in the chat's options. As the lead, it can only read.
+
 ## Give an agent a task
 
 Press Command-N, say what needs doing, choose the project folder, and press Start. "Whoever is free" picks the tool with the least to do, and prefers the ones with a sandbox.
@@ -164,13 +184,14 @@ A `PictureFrame` is a still backdrop, drawn once and kept, and a `Picture` of ev
 - `Sources/BlobhausMemory` is the shared memory. `MemoryStore` is the only type that knows how it is stored. `Sources/blobhaus-memory` is the small program that agents run to reach it.
 - `Sources/BlobhausConnections` is the only part that knows the agents' tools: their hook formats, settings files, and commands.
 - `Sources/BlobhausTasks` runs tasks: the private copies (`WorkingCopy`), the changes to review (`Patch`), and the way from request to kept change (`TaskDesk`).
+- `Sources/BlobhausChat` is the chat: what the lead is told (`Briefing`) and answers (`LeadReply`), who does which piece (`Shift`), and the way from message to result (`ChatDesk`).
 - `Sources/Blobhaus` is the Mac window.
 
 Hook reports contain what your agent is working on. They stay in a folder only you can read, and each is deleted as soon as it is read. While the app is closed, agents write no reports, only to the memory.
 
 To change the look, edit the drawings in `Sources/BlobhausCore/Art`. How colorful everything is, from places to health bars, is in `Calm.swift`. Every color of the dark room and the light one is in `Palette.swift`, and those of the world outside are in `Tone.swift`. To change names and blob colors, edit `Persona.swift`. To move furniture, edit `FloorPlan.swift`. The tests check that every seat can still be reached.
 
-The tests need the full Xcode app, or Linux with Swift, `libsqlite3-dev` and `zsh`.
+The tests need the full Xcode app, or Linux with Swift, `libsqlite3-dev`, `libopenblas-dev` and `zsh`.
 
 ```sh
 swift test
@@ -191,5 +212,6 @@ The game moves in fixed steps of 1/60 second and draws 60 pictures a second, or 
 - After you approve a Claude Code permission, the blob stays at the table until that command finishes, because Claude Code sends no "approved" event.
 - Codex hooks don't say whether a command failed, so Blobhaus looks it up in the Codex session log. That format is undocumented and could change.
 - More than eight agents working at desks have to share them.
-- Whether a memory gets saved is up to the agent. If it forgets, the exchange can still be found by its words.
+- Whether a memory gets saved is up to the agent. If it forgets, the exchange can still be found.
+- Finding by meaning works in English. Other languages are found by their words.
 - An agent that goes silent for 30 minutes leaves. It comes back with its next step.

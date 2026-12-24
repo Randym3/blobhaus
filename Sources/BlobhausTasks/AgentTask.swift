@@ -10,6 +10,12 @@ public struct AgentTask: Codable, Equatable, Identifiable, Sendable {
         case keeping, kept
     }
 
+    /// How a task belongs to the chat. A team is one request there. Its copy of the project collects what the pieces bring in.
+    public enum Role: Codable, Equatable, Sendable {
+        case team
+        case piece(team: UUID)
+    }
+
     public struct Message: Codable, Equatable, Identifiable, Sendable {
         public enum Author: String, Codable, Sendable { case person, agent }
 
@@ -26,7 +32,11 @@ public struct AgentTask: Codable, Equatable, Identifiable, Sendable {
 
     public let id: UUID
     public let provider: Provider
-    /// The folder the person chose.
+    /// As the tool calls it. Nil for the tool's own choice.
+    public let model: String?
+    /// Nil for a task that the person gave to one agent.
+    public let role: Role?
+    /// The folder the person chose, or the team's copy for a piece.
     public let folder: URL
     /// Whether commands may download packages. Some tools don't support saying no.
     public let mayDownload: Bool
@@ -45,9 +55,11 @@ public struct AgentTask: Codable, Equatable, Identifiable, Sendable {
     var start: String?
     var end: String?
 
-    init(provider: Provider, folder: URL, words: String, mayDownload: Bool) {
+    init(provider: Provider, model: String? = nil, role: Role? = nil, folder: URL, words: String, mayDownload: Bool) {
         id = UUID()
         self.provider = provider
+        self.model = model
+        self.role = role
         self.folder = folder
         self.mayDownload = mayDownload
         messages = [Message(.person, words)]

@@ -5,6 +5,8 @@ struct OfficeWindow: View {
     @ObservedObject var office: Office
     @ObservedObject var arcade: Arcade
     @ObservedObject var board: TaskBoard
+    @ObservedObject var chat: ChatBoard
+    @AppStorage(Preference.showsChat) private var showsChat = true
     @AppStorage(Preference.appearance) private var appearance = Appearance.dark
     @AppStorage(Preference.showsNames) private var showsNames = true
     @AppStorage(Preference.showsCode) private var showsCode = true
@@ -20,7 +22,9 @@ struct OfficeWindow: View {
                 HSplitView {
                     RoomView(office: office, options: roomOptions).frame(minWidth: 480, minHeight: 420)
                     if let task = board.current {
-                        TaskPanel(task: task, board: board).frame(minWidth: 380, idealWidth: 460)
+                        TaskPanel(task: task, board: board, office: office, talk: chat).frame(minWidth: 380, idealWidth: 460)
+                    } else if showsChat {
+                        ChatPanel(office: office, board: board, talk: chat).frame(minWidth: 380, idealWidth: 460)
                     }
                 }
             }

@@ -127,7 +127,7 @@ final class MemoryStoreTests: XCTestCase {
         let store = try open()
         try store.hear(reply: "Remember (fact): Postmark sends the emails.", in: monday)
         XCTAssertTrue(try store.recall("mail email newsletter", project: "/work/shop").isEmpty)
-        XCTAssertEqual(try store.recall("mail email newsletter", project: "/work/shop", isLookup: true).memories.count, 1)
+        XCTAssertEqual(try store.recall("mail email newsletter", project: "/work/shop", scope: .lookup).memories.count, 1)
     }
 
     // MARK: Reading

@@ -3,14 +3,17 @@ import SwiftUI
 @main
 struct BlobhausApp: App {
     @StateObject private var office = Office()
+    @AppStorage(Preference.showsChat) private var showsChat = true
 
     var body: some Scene {
         Window("Blobhaus", id: "office") {
-            OfficeWindow(office: office, arcade: office.arcade, board: office.board)
+            OfficeWindow(office: office, arcade: office.arcade, board: office.board, chat: office.chat)
         }
         .defaultSize(width: 1380, height: 820)
         .commands {
             CommandGroup(replacing: .newItem) {
+                Button(showsChat ? "Hide Chat" : "Show Chat") { showsChat.toggle() }
+                    .keyboardShortcut("j")
                 Button("New Task…") { office.sheet = .newAgent }
                     .keyboardShortcut("n")
                 Button("Add ChatGPT, Claude, or OpenCode…") { office.sheet = .addTools }
@@ -34,6 +37,6 @@ struct BlobhausApp: App {
             }
         }
 
-        Settings { SettingsView(office: office) }
+        Settings { SettingsView(office: office, talk: office.chat) }
     }
 }

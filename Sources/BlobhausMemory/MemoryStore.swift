@@ -11,12 +11,17 @@ public final class MemoryStore {
     let file: URL
     let database: Database
     let now: () -> Date
+    private let modelFile: URL?
+    /// Reading the model takes a moment, so that waits until it is needed. Without it, only words count.
+    private(set) lazy var model: SentenceModel? = modelFile.flatMap(SentenceModel.init)
 
     /// Longer messages are mostly pasted logs.
     private static let mostCharactersPerMessage = 12_000
 
-    public init(file: URL, isReadOnly: Bool = false, now: @escaping () -> Date = Date.init) throws {
+    /// `model` is the file that Tools/make_meaning_model.py makes.
+    public init(file: URL, model: URL? = nil, isReadOnly: Bool = false, now: @escaping () -> Date = Date.init) throws {
         self.file = file
+        modelFile = model
         database = try Database(file: file, isReadOnly: isReadOnly)
         self.now = now
         if !isReadOnly { try MemorySchema.prepare(database) }

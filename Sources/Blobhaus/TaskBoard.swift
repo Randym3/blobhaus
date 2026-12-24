@@ -15,7 +15,7 @@ final class TaskBoard: ObservableObject {
     @Published var reply = ""
     @Published var isDiscarding = false
 
-    private let desk: TaskDesk
+    let desk: TaskDesk
 
     /// `announce` tells the room what happens to a task.
     init(house: House, announce: @escaping (AgentEvent) -> Void) {
@@ -63,6 +63,7 @@ final class TaskBoard: ObservableObject {
 
     func stop() { if let openTask { desk.stop(openTask) } }
     func keep() { withOpenTask { await $0.keep($1) } }
+    func keep(_ id: UUID) { Task { await desk.keep(id) } }
     func undo() { withOpenTask { await $0.undo($1) } }
     func askToMerge() {
         closeFile()

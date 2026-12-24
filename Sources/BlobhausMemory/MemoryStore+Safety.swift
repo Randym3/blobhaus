@@ -4,15 +4,15 @@ extension MemoryStore {
     private static let secondsBetweenBackups = 24.0 * 60 * 60
 
     /// Opens the memory for the app. A damaged file is set aside, and the last copy takes its place.
-    public static func openRepairing(file: URL) throws -> (store: MemoryStore, wasRepaired: Bool) {
+    public static func openRepairing(file: URL, model: URL? = nil) throws -> (store: MemoryStore, wasRepaired: Bool) {
         do {
-            let store = try MemoryStore(file: file)
+            let store = try MemoryStore(file: file, model: model)
             try store.checkForDamage()
             if store.isBackupOld { try store.backUp() }
             return (store, false)
         } catch let error as DatabaseError where error.isDamage {
             try replaceWithBackup(file)
-            return (try MemoryStore(file: file), true)
+            return (try MemoryStore(file: file, model: model), true)
         }
     }
 

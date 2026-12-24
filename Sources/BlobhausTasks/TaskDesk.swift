@@ -6,7 +6,7 @@ import Foundation
 @MainActor
 public final class TaskDesk {
     /// Newest last.
-    public private(set) var tasks: [AgentTask]
+    public internal(set) var tasks: [AgentTask]
     /// Called after every change to `tasks`.
     public var onChange: () -> Void = {}
     /// Tells the room about things that the agents' hooks don't know.
@@ -15,6 +15,8 @@ public final class TaskDesk {
     private let shelf: TaskShelf
     private let shell: AgentShell
     private var runs: [UUID: AgentRun] = [:]
+    /// What is going on for each busy task.
+    private var turns: [UUID: Task<Void, Never>] = [:]
     /// Tasks the person has stopped while they were running or about to.
     private var stopped: Set<UUID> = []
 
@@ -106,7 +108,8 @@ public final class TaskDesk {
             task.stage = .waiting
             isMerged = true
         }
-        if isMerged {
+        // A team has no agent of its own to ask. The chat's lead sends one.
+        if isMerged, task.role != .team {
             reply("I changed the project while you were working, and both of us changed \(files). Your copy now has my changes too. Resolve the conflict marks in those files so that both changes work together.", to: id)
         }
     }
@@ -114,6 +117,7 @@ public final class TaskDesk {
     /// Throws away the agent's copy and everything in it. For a kept task, only the entry in the list and the way back.
     public func remove(_ id: UUID) {
         guard let task = self[id], !task.isBusy else { return }
+        for piece in pieces(ofTeam: id) { remove(piece.id) }
         do { try shelf.remove(task) } catch {
             // The list should not show a task that is half deleted.
             guard !FileManager.default.fileExists(atPath: shelf.place(of: task).appendingPathComponent("task.json").path) else {
@@ -145,21 +149,32 @@ public final class TaskDesk {
         }
     }
 
-    private func work(on id: UUID) {
+    /// Returns when the agent has finished its turn.
+    func finishTurn(of id: UUID) async { await turns[id]?.value }
+
+    func work(on id: UUID) {
         change(id) {
             $0.stage = $0.start == nil ? .preparing : .working
             $0.problem = nil
             $0.conflicts = []
         }
-        Task {
+        turns[id] = Task {
             await prepareIfNeeded(id)
-            if self[id]?.stage == .working { await run(id) }
+            if stopped.contains(id) {
+                // Stopped before the agent even started.
+                change(id) { $0.stage = .waiting; $0.problem = "Stopped." }
+            } else if self[id]?.stage == .working {
+                await run(id)
+            }
             stopped.remove(id)
-            if let task = self[id] { tell(id, .neededYou(task.summary)) }
+            turns[id] = nil
+            guard let task = self[id] else { return }
+            // Pieces go to the team, not to the person.
+            if case .piece = task.role { tell(id, .finishedTurn) } else { tell(id, .neededYou(task.summary)) }
         }
     }
 
-    private func prepareIfNeeded(_ id: UUID) async {
+    func prepareIfNeeded(_ id: UUID) async {
         guard self[id]?.start == nil else { return }
         guard let task = self[id] else { return }
         let place = shelf.place(of: task)
@@ -190,7 +205,7 @@ public final class TaskDesk {
         var problem: String?
         do {
             let assignment = Assignment(
-                provider: task.provider, words: words,
+                provider: task.provider, model: task.model, words: words,
                 folder: copy.desk,
                 conversation: knownSession.map { .resumed($0) } ?? .new, mayDownload: task.mayDownload
             )
@@ -231,12 +246,12 @@ public final class TaskDesk {
 
     // MARK: Helpers
 
-    private func copy(for task: AgentTask) -> WorkingCopy? {
+    func copy(for task: AgentTask) -> WorkingCopy? {
         task.project.map { WorkingCopy(folder: shelf.place(of: task), project: $0) }
     }
 
     /// Does slow work on the copy away from the window, then records the result or what went wrong.
-    private func attempt<Result: Sendable>(
+    func attempt<Result: Sendable>(
         _ id: UUID, stageAfterFailure: AgentTask.Stage = .waiting,
         _ work: @escaping @Sendable (WorkingCopy) throws -> Result,
         then record: (inout AgentTask, Result) -> Void
@@ -253,7 +268,7 @@ public final class TaskDesk {
         }
     }
 
-    private func change(_ id: UUID, _ update: (inout AgentTask) -> Void) {
+    func change(_ id: UUID, _ update: (inout AgentTask) -> Void) {
         guard let index = tasks.firstIndex(where: { $0.id == id }) else { return }
         update(&tasks[index])
         do { try shelf.save(tasks[index]) } catch {

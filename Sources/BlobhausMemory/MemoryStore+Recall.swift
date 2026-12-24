@@ -11,28 +11,81 @@ public struct Recollection: Equatable, Sendable {
     public var memories: [Memory] = []
     public var snippets: [Snippet] = []
 
+    public init(memories: [Memory] = [], snippets: [Snippet] = []) {
+        self.memories = memories
+        self.snippets = snippets
+    }
+
     public var isEmpty: Bool { memories.isEmpty && snippets.isEmpty }
 }
 
+/// How hard to look, and how much to bring up. Whoever reads a lot can tell for itself what fits, so it gets the doubtful ones too.
+public struct RecallScope: Sendable {
+    let memories: Int
+    let snippets: Int
+    /// In a request, one shared word is usually a coincidence.
+    let isOneWordEnough: Bool
+    /// From 0 to 1. This model puts unrelated texts at 0.45 to 0.59, and related ones at 0.5 to 0.75.
+    let leastLikeness: Float
+
+    /// Goes along with every request in an agent's own window, so it is short and only says what surely fits.
+    public static let reminder = RecallScope(memories: 4, snippets: 2, isOneWordEnough: false, leastLikeness: 0.6)
+    /// Someone who looks something up picks the words with care.
+    public static let lookup = RecallScope(memories: 6, snippets: 4, isOneWordEnough: true, leastLikeness: 0.5)
+    /// The chat has nothing but its memory in every turn.
+    public static let chat = RecallScope(memories: 10, snippets: 6, isOneWordEnough: true, leastLikeness: 0.45)
+}
+
 extension MemoryStore {
-    private static let mostMemories = 4
-    private static let mostSnippets = 2
     private static let candidates = 20
 
-    /// Finds memories and past exchanges by their words. Leaves out what the session already read, or said itself.
-    ///
-    /// Someone who looks something up picks the words with care, so there one shared word is enough.
-    public func recall(_ request: String, project: String, session: String? = nil, isLookup: Bool = false) throws -> Recollection {
+    /// Finds memories and past exchanges, by the words they share with the request and by their meaning.
+    /// Leaves out what the session already read, or said itself.
+    public func recall(
+        _ request: String, project: String, session: String? = nil, scope: RecallScope = .reminder
+    ) throws -> Recollection {
         let search = SearchWords(request)
+        // "Go ahead" is about nothing in particular.
         guard !search.words.isEmpty else { return Recollection() }
         let known = try session.map(labelsShown(to:)) ?? []
+        let similar = try passagesLike(request, project: project, besides: session, leastLikeness: scope.leastLikeness)
+
         // A long message shares a few words with almost anything, so an exchange has to share more of them.
-        let memories = try memories(search, project: project, sharing: isLookup ? 1 : 2)
-        let snippets = try snippets(search, project: project, besides: session, sharing: isLookup ? 1 : max(2, search.words.count / 3))
-        return Recollection(
-            memories: Array(memories.filter { !known.contains($0.label) }.prefix(Self.mostMemories)),
-            snippets: Array(snippets.filter { !known.contains($0.exchange.label) }.prefix(Self.mostSnippets))
+        let memories = merged(
+            try memories(search, project: project, sharing: scope.isOneWordEnough ? 1 : 2),
+            try similar.memories.compactMap(memory), by: \.id
         )
+        let snippets = merged(
+            try snippets(search, project: project, besides: session, sharing: scope.isOneWordEnough ? 1 : max(2, search.words.count / 3)),
+            try similar.exchanges.compactMap { passage in try exchange(passage.source).map { .init(exchange: $0, excerpt: passage.text) } },
+            by: \.exchange.id
+        )
+        return Recollection(
+            memories: Array(memories.filter { !known.contains($0.label) }.prefix(scope.memories)),
+            snippets: Array(snippets.filter { !known.contains($0.exchange.label) }.prefix(scope.snippets))
+        )
+    }
+
+    /// What stands high in either list comes first, and what stands in both comes before that.
+    /// Known as reciprocal rank fusion. The 60 is the usual choice and keeps first places from counting too much.
+    private func merged<Item>(_ byWords: [Item], _ byMeaning: [Item], by id: (Item) -> Int) -> [Item] {
+        var scores: [Int: Double] = [:]
+        var items: [Item] = []
+        for list in [byMeaning, byWords] {
+            for (place, item) in list.enumerated() {
+                if scores[id(item)] == nil { items.append(item) }
+                scores[id(item), default: 0] += 1 / Double(60 + place)
+            }
+        }
+        // Equal scores keep their order, so meaning wins a tie.
+        return items.enumerated().sorted {
+            let left = scores[id($0.element)] ?? 0, right = scores[id($1.element)] ?? 0
+            return left == right ? $0.offset < $1.offset : left > right
+        }.map(\.element)
+    }
+
+    private func memory(_ passage: Passage) throws -> Memory? {
+        try database.run("SELECT * FROM memory WHERE id = ?", .integer(passage.source)).first.flatMap(Memory.init)
     }
 
     private func memories(_ search: SearchWords, project: String, sharing least: Int) throws -> [Memory] {
@@ -64,7 +117,7 @@ extension MemoryStore {
         }
     }
 
-    /// In a request, one shared word is usually a coincidence, unless the request has no other.
+    /// A request with a single word can't share more than that.
     private func sharingEnoughWords(_ rows: [Database.Row], with search: SearchWords, in table: String, atLeast: Int) throws -> [Database.Row] {
         let ids = rows.compactMap { $0["id"]?.integer }
         guard !ids.isEmpty else { return [] }

@@ -1,15 +1,18 @@
-/// The tables. The word indexes are kept in step by the database itself, so a deleted memory can't be found.
+/// The tables. The word indexes and the passages are kept in step by the database itself, so a deleted memory can't be found.
 enum MemorySchema {
-    private static let version = 1
+    private static let version = 2
 
     static func prepare(_ database: Database) throws {
         guard try currentVersion(of: database) < version else { return }
         try database.together {
             // Another agent may have made the tables while this one waited.
-            guard try currentVersion(of: database) < version else { return }
-            for statement in tables + index(of: "memory", columns: ["text"]) + index(of: "exchange", columns: ["asked", "answered"]) {
-                try database.run(statement)
+            let old = try currentVersion(of: database)
+            var statements: [String] = []
+            if old < 1 {
+                statements += tables + index(of: "memory", columns: ["text"]) + index(of: "exchange", columns: ["asked", "answered"])
             }
+            if old < 2 { statements += passages }
+            for statement in statements { try database.run(statement) }
             try database.run("PRAGMA user_version = \(version)")
         }
     }
@@ -48,6 +51,26 @@ enum MemorySchema {
         // What each session has already read, so nothing is repeated to it.
         "CREATE TABLE shown (session TEXT NOT NULL, label TEXT NOT NULL, date REAL NOT NULL, PRIMARY KEY (session, label))",
     ]
+
+    /// Pieces of memories and exchanges with their meaning, for finding them by it. They can always be made again.
+    private static let passages = [
+        """
+        CREATE TABLE passage (
+            id INTEGER PRIMARY KEY,
+            source TEXT NOT NULL,
+            source_id INTEGER NOT NULL,
+            text TEXT NOT NULL,
+            meaning BLOB NOT NULL
+        )
+        """,
+        "CREATE INDEX passage_source ON passage (source, source_id)",
+    ] + ["memory", "exchange"].flatMap { table in
+        let remove = "BEGIN DELETE FROM passage WHERE source = '\(table)' AND source_id = old.id; END"
+        return [
+            "CREATE TRIGGER \(table)_unlearned AFTER DELETE ON \(table) \(remove)",
+            "CREATE TRIGGER \(table)_reworded AFTER UPDATE OF \(table == "memory" ? "text" : "asked, answered") ON \(table) \(remove)",
+        ]
+    }
 
     private static func index(of table: String, columns: [String]) -> [String] {
         let names = columns.joined(separator: ", ")

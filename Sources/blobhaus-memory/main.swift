@@ -17,16 +17,18 @@ let words = arguments.dropFirst().joined(separator: " ")
 
 func answerHook() throws {
     guard let provider = Provider(rawValue: words) else { return print("{}") }
-    let keeper = MemoryKeeper(store: try MemoryStore(file: house.memory))
-    print(try keeper.answer(FileHandle.standardInput.readDataToEndOfFile(), from: provider))
+    let store = try MemoryStore(file: house.memory, model: house.memoryModel)
+    print(try MemoryKeeper(store: store).answer(FileHandle.standardInput.readDataToEndOfFile(), from: provider))
+    // The agent waits for this program, so the rest is left for next time, or for the app.
+    try store.learnMeanings(most: 3)
 }
 
 /// Agents may run these in a sandbox that forbids writing, so the file is opened for reading only.
-func openForReading() throws -> MemoryStore { try MemoryStore(file: house.memory, isReadOnly: true) }
+func openForReading() throws -> MemoryStore { try MemoryStore(file: house.memory, model: house.memoryModel, isReadOnly: true) }
 
 func search() throws {
     let folder = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
-    let found = try openForReading().recall(words, project: ProjectFolder.root(of: folder), isLookup: true)
+    let found = try openForReading().recall(words, project: ProjectFolder.root(of: folder), scope: .lookup)
     print(found.isEmpty ? "Nothing found." : MemoryStore.list(found))
 }
 

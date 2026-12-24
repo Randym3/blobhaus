@@ -8,11 +8,13 @@ struct Sidebar: View {
     @ObservedObject var arcade: Arcade
     @ObservedObject var board: TaskBoard
     @AppStorage(Preference.difficulty) private var difficulty = Difficulty.hard
+    @AppStorage(Preference.showsChat) private var showsChat = true
     @AppStorage(Preference.gameMode) private var gameMode = GameMode.turns
 
     var body: some View {
         List(selection: $office.selected) {
             Section {
+                Button { openChat() } label: { Label("Chat", systemImage: "bubble.left.and.bubble.right") }
                 Button { office.sheet = .newAgent } label: { Label("New Task", systemImage: "plus") }
                 Button { office.sheet = .addTools } label: { Label("Add Tools", systemImage: "person.badge.plus") }
                 Button { office.sheet = .memory } label: { Label("Memory", systemImage: "brain") }
@@ -45,9 +47,9 @@ struct Sidebar: View {
             .buttonStyle(.plain)
             .selectionDisabled()
 
-            if !board.tasks.isEmpty {
+            if !ownTasks.isEmpty {
                 Section("Tasks") {
-                    ForEach(board.tasks.reversed()) { task in
+                    ForEach(ownTasks.reversed()) { task in
                         Button { open(task) } label: { TaskRow(task: task, isOpen: board.openTask == task.id) }
                     }
                 }
@@ -87,6 +89,15 @@ struct Sidebar: View {
         case .working: return "Working"
         case .resting: return "Done"
         }
+    }
+
+    /// Teams and their pieces are in the chat.
+    private var ownTasks: [AgentTask] { board.tasks.filter { $0.role == nil } }
+
+    private func openChat() {
+        arcade.goHome()
+        board.open(nil)
+        showsChat = true
     }
 
     /// Shows the task next to the room and points out its blob.

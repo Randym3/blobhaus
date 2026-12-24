@@ -8,12 +8,7 @@ extension MemoryStore {
 
     /// The first tier: what an agent should know before it starts. Also given again after its context was compacted.
     public func brief(for conversation: Conversation) throws -> String {
-        let memories = try memories(for: conversation.project).sorted { $0.importance > $1.importance }
-        var room = Self.mostCharactersOfMemories
-        let fitting = memories.prefix { memory in
-            room -= memory.line.count
-            return room >= 0
-        }
+        let (fitting, leftOut) = try mostImportantMemories(for: conversation.project)
         let past = try lastExchanges(before: conversation)
         try forgetWhatWasShown(to: conversation.session)
         try markShown(fitting.map(\.label) + past.map(\.label), to: conversation.session)
@@ -22,11 +17,33 @@ extension MemoryStore {
         let general = fitting.filter { $0.project == nil }, local = fitting.filter { $0.project != nil }
         if !general.isEmpty { page.append("For every project:\n" + lines(general)) }
         if !local.isEmpty { page.append("For this project:\n" + lines(local)) }
-        if fitting.count < memories.count {
-            page.append("\(memories.count - fitting.count) more are kept. Those that fit a request are shown with it.")
+        if leftOut > 0 {
+            page.append("\(leftOut) more are kept. Those that fit a request are shown with it.")
         }
         if !past.isEmpty { page.append("How the last sessions here ended:\n" + past.map(\.summary).joined(separator: "\n")) }
         return Self.framed(page)
+    }
+
+    /// For the chat, which builds its page from nothing in every turn: the most important memories, then whatever
+    /// fits the request. `heard` are requests that are still in the conversation, so they aren't repeated. Nil when there is nothing.
+    public func notes(about request: String, project: String, heard: Set<String> = []) throws -> String? {
+        let important = try mostImportantMemories(for: project).fitting
+        var found = try recall(request, project: project, scope: .chat)
+        found.memories.removeAll { memory in important.contains { $0.id == memory.id } }
+        found.snippets.removeAll { heard.contains($0.exchange.asked) }
+        guard !important.isEmpty || !found.isEmpty else { return nil }
+        return (important.map(\.line) + [Self.list(found)]).filter { !$0.isEmpty }.joined(separator: "\n")
+    }
+
+    /// As many as fit on a page, and how many didn't.
+    private func mostImportantMemories(for project: String) throws -> (fitting: [Memory], leftOut: Int) {
+        let memories = try memories(for: project).sorted { $0.importance > $1.importance }
+        var room = Self.mostCharactersOfMemories
+        let fitting = Array(memories.prefix { memory in
+            room -= memory.line.count
+            return room >= 0
+        })
+        return (fitting, memories.count - fitting.count)
     }
 
     /// Goes along with one request. Nil when nothing earlier seems related.
@@ -104,7 +121,7 @@ private extension Exchange {
 
 private extension Recollection.Snippet {
     var line: String {
-        "- [\(exchange.label), \(exchange.date.day), \(exchange.agent)] Asked: \(exchange.asked.shortened(to: 160)) From that talk: \(MemoryNote.removed(from: excerpt).shortened(to: 500))"
+        "- [\(exchange.label), \(exchange.date.day), \(exchange.agent)] Asked: \(exchange.asked.shortened(to: 160)) From that talk: \(MemoryNote.removed(from: excerpt).shortened(to: 900))"
     }
 }
 
