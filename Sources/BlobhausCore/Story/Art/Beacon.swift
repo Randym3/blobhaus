@@ -10,7 +10,7 @@ public enum Beacon: Equatable, Sendable {
     case byHand
 
     /// On the hills behind the glass, and on the sill.
-    private static let mountain = Position(x: 7.6, y: 11.6), sill = Position(x: 9.4, y: 16)
+    private static let mountain = Position(x: 7, y: 5.9), sill = Position(x: 7.6, y: 8)
 
     func paint(clock: Double, sinceSomebodyFinished age: Double, with brush: inout Brush) {
         brush.with(colorfulness: Calm.lamplight) { brush in
