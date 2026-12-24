@@ -76,12 +76,14 @@ final class QuestTests: XCTestCase {
 
     func testEveryEnemyHasAPictureThatFits() {
         for enemy in Enemy.all {
-            let look = enemy.look
-            let art = look.art.split(separator: "\n", omittingEmptySubsequences: false)
-            let paint = look.paint.split(separator: "\n", omittingEmptySubsequences: false)
-            XCTAssertEqual(art.count, paint.count, enemy.name)
-            for (line, letters) in zip(art, paint) { XCTAssertEqual(line.count, letters.count, "\(enemy.name): \(line)") }
-            XCTAssertGreaterThan(enemy.portrait().letterCount, 20, enemy.name)
+            let portrait = enemy.portrait()
+            XCTAssertGreaterThan(portrait.marks.count, 10, enemy.name)
+            for mark in portrait.marks {
+                guard case .shapes(let outlines, _) = mark else { continue }
+                for point in outlines.flatMap(\.points) {
+                    XCTAssertTrue((0...portrait.columns).contains(point.x) && (0...portrait.rows).contains(point.y), "\(enemy.name) sticks out at \(point)")
+                }
+            }
         }
     }
 
@@ -89,7 +91,8 @@ final class QuestTests: XCTestCase {
         var quest = Quest(gear: fullGear(level: 5), seed: 4)
         let player = AutoPilot()
         for _ in 0..<600 { quest.advance(by: frame, controls: player.controls(for: quest)) }
-        XCTAssertLessThan(quest.painted().front.letterCount, 6000)
+        XCTAssertLessThan(quest.painted().front.letterCount, 1500)
+        XCTAssertLessThan(quest.painted().front.marks.count, 1500)
         measure { _ = quest.painted() }
     }
 
@@ -139,10 +142,7 @@ final class QuestTests: XCTestCase {
         let secrets = Enemy.all.map(\.name) + Place.allCases.map(\.name) + ["hacker"]
         _ = play(gear: fullGear(level: 5), on: .easy, seed: 2, minutes: 2) { quest in
             guard quest.clock - quest.stageBeganAt < 0.1 else { return }
-            let words = quest.painted().front.marks.map { mark -> String in
-                guard case .letters(let letters) = mark else { return "" }
-                return String(decoding: letters.map(\.code), as: UTF8.self)
-            }.joined().lowercased()
+            let painted = quest.painted(), words = (painted.backdrop.words + painted.front.words).lowercased()
             for secret in secrets { XCTAssertFalse(words.contains(secret.lowercased().filter { $0 != " " }), secret) }
         }
     }

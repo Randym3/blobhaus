@@ -150,7 +150,8 @@ final class AdventureTests: XCTestCase {
                 ticks += 1
                 guard ticks % 40 == 0 else { continue }
                 let front = adventure.painted().front
-                XCTAssertLessThan(front.letterCount, 7000)
+                XCTAssertLessThan(front.letterCount, 1500)
+                XCTAssertLessThan(front.marks.count, 1500)
                 let words = front.marks.map { mark -> String in
                     guard case .letters(let letters) = mark else { return "" }
                     return String(decoding: letters.map(\.code), as: UTF8.self)

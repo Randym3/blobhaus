@@ -33,12 +33,11 @@ struct FieldPainter {
     /// A thin ring that runs out.
     private func paintSafeTime(with brush: inout Brush) {
         let share = min(1, (field.safeUntil - clock) / Field.safeTimeAfterRunning)
-        brush.letters { strokes in
-            for step in 0..<Int(40 * share) {
-                let angle = Double(step) / 40 * 2 * .pi - .pi / 2
-                strokes.put(UInt8(ascii: "o"), x: field.position.x + cos(angle) * 10, y: field.position.y + sin(angle) * 2.6, size: 0.7, strokes.tone.shield)
-            }
-        }
+        let steps = max(1, Int(20 * share))
+        brush.line((0...steps).map { step in
+            let angle = Double(step) / 20 * 2 * .pi - .pi / 2
+            return (field.position.x + cos(angle) * 10, field.position.y + sin(angle) * 2.6)
+        }, isSmooth: true, width: 0.8, brush.tone.shield, opacity: 0.9)
     }
 
     private func paint(_ group: Field.Group, with brush: inout Brush) {
@@ -51,19 +50,29 @@ struct FieldPainter {
         } else {
             EnemyArt(enemy: enemy, clock: clock + Double(group.id) * 0.4, velocity: group.velocity).paint(with: &brush, at: group.position)
         }
-        if group.members.count > 1 { brush.write("x\(group.members.count)", x: group.position.x + (enemy.isBoss ? 15 : 8), y: group.position.y, size: 1.1, brush.tone.gray(0.8)) }
+        if group.members.count > 1 { brush.writeBold("x\(group.members.count)", x: group.position.x + (enemy.isBoss ? 15 : 8), y: group.position.y, size: 1.3, brush.tone.gray(1)) }
         // Sees you.
-        if !field.isSafe, group.position.distance(to: field.position) < 34 { brush.write("!", x: group.position.x, y: group.position.y, up: enemy.isBoss ? 21 : 13, size: 2.2, brush.tone.danger) }
+        if !field.isSafe, group.position.distance(to: field.position) < 34 { brush.writeBold("!", x: group.position.x, y: group.position.y, up: enemy.isBoss ? 21 : 13, size: 2.2, brush.tone.danger) }
     }
 
     private func paint(_ chest: Field.Chest, with brush: inout Brush) {
-        let lines = chest.isOpen ? [" ______ ", "/      \\", "|______|", "|  []  |", "'------'"] : ["        ", ".------.", "|__[]__|", "|      |", "'------'"]
-        let x = chest.position.x, y = chest.position.y
-        brush.fill([Position(x: x - 4, y: y - 2.6), Position(x: x + 4, y: y - 2.6), Position(x: x + 4, y: y + 0.4), Position(x: x - 4, y: y + 0.4)])
-        for (row, line) in lines.enumerated() { brush.write(line, x: x, y: y - 3.4 + Double(row) * 0.92, size: 1, chest.isOpen ? brush.tone.gray(0.45) : brush.tone.fire) }
-        if !chest.isOpen { brush.glow(x: x, y: y - 1, radius: 10, brush.tone.fire, 0.2 + 0.08 * sin(clock * 4)) }
+        let x = chest.position.x, y = chest.position.y, wood = Ink(0x9A5E34), brass = Ink(0xFFC83A)
+        brush.shadow(x: x, y: y, halfWidth: 5.4)
+        if !chest.isOpen { brush.glow(x: x, y: y - 1, radius: 11, brush.tone.fire, 0.28 + 0.1 * sin(clock * 4)) }
+        brush.figure(at: chest.position) { figure in
+            if chest.isOpen {
+                figure.shape([(-4.2, 3.4), (4.2, 3.4), (4.5, 6.8), (3.6, 7.8), (-3.6, 7.8), (-4.5, 6.8)], .down(wood.shaded(0.5), wood.shaded(0.75)))
+                figure.oval(0, 3.5, 3.9, 0.7, .flat(Ink(0x120A08)), weight: 0)
+            } else {
+                figure.shape([(-4.3, 3.2), (-4.3, 4.7), (-3.4, 6), (3.4, 6), (4.3, 4.7), (4.3, 3.2)], .solid(wood.lit(0.12)))
+            }
+            figure.box(-4.2, 0, 4.2, 3.4, .solid(wood))
+            for side in [-3.0, 3] { figure.box(side - 0.45, 0, side + 0.45, chest.isOpen ? 3.4 : 5.9, .solid(brass), weight: 0.15) }
+            figure.line([(-4.2, 3.3), (4.2, 3.3)], width: 0.5, brass)
+            if !chest.isOpen { figure.box(-0.9, 2.2, 0.9, 4, corner: 0.3, .solid(brass), weight: 0.25) }
+        }
         let age = clock - field.foundAt
-        if age < 1.2 { brush.write("* \(chest.item.name) *", x: x, y: y, up: 8 + age * 6, size: 1.2, brush.tone.fire) }
+        if age < 1.2 { brush.writeBold("* \(chest.item.name) *", x: x, y: y, up: 8 + age * 6, size: 1.2, brush.tone.fire) }
     }
 
     /// Goes up when everybody is beaten.
@@ -72,16 +81,21 @@ struct FieldPainter {
         let raised = field.clearedAt.map { min(1, (clock - $0) / 1.2) } ?? 0
         let color = field.isCleared ? brush.tone.fire : brush.tone.gray(0.45)
         if field.isCleared { brush.glow(x: spot.x, y: spot.y, up: 8, radius: 18, brush.tone.fire, 0.3) }
-        brush.letters { strokes in
-            for step in 0..<15 { strokes.put(UInt8(ascii: "|"), x: spot.x, y: spot.y, up: Double(step) * 1.3, size: 1.1, strokes.gray(0.8)) }
-            strokes.put(UInt8(ascii: "@"), x: spot.x, y: spot.y, up: 20, size: 1.5, color)
-            for step in -4...4 { strokes.put(UInt8(ascii: "="), x: spot.x + Double(step), y: spot.y + 0.1, size: 1, strokes.gray(0.6)) }
-            for row in 0..<4 {
-                for column in 0..<(9 - row) {
-                    let wave = sin(clock * 5 - Double(column) * 0.6) * Double(column) * 0.09
-                    strokes.put(UInt8(ascii: "#"), x: spot.x - 1 - Double(column) * 0.9, y: spot.y, up: 3.5 + raised * 11 + Double(row) * 1.2 + wave, size: 0.9, color)
+        brush.shadow(x: spot.x, y: spot.y, halfWidth: 4)
+        brush.figure(at: spot) { figure in
+            figure.oval(0, 0.3, 3.6, 1.1, .solid(Ink(0x7C859C)))
+            figure.bar([(0, 0.6), (0, 19)], width: 0.7, Ink(0xC9D2E6), weight: 0.3)
+            let foot = 3.2 + raised * 10.4
+            func edge(_ height: Double) -> [(Double, Double)] {
+                (0...6).map { step in
+                    let along = Double(step) * 1.4
+                    return (-0.4 - along, foot + height + sin(clock * 5 - along * 0.6) * along * 0.09)
                 }
             }
+            let cloth = field.isCleared ? Ink(0xFFB92E) : Ink(0x6E7690)
+            figure.shape(edge(4.8) + edge(0).reversed(), isSmooth: false, .across([.init(cloth.shaded(0.25)), .init(cloth.lit(0.2), at: 0.35), .init(cloth.shaded(0.15), at: 0.6), .init(cloth, at: 1)]))
+            figure.write("ok", -4.4, foot + 2.4 + sin(clock * 5 - 2.4) * 0.35, size: 1.8, Ink(0x14161F), opacity: 0.75)
+            figure.oval(0, 19.6, 1.1, 1.1, .round(color), weight: 0.35)
         }
     }
 }

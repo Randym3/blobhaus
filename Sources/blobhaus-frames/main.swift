@@ -15,28 +15,32 @@ func printLine(_ frame: [String: Any]) throws {
     FileHandle.standardOutput.write(try JSONSerialization.data(withJSONObject: frame) + Data("\n".utf8))
 }
 
-func describe(_ canvas: AsciiCanvas) -> [String: Any] {
-    [
-        "background": hex(canvas.background),
-        "text": canvas.text.components(separatedBy: "\n"),
-        "colors": canvas.lines.map { $0.map { hex($0.color) }.joined() },
-    ]
-}
-
 func describe(_ picture: Picture) -> [String: Any] {
     func hundredths(_ value: Double) -> Int { Int((value * 100).rounded()) }
+    func numbers(_ outlines: [Picture.Outline]) -> [[Int]] {
+        outlines.map { outline in [outline.isSmooth ? 1 : 0] + outline.points.flatMap { [hundredths($0.x), hundredths($0.y)] } }
+    }
+    func list(_ stops: [Picture.Stop]) -> [[Any]] { stops.map { [hex($0.color), $0.opacity, $0.share] } }
     let marks: [[String: Any]] = picture.marks.map { mark in
         switch mark {
         case .letters(let letters):
-            // Four numbers for each letter: code, x, y, size.
+            // Five numbers for each letter: code, x, y, size, opacity.
             return [
-                "letters": letters.flatMap { [Int($0.code), hundredths($0.x), hundredths($0.y), hundredths($0.size)] },
+                "letters": letters.flatMap { [Int($0.code), hundredths($0.x), hundredths($0.y), hundredths($0.size), hundredths($0.opacity)] },
                 "colors": letters.map { hex($0.color) }.joined(),
             ]
-        case .shape(let corners, let fill):
-            return ["shape": corners.flatMap { [hundredths($0.x), hundredths($0.y)] }, "color": hex(fill)]
-        case .glow(let middle, let radius, let color, let strength):
-            return ["glow": [hundredths(middle.x), hundredths(middle.y), hundredths(radius), hundredths(strength)], "color": hex(color)]
+        case .shapes(let outlines, let fill):
+            switch fill {
+            case .flat(let color, let opacity): return ["shapes": numbers(outlines), "color": hex(color), "opacity": opacity]
+            case .fade(let stops, let start, let end): return ["shapes": numbers(outlines), "fade": [start.x, start.y, end.x, end.y], "stops": list(stops)]
+            case .round(let stops, let middle, let radius, let squash): return ["shapes": numbers(outlines), "round": [middle.x, middle.y, radius, squash], "stops": list(stops)]
+            }
+        case .lines(let outlines, let width, let color, let opacity, let isClosed):
+            return ["lines": numbers(outlines), "width": width, "color": hex(color), "opacity": opacity, "isClosed": isClosed]
+        case .glow(let middle, let radius, let squash, let color, let strength):
+            return ["glow": [middle.x, middle.y, radius, squash, strength], "color": hex(color)]
+        case .stamp(let name, let corner, let picture):
+            return ["stamp": describe(picture), "name": name, "corner": [corner.x, corner.y]]
         }
     }
     return ["columns": picture.columns, "rows": picture.rows, "background": hex(picture.background), "marks": marks]
@@ -68,7 +72,7 @@ options.lighting = CommandLine.arguments.last == "day" ? .day : .night
 /// Backdrops are big, and the same for many frames in a row, so each is printed only when it changes.
 var lastBackdrop = ""
 
-func printLine(_ frame: QuestFrame) throws {
+func printLine(_ frame: PictureFrame) throws {
     var line = describe(frame.front)
     if frame.backdropName != lastBackdrop { line["newBackdrop"] = describe(frame.backdrop) }
     lastBackdrop = frame.backdropName
@@ -112,5 +116,5 @@ var demo = DemoShift()
 for _ in 0..<Int(numbers[0] * numbers[1]) {
     for event in demo.advance(by: frameLength) { world.hear(event) }
     world.advance(by: frameLength)
-    try printLine(describe(world.painted(options)))
+    try printLine(world.painted(options))
 }

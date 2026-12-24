@@ -1,6 +1,6 @@
 # Blobhaus
 
-A Mac app that shows your coding agents as little round blobs in an ASCII office. Start Claude Code, Codex, or OpenCode in any terminal and a blob walks in.
+A Mac app that shows your coding agents as little round blobs in a cozy office. Start Claude Code, Codex, or OpenCode in any terminal and a blob walks in.
 
 | What the agent does | What its blob does |
 | --- | --- |
@@ -154,11 +154,11 @@ The copy comes with `node_modules` and `.env` files. Other things that git ignor
 ## How it works
 
 ```
-agent's hook -> ~/.blobhaus/mailbox -> HookReport -> AgentEvent -> World -> AsciiCanvas -> window
-keys and mouse -> Controls -> Quest or Adventure -> Picture -> window
+agent's hook -> ~/.blobhaus/mailbox -> HookReport -> AgentEvent -> World -> PictureFrame -> window
+keys and mouse -> Controls -> Quest or Adventure -> PictureFrame -> window
 ```
 
-The room is an `AsciiCanvas`, a grid of characters. The world outside is a `Picture`, where letters can stand anywhere, and that is what makes it move smoothly.
+A `PictureFrame` is a still backdrop, drawn once and kept, and a `Picture` of everything that moves on top of it. A `Picture` is a list of shaded shapes, lines, soft light, and a few letters. Draw things that stand up with a `Figure`: it gives every part a dark edge and light from the top left.
 
 - `Sources/BlobhausCore` is the office: who is at work (`Crew`), where things stand (`Room`), how blobs and roaches move (`World`), and how it all looks (`Art`). `Game` is the world outside with the gunfights: its `Rules`, its `Play`, and its `Art`. `Adventure` is the turn-based game, in the same three parts. It borrows the enemies, the places, and the brushes from `Game`. It has no Mac code, so it also runs and gets tested on Linux.
 - `Sources/BlobhausMemory` is the shared memory. `MemoryStore` is the only type that knows how it is stored. `Sources/blobhaus-memory` is the small program that agents run to reach it.
@@ -177,11 +177,11 @@ swift test
 swift run blobhaus-frames 60 15 | python3 Tools/render_frames.py /tmp/frames
 ```
 
-The second command turns the demo into pictures. It needs Python with Pillow. Add `day` after the two numbers for the light room, `game` before them for gunfights that play themselves, or `adventure` for the turn-based game. After changing an enemy in `Bestiary.swift`, run `swift run blobhaus-frames enemies > ENEMIES.md`.
+The second command turns the demo into pictures. It needs Python with `skia-python`. Add `day` after the two numbers for the light room, `game` before them for gunfights that play themselves, or `adventure` for the turn-based game. After changing an enemy in `Bestiary.swift`, run `swift run blobhaus-frames enemies > ENEMIES.md`.
 
 ## Why it stays light
 
-The game moves in fixed steps of 1/60 second and draws 60 pictures a second, or 30 on a Mac that can't keep up. The room draws 15. Backgrounds are painted once and reused. There can never be more than 14 enemies, 40 shots, 24 pieces of loot, and 90 effects at a time, and a turn-based fight never has more than 3 enemies and 60 effects. Nothing is drawn while the window is hidden, and time lost to a hiccup is dropped, not caught up on.
+The game moves in fixed steps of 1/60 second and draws 60 pictures a second, or 30 on a Mac that can't keep up. The room draws 15. Walls, floors, trees and hills are drawn once and reused, and so are soft light and everything that looks the same in each picture, such as desks, rocks and menu boxes (see `Brush.stamp`). There can never be more than 14 enemies, 40 shots, 24 pieces of loot, and 90 effects at a time, and a turn-based fight never has more than 3 enemies and 60 effects. Nothing is drawn while the window is hidden, and time lost to a hiccup is dropped, not caught up on.
 
 ## Known limits
 

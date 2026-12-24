@@ -4,7 +4,10 @@ import Foundation
 struct GunslingerArt {
     struct Look {
         let word: String
-        let shades: ClosedRange<Double>
+        let color: Ink
+        /// The light along the dark side, and the letters.
+        let rim: Ink
+        let ink: Ink
         let trim: Ink
         let eye: Ink
         let isEvil: Bool
@@ -30,17 +33,23 @@ struct GunslingerArt {
     var isAsleep = false
     /// From 0, still under the ground, to 1, fully out.
     var arrival = 1.0
+    /// Height above the ground, on top of its own hops.
+    var up = 0.0
 
     func paint(with brush: inout Brush) {
-        let up = hop
+        let up = up + hop
         let ball = body(brush.tone)
-        paintShadow(with: &brush, up: up)
+        brush.shadow(x: position.x, y: position.y, up: up, halfWidth: ball.halfWidth)
         let isAimingAway = aim.y < -0.15
         if isAimingAway { paintRevolver(with: &brush, up: up) }
-        ball.paint(with: &brush, at: position, up: up)
         let isBlinking = isAsleep || (clock + position.x * 0.01).truncatingRemainder(dividingBy: 3.7) < 0.11
-        ball.paintEyes(with: &brush, at: position, up: up, color: look.eye, isClosed: isBlinking, isEvil: look.isEvil)
-        if look.hasHat { paintHat(on: ball, with: &brush, up: up) } else if look.isEvil { paintHood(on: ball, with: &brush, up: up) }
+        brush.figure(at: position, up: up) { figure in
+            if isHit { figure.flash = .white }
+            if look.isEvil && !look.hasHat { paintHood(on: ball, with: &figure) }
+            ball.paint(on: &figure)
+            ball.paintEyes(on: &figure, color: look.eye, isClosed: isBlinking, isEvil: look.isEvil)
+            if look.hasHat { paintHat(on: ball, with: &figure) }
+        }
         if !isAimingAway { paintRevolver(with: &brush, up: up) }
     }
 
@@ -59,75 +68,33 @@ struct GunslingerArt {
         ball.stretch = max(0.2, (1 + breath + bounce - kick - 0.42 * duck - (isAsleep ? 0.35 : 0)) * arrival)
         ball.lean = velocity.x * 0.075 - aim.x * 2.4 * exp(-sinceShot * 8)
         ball.turn = turn.angle
-        ball.shades = look.shades
-        ball.color = isHit ? tone.gray(1) : nil
+        ball.color = look.color
+        ball.rim = look.rim
+        ball.ink = look.ink
         return ball
-    }
-
-    private func paintShadow(with brush: inout Brush, up: Double) {
-        brush.letters { strokes in
-            for step in -5...5 {
-                strokes.put(UInt8(ascii: "_"), x: position.x + Double(step) * (1 - up * 0.06), y: position.y - 0.1, size: 0.9, strokes.gray(0.13))
-            }
-        }
     }
 
     // MARK: Hat and hood
 
-    private func paintHat(on ball: BallArt, with brush: inout Brush, up: Double) {
-        let x = position.x + ball.lean * 0.95, y = position.y
+    private func paintHat(on ball: BallArt, with figure: inout Figure) {
         // The brim floats a little behind every hop.
-        let brim = up + ball.halfHeight * 1.86 + abs(sin(steps - 0.6)) * 0.7 * pace
+        let brim = ball.halfHeight * 1.8 + abs(sin(steps - 0.6)) * 0.7 * pace
         let tilt = -velocity.x * 0.006 + aim.x * 0.1 * exp(-sinceShot * 7)
-        let halfWidth = 7.6, halfHeight = 2.1
-
-        brush.fillOval(x: x, y: y, up: brim, halfWidth: halfWidth, halfHeight: halfHeight, tilt: tilt)
-        brush.letters { strokes in
-            for row in -2...2 {
-                let down = Double(row) / 2.5
-                let reach = (1 - down * down).squareRoot() * (halfWidth - 1)
-                for across in stride(from: -reach, through: reach, by: 1.1) {
-                    strokes.put(UInt8(ascii: "+"), x: x + across, y: y, up: brim + down * halfHeight + across * tilt, size: 0.6, strokes.gray(0.42))
-                }
-            }
-            for step in 0..<46 {
-                let angle = Double(step) / 46 * 2 * .pi + turn.angle * 0.5
-                let across = cos(angle) * halfWidth
-                strokes.put(UInt8(ascii: "o"), x: x + across, y: y, up: brim + sin(angle) * halfHeight + across * tilt, size: 0.7, look.trim)
-            }
-        }
-        let crown = brim + 1.9
-        brush.fillOval(x: x, y: y, up: crown, halfWidth: 3.8, halfHeight: 2.5, tilt: tilt)
-        brush.letters { strokes in
-            for row in 0..<4 {
-                let height = Double(row) * 1.1 - 1.2
-                let reach = 3.6 - Double(row) * 0.45
-                for across in stride(from: -reach, through: reach, by: 0.8) {
-                    let light = 0.35 + 0.12 * Double(row) - across * 0.04
-                    strokes.put(UInt8(ascii: row == 0 ? "=" : "#"), x: x + across, y: y, up: crown + height + across * tilt, size: 0.75, row == 0 ? look.trim : strokes.gray(light))
-                }
-            }
-        }
+        let felt = Ink(0x23262F)
+        figure.oval(0, brim, 7.8, 1.9, turned: tilt, .solid(felt.lit(0.1)))
+        figure.shape([(-4, brim + 0.4), (-3.6, brim + 4), (-1.6, brim + 5), (0, brim + 4.3), (1.6, brim + 5), (3.6, brim + 4), (4, brim + 0.4), (0, brim - 0.5)], isSmooth: true, .solid(felt.lit(0.16)))
+        figure.line([(-3.8, brim + 1), (0, brim + 0.3), (3.8, brim + 1)], isSmooth: true, width: 1, look.trim)
     }
 
-    /// Two rows around the head with a tip that lags behind.
-    private func paintHood(on ball: BallArt, with brush: inout Brush, up: Double) {
-        let middle = up + ball.halfHeight
-        brush.letters { strokes in
-            for ring in 0..<2 {
-                let reach = 1.04 + Double(ring) * 0.13
-                for step in 0...22 {
-                    let angle = (-0.15 + Double(step) / 22 * 1.3) * .pi
-                    let height = sin(angle)
-                    // Pointed at the top.
-                    let tip = pow(max(0, height), 6) * 2.4
-                    strokes.put(
-                        UInt8(ascii: ring == 0 ? "%" : "/"), x: position.x + cos(angle) * ball.halfWidth * reach + ball.lean * (height + 1) / 2 - velocity.x * 0.03 * tip,
-                        y: position.y, up: middle + height * ball.halfHeight * reach + tip, size: 0.75, strokes.gray(ring == 0 ? 0.62 : 0.34)
-                    )
-                }
-            }
-        }
+    /// A pointed hood behind the head. Its tip lags behind.
+    private func paintHood(on ball: BallArt, with figure: inout Figure) {
+        let width = ball.halfWidth, tall = ball.halfHeight * 2, lag = -velocity.x * 0.05
+        let cloth = look.color.shaded(0.35)
+        figure.shape([
+            (-width * 1.13, tall * 0.26), (-width * 1.17, tall * 0.62), (-width * 0.78, tall * 1.02), (lag - 0.4, tall + 3.6), (lag + 0.9, tall + 3.2),
+            (width * 0.78, tall * 1.02), (width * 1.17, tall * 0.62), (width * 1.13, tall * 0.26), (0, tall * 0.1),
+        ], isSmooth: true, .solid(cloth))
+        figure.line([(-width * 1.05, tall * 0.4), (-width * 1.02, tall * 0.74), (-width * 0.5, tall * 1.06), (lag, tall + 2.2)], isSmooth: true, width: 0.35, look.trim, opacity: 0.55)
     }
 
     // MARK: Revolver
@@ -141,28 +108,22 @@ struct GunslingerArt {
         let ease = raise * raise * (3 - 2 * raise)
         let along = Heading(aim.x * ease + side * 0.25 * (1 - ease), aim.y * ease + (1 - ease)).turned(by: -side * kick)
         let reach = 5.2 + 1.4 * ease - kick * 2
-        let hand = (x: position.x + along.x * reach, up: up + 5 * (1 - 0.4 * duck) - along.y * reach * 0.8)
-        let grip = along.turned(by: side * 1.9)
-        let metal = brush.tone.gray(1), barrel = Self.stroke(along: along)
-
-        brush.letters { strokes in
-            for step in 0..<2 {
-                let down = Double(step) * 0.8 + 0.5
-                strokes.put(UInt8(ascii: "o"), x: hand.x + grip.x * down, y: position.y, up: hand.up - grip.y * down, size: 0.8, strokes.gray(0.6))
-            }
-            // The drum turns one chamber with the click.
-            strokes.put(UInt8(ascii: sinceClick < 0.12 ? "0" : "8"), x: hand.x, y: position.y, up: hand.up, size: 1.05, metal)
-            for step in 1...5 {
-                let ahead = Double(step) * 0.85
-                strokes.put(barrel, x: hand.x + along.x * ahead, y: position.y, up: hand.up - along.y * ahead, size: 0.95, metal)
-            }
+        let hand = (x: along.x * reach, up: 5 * (1 - 0.4 * duck) - along.y * reach * 0.8)
+        let grip = along.turned(by: side * 1.9), over = along.turned(by: -side * .pi / 2)
+        func at(_ ahead: Double, _ above: Double) -> (Double, Double) {
+            (hand.x + along.x * ahead + over.x * above, hand.up - along.y * ahead - over.y * above)
         }
-    }
-
-    /// The character that points along a direction.
-    static func stroke(along heading: Heading) -> UInt8 {
-        if abs(heading.y) < 0.4 { return UInt8(ascii: "=") }
-        if abs(heading.x) < 0.4 { return UInt8(ascii: "|") }
-        return UInt8(ascii: heading.x * heading.y > 0 ? "\\" : "/")
+        let steel = Ink(0xA9B4CC), wood = Ink(0x8A5A34)
+        brush.figure(at: position, up: up) { figure in
+            figure.shape([at(-0.5, -0.4), at(0.7, -0.4), (hand.x + grip.x * 2.3 + along.x * 0.5, hand.up - grip.y * 2.3 - along.y * 0.5), (hand.x + grip.x * 2.4 - along.x * 0.8, hand.up - grip.y * 2.4 + along.y * 0.8)], .solid(wood), weight: 0.3)
+            figure.shape([at(0.4, -0.15), at(5.4, -0.05), at(5.4, 0.85), at(0.4, 0.95)], .down(steel.lit(0.5), steel.shaded(0.35)), weight: 0.3)
+            // The hammer, which goes back until the click.
+            figure.line([at(-0.4, 0.6), at(sinceClick < 0.24 ? -1.3 : -0.9, sinceClick < 0.24 ? 0.7 : 1.5)], width: 0.5, steel)
+            figure.shape([at(0.1, -0.65), at(1.9, -0.65), at(1.9, 1.05), at(0.1, 1.05)], .solid(steel.shaded(0.15)), weight: 0.3)
+            // The drum turns one chamber with the click.
+            let chamber = sinceClick < 0.12 ? 0.5 : 0.1
+            figure.lines([[at(0.2, chamber), at(1.8, chamber)]], width: 0.22, figure.edge)
+            figure.line([at(1.9, 0.75), at(5.2, 0.65)], width: 0.18, .white, opacity: 0.8)
+        }
     }
 }

@@ -59,7 +59,7 @@ final class Office: ObservableObject {
         updateSidebar(now: now)
     }
 
-    func painted(_ options: RoomOptions) -> AsciiCanvas { world.painted(options) }
+    func painted(_ options: RoomOptions) -> PictureFrame { world.painted(options) }
 
     /// What to shout into the game when an agent waits for an answer.
     var callForYou: String? {

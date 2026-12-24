@@ -12,12 +12,12 @@ struct QuestDisplay {
         paintKeys(with: &brush)
         paintBossBar(with: &brush)
         paintAnnouncement(with: &brush)
-        if let notice { paintLine(notice, y: 4.4, brush.tone.fire, with: &brush) }
+        if let notice { PanelArt(clock: quest.clock).notice(notice, y: 4.8, brush.tone.fire, with: &brush) }
     }
 
     private func paintStatus(with brush: inout Brush) {
         let tone = brush.tone, hero = quest.hero
-        fillRow(from: 0, to: 3.2, with: &brush)
+        PanelArt.strip(from: 0, to: 3.2, with: &brush)
         GaugeArt(name: "HP", value: hero.health, full: hero.gear.health, color: GaugeArt.health, width: 40, isBig: true, clock: quest.clock).paint(with: &brush, left: 2, y: 1.6)
         GaugeArt(name: "FOCUS", value: hero.focus, full: hero.gear.focus, color: GaugeArt.mana, width: 20, isBig: false, clock: quest.clock).paint(with: &brush, left: 50, y: 1.6)
         paintChambers(left: 80, with: &brush)
@@ -37,12 +37,16 @@ struct QuestDisplay {
         }
         for chamber in 0..<Hero.chambers {
             let isLoaded = chamber < loaded
-            brush.write(isLoaded ? "(o)" : "( )", left: left + Double(chamber) * 3, y: 1.6, isLoaded ? brush.tone.fire : brush.tone.gray(0.35))
+            let x = left + 1 + Double(chamber) * 2.7
+            brush.shape(ovalPoints(x: x, y: 1.6, halfWidth: 1.15, halfHeight: 0.58), isSmooth: true, .flat(Ink(0x0A0B12)))
+            guard isLoaded else { continue }
+            brush.shape(ovalPoints(x: x, y: 1.6, halfWidth: 0.95, halfHeight: 0.48), isSmooth: true, .round(brush.tone.fire))
+            brush.shape(ovalPoints(x: x, y: 1.6, halfWidth: 0.36, halfHeight: 0.18), isSmooth: true, .flat(Ink(0x8A5A12)))
         }
     }
 
     private func paintKeys(with brush: inout Brush) {
-        fillRow(from: rows - 1.7, to: rows, with: &brush)
+        PanelArt.strip(from: rows - 1.8, to: rows, with: &brush)
         let hero = quest.hero
         let keys: [(key: String, name: String, isReady: Bool)] = [
             ("WASD", "move", true), ("CLICK/J", "shoot", hero.rounds > 0), ("R", "reload", hero.rounds < Hero.chambers), ("SPACE", "sword", true),
@@ -59,15 +63,11 @@ struct QuestDisplay {
 
     private func paintBossBar(with brush: inout Brush) {
         guard let boss = quest.foes.first(where: \.enemy.isBoss) else { return }
-        let width = 64
-        let filled = Int((boss.health / boss.maxHealth * Double(width)).rounded(.up))
-        let left = (columns - Double(width)) / 2
+        let width = 64.0, left = (columns - width) / 2
+        GaugeArt(name: "", value: boss.health, full: boss.maxHealth, color: GaugeArt.health, width: width, isBig: true, clock: quest.clock, showsNumbers: false).paint(with: &brush, left: left - 1.2, y: rows - 3.4)
         if boss.shield.isUp {
-            let shielded = Int((boss.shield.left / boss.shield.full * Double(width)).rounded(.up))
-            brush.write(String(repeating: "=", count: shielded), left: left, y: rows - 2.2, brush.tone.shield)
+            GaugeArt(name: "", value: boss.shield.left, full: boss.shield.full, color: Ink(0x7CC4FF), width: width, isBig: false, clock: quest.clock, showsNumbers: false).paint(with: &brush, left: left - 1.2, y: rows - 5.2)
         }
-        brush.write(String(repeating: "|", count: filled), left: left, y: rows - 3, brush.tone.danger)
-        brush.write(String(repeating: ".", count: width - filled), left: left + Double(filled), y: rows - 3, brush.tone.gray(0.35))
     }
 
     private func paintAnnouncement(with brush: inout Brush) {
@@ -104,31 +104,7 @@ struct QuestDisplay {
         quest.foes.contains { $0.shield.isUp } ? "Break the blue shields first. The sword does it twice as fast." : "They hide and shoot. So can you."
     }
 
-    /// Slides in from wide apart to close together.
     private func announce(_ title: String, _ line: String, _ color: Ink, _ age: Double, with brush: inout Brush) {
-        let letters = Array(title.uppercased())
-        let gap = 3 + 3 * exp(-age * 7)
-        let width = max(Double(letters.count) * 3, Double(line.count)) / 2 + 4
-        brush.fill([
-            Position(x: columns / 2 - width, y: 5.5), Position(x: columns / 2 + width, y: 5.5),
-            Position(x: columns / 2 + width, y: 10.5), Position(x: columns / 2 - width, y: 10.5),
-        ])
-        for (index, letter) in letters.enumerated() where letter != " " {
-            brush.write(String(letter), x: columns / 2 + (Double(index) - Double(letters.count - 1) / 2) * gap, y: 7, size: 2, color)
-        }
-        brush.write(line, x: columns / 2, y: 9.4, brush.tone.gray(0.75))
-    }
-
-    private func paintLine(_ text: String, y: Double, _ color: Ink, with brush: inout Brush) {
-        let half = Double(text.count) / 2 + 2
-        brush.fill([
-            Position(x: columns / 2 - half, y: y - 0.6), Position(x: columns / 2 + half, y: y - 0.6),
-            Position(x: columns / 2 + half, y: y + 0.6), Position(x: columns / 2 - half, y: y + 0.6),
-        ])
-        brush.write(text, x: columns / 2, y: y, color)
-    }
-
-    private func fillRow(from top: Double, to bottom: Double, with brush: inout Brush) {
-        brush.fill([Position(x: 0, y: top), Position(x: columns, y: top), Position(x: columns, y: bottom), Position(x: 0, y: bottom)])
+        PanelArt(clock: quest.clock).title(title, line, y: 7.4, color, age: age, with: &brush)
     }
 }

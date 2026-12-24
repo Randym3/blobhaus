@@ -1,5 +1,5 @@
-/// The colors of the world outside: chalk on black by night, pencil on paper by day. Color is saved for what matters:
-/// fire for you, green for hackers, blue for shields, red for danger.
+/// The colors that mean the same everywhere: fire for you, green for hackers, blue for shields, red for danger.
+/// The colors of each place are in Land.swift.
 struct Tone: Sendable {
     let background: Ink
     private let ink: Ink
@@ -10,7 +10,7 @@ struct Tone: Sendable {
 
     static func of(_ lighting: Lighting) -> Tone { lighting == .night ? night : day }
 
-    private static let night = Tone(background: Ink(0x0B0B0D), ink: Ink(0xF4F4F6), isDark: true)
+    private static let night = Tone(background: Ink(0x0C0D14), ink: Ink(0xF4F4F6), isDark: true)
     private static let day = Tone(background: Ink(0xF1EFE9), ink: Ink(0x17171A), isDark: false)
 
     private init(background: Ink, ink: Ink, isDark: Bool) {
@@ -36,4 +36,15 @@ struct Tone: Sendable {
     var shield: Ink { tint(Ink(0x7CC4FF)) }
     var danger: Ink { tint(Ink(0xFF4B4B)) }
     var glow: Double { isDark ? 1 : 0.35 }
+
+    var name: String { isDark ? "night" : "day" }
+
+    /// The line around solid things.
+    var edge: Ink { isDark ? Ink(0x07080F) : Ink(0x2B2A33) }
+    var shadow: Ink { isDark ? Ink(0x020308) : Ink(0x2A2838) }
+    /// How dark shadows are.
+    var shade: Double { isDark ? 0.85 : 0.5 }
+    /// Boxes with words in them.
+    var panel: Ink { isDark ? Ink(0x1B1E2B) : Ink(0xFBFAF6) }
+    var panelEdge: Ink { isDark ? Ink(0x565D78) : Ink(0x9C988C) }
 }

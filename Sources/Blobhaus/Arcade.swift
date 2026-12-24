@@ -60,7 +60,7 @@ final class Arcade: ObservableObject {
         }
     }
 
-    func painted(_ lighting: Lighting, notice: String?) -> QuestFrame {
+    func painted(_ lighting: Lighting, notice: String?) -> PictureFrame {
         mode == .turns ? adventure.painted(lighting, notice: notice) : quest.painted(lighting, notice: notice)
     }
 

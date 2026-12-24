@@ -5,7 +5,6 @@ import BlobhausCore
 struct LetterSet {
     let size: CGFloat
     let font: CTFont
-    let ascent: CGFloat
     /// Half the height of a capital letter, to put a letter's middle somewhere.
     let halfCapital: CGFloat
     /// One for each ASCII code.
@@ -22,7 +21,6 @@ struct LetterSet {
     init(size: CGFloat) {
         self.size = size
         font = CTFontCreateWithName(Self.fontName, size, nil)
-        ascent = CTFontGetAscent(font)
         halfCapital = CTFontGetCapHeight(font) / 2
         let codes = (0..<128).map { UniChar($0) }
         CTFontGetGlyphsForCharacters(font, codes, &glyphs, codes.count)
@@ -33,7 +31,7 @@ struct LetterSet {
 }
 
 extension CGColor {
-    static func make(_ ink: Ink) -> CGColor {
-        CGColor(srgbRed: CGFloat(ink.red) / 255, green: CGFloat(ink.green) / 255, blue: CGFloat(ink.blue) / 255, alpha: 1)
+    static func make(_ ink: Ink, opacity: Double = 1) -> CGColor {
+        CGColor(srgbRed: CGFloat(ink.red) / 255, green: CGFloat(ink.green) / 255, blue: CGFloat(ink.blue) / 255, alpha: min(1, opacity))
     }
 }

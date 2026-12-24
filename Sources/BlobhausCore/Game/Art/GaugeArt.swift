@@ -19,34 +19,37 @@ struct GaugeArt {
 
     /// `y` is the middle line.
     func paint(with brush: inout Brush, left: Double, y: Double) {
-        let tone = brush.tone
-        let letterSize = isBig ? 1.4 : 1
-        brush.write(name, left: left, y: y, size: letterSize, tone.tint(color))
-        let start = left + Double(name.count) * letterSize + 1.2, end = start + width
-        box(from: start, to: end, y, tone.tint(color, 0.17), with: &brush)
-        // Below a quarter it beats like a heart.
-        let isLow = share < 0.25 && color == Self.health
-        let beat = isLow ? 0.6 + 0.4 * abs(sin(clock * 6)) : 0.75
-        if share > 0 { box(from: start, to: start + width * share, y, tone.tint(color, beat), with: &brush) }
-        brush.letters { strokes in
-            // Letters on top, so that it is still made of text.
-            for x in stride(from: start + 0.5, to: end, by: 1) {
-                let isFilled = x - start < width * share
-                strokes.put(UInt8(ascii: isFilled ? "/" : "."), x: x, y: y, size: isBig ? 1.5 : 1.05, tone.tint(color, isFilled ? 1 : 0.35))
-            }
-            for side in [start - 0.4, end + 0.4] {
-                strokes.put(UInt8(ascii: side < start ? "[" : "]"), x: side, y: y, size: isBig ? 1.9 : 1.3, tone.gray(0.9))
-            }
+        let tone = brush.tone, letterSize = isBig ? 1.4 : 1
+        brush.writeBold(name, x: left + Double(name.count - 1) / 2 * letterSize, y: y, size: letterSize, tone.tint(color), on: tone.panel)
+        let start = left + Double(name.count) * letterSize + 1.2, end = start + width, half = height / 2
+        // A dark groove in a light frame.
+        brush.stamp("gauge \(width) \(height) \(color)", left: start - 1, top: y - half - 1, right: end + 1, bottom: y + half + 1) { brush in
+            bar(from: start - 0.35, to: end + 0.35, y, half + 0.18, .down(Ink(0xAEB6CC), Ink(0x4A5168)), with: &brush)
+            bar(from: start - 0.1, to: end + 0.1, y, half + 0.05, .flat(Ink(0x0A0B12)), with: &brush)
+            bar(from: start, to: end, y, half, .down(color.shaded(0.86), color.shaded(0.72)), with: &brush)
         }
+        // Below a quarter it beats like a heart.
+        let isLow = share < 0.25 && color == Self.health, beat = isLow ? 0.25 * abs(sin(clock * 6)) : 0
+        if share > 0 {
+            let reach = start + max(0.5, width * share)
+            bar(from: start, to: reach, y, half, .down([.init(color.lit(0.3 + beat)), .init(color.lit(beat), at: 0.45), .init(color.shaded(0.4), at: 1)]), with: &brush)
+            // Light along the top, like on glass.
+            brush.box(left: start + 0.3, top: y - half * 0.72, right: max(start + 0.3, reach - 0.3), bottom: y - half * 0.3, .flat(.white, 0.32))
+        }
+        let marks = stride(from: 0.1, to: 0.95, by: 0.1).map { share in
+            [Position(x: start + width * share, y: y + half * 0.35), Position(x: start + width * share, y: y + half)]
+        }
+        brush.lines(marks, width: 0.14, Ink(0x05060F), opacity: 0.55)
         guard showsNumbers else { return }
-        let text = "\(Int(value.rounded(.up)))/\(Int(full))"
-        let size = isBig ? 1.3 : 0.95, half = Double(text.count) * size / 2 + 0.6
-        box(from: (start + end) / 2 - half, to: (start + end) / 2 + half, y, tone.background, height: height * 0.86, with: &brush)
-        brush.write(text, x: (start + end) / 2, y: y, size: size, tone.gray(1))
+        brush.writeBold("\(Int(value.rounded(.up)))/\(Int(full))", x: (start + end) / 2, y: y, size: isBig ? 1.35 : 0.98, .white)
     }
 
-    private func box(from left: Double, to right: Double, _ y: Double, _ color: Ink, height: Double? = nil, with brush: inout Brush) {
-        let half = (height ?? self.height) / 2
-        brush.fill([Position(x: left, y: y - half), Position(x: right, y: y - half), Position(x: right, y: y + half), Position(x: left, y: y + half)], color)
+    private func bar(from left: Double, to right: Double, _ y: Double, _ half: Double, _ paint: Paint, with brush: inout Brush) {
+        // Corners cut off, but never past the middle.
+        let corner = min(0.45, (right - left) / 2)
+        brush.shape([
+            (left + corner, y - half), (right - corner, y - half), (right, y - half + corner / 2), (right, y + half - corner / 2),
+            (right - corner, y + half), (left + corner, y + half), (left, y + half - corner / 2), (left, y - half + corner / 2),
+        ], paint)
     }
 }

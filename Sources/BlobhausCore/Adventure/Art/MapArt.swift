@@ -50,52 +50,75 @@ struct MapArt {
     private static func paintedBackdrop(_ lighting: Lighting) -> Picture {
         var brush = Brush(columns: Camera.columns, rows: Camera.rows, tone: .of(lighting))
         var dice = Dice(seed: 12)
-        for island in islands {
-            brush.fill((0..<60).map { island.edge(Double($0) / 60 * 2 * .pi) })
-            brush.letters { strokes in
-                for y in stride(from: 8.0, to: 44, by: 0.78) {
-                    for x in stride(from: island.middle.x - 36, to: island.middle.x + 36, by: 0.95) {
-                        guard island.contains(Position(x: x, y: y)) else { continue }
-                        let patch = 0.5 + 0.5 * sin(x * 0.21 + island.seed) * cos(y * 0.5 + x * 0.05)
-                        strokes.put(Array(".,:;'\"".utf8).randomElement(using: &dice)!, x: x, y: y, size: 0.85, strokes.tone.tint(island.ground, 0.25 + 0.3 * patch))
-                    }
-                }
-                // Two rows of beach.
-                for step in 0..<300 {
-                    let angle = Double(step) / 300 * 2 * .pi
-                    for ring in 0..<2 {
-                        let spot = island.edge(angle, 1 - Double(ring) * 0.025)
-                        strokes.put(UInt8(ascii: ring == 0 ? "#" : "o"), x: spot.x, y: spot.y, size: 0.8, strokes.tone.tint(island.ground, ring == 0 ? 0.95 : 0.7))
-                    }
-                }
-            }
-        }
+        let isNight = lighting == .night, sea = isNight ? Ink(0x10305A) : Ink(0x5FAEDC)
+        brush.box(left: 0, top: 0, right: Camera.columns, bottom: Camera.rows, .down(sea.shaded(isNight ? 0.45 : 0), sea.lit(isNight ? 0.02 : 0.2)))
+        for island in islands { paint(island, isNight: isNight, with: &brush, &dice) }
         paintWay(with: &brush)
-        for island in islands { paintTrees(on: island, with: &brush, &dice) }
+        for island in islands { paintTrees(on: island, isNight: isNight, with: &brush, &dice) }
         paintHut(with: &brush)
         paintVolcano(with: &brush)
+        let dark = Ink(0x05060F), strength = isNight ? 0.5 : 0.12
+        brush.box(left: 0, top: 0, right: 14, bottom: Camera.rows, .across([.init(dark, strength), .init(dark, 0, at: 1)]))
+        brush.box(left: Camera.columns - 14, top: 0, right: Camera.columns, bottom: Camera.rows, .across([.init(dark, 0), .init(dark, strength, at: 1)]))
         return brush.picture
     }
 
-    /// Dots from stop to stop, and planks over the water.
-    private static func paintWay(with brush: inout Brush) {
-        for (start, end) in zip(stops, stops.dropFirst()) {
-            let isBridge = start.x < 75 && end.x > 75
-            let length = start.distance(to: end)
-            brush.letters { strokes in
-                for step in stride(from: 0.0, to: length, by: isBridge ? 1.1 : 2) {
-                    let spot = start.moved(toward: end, by: step)
-                    if isBridge {
-                        for plank in -1...1 { strokes.put(UInt8(ascii: plank == 0 ? "H" : "="), x: spot.x, y: spot.y + Double(plank) * 0.75, size: 0.95, strokes.gray(plank == 0 ? 0.45 : 0.75)) }
-                    } else {
-                        strokes.put(UInt8(ascii: "o"), x: spot.x, y: spot.y, size: 0.95, strokes.gray(0.8))
-                    }
-                }
+    /// A thick slice of land in the water: shallows, cliffs, a beach, and grass on top.
+    private static func paint(_ island: Island, isNight: Bool, with brush: inout Brush, _ dice: inout Dice) {
+        func edge(_ share: Double, down: Double = 0) -> [(Double, Double)] {
+            (0..<48).map { step in
+                let spot = island.edge(Double(step) / 48 * 2 * .pi, share)
+                return (spot.x, spot.y + down)
+            }
+        }
+        let ground = isNight ? island.ground.shaded(0.38) : island.ground.lit(0.3), rock = isNight ? Ink(0x4A4458) : Ink(0xA89886), sand = isNight ? Ink(0xA8946E) : Ink(0xF2E2B4)
+        brush.shape(edge(1.13, down: 2.2), isSmooth: true, .flat(Ink(0x3FA0C8), isNight ? 0.16 : 0.4))
+        brush.shape(edge(1.07, down: 2), isSmooth: true, .flat(Ink(0x6FD0E4), isNight ? 0.2 : 0.5))
+        brush.line(edge(1.045, down: 2.1), isSmooth: true, isClosed: true, width: 0.4, .white, opacity: 0.4)
+        // The cliff is the same edge again, further down.
+        brush.shape(edge(1.01, down: 2.1), isSmooth: true, .down(rock.shaded(0.3), rock.shaded(0.62)))
+        brush.shape(edge(1.01, down: 1.2), isSmooth: true, .down(rock.shaded(0.1), rock.shaded(0.35)))
+        brush.shape(edge(1), isSmooth: true, .down(sand.shaded(0.25), sand))
+        brush.shape(edge(0.955, down: -0.15), isSmooth: true, .flat(ground.shaded(0.4)))
+        brush.shape(edge(0.945, down: -0.4), isSmooth: true, .solid(ground))
+        for _ in 0..<16 {
+            let spot = Position(x: .random(in: island.middle.x - 24...island.middle.x + 24, using: &dice), y: .random(in: 14...38, using: &dice)), size = Double.random(in: 3...7, using: &dice)
+            guard island.contains(spot, margin: 0.72) else { continue }
+            brush.shape(ovalPoints(x: spot.x, y: spot.y, halfWidth: size, halfHeight: size * 0.3), isSmooth: true, .rings([.init(ground.lit(0.25), 0.5), .init(ground.lit(0.25), 0, at: 1)]))
+        }
+        brush.letters { strokes in
+            for _ in 0..<420 {
+                let spot = Position(x: .random(in: island.middle.x - 34...island.middle.x + 34, using: &dice), y: .random(in: 9...43, using: &dice))
+                guard island.contains(spot, margin: 0.9) else { continue }
+                strokes.put(Array(".,:;'\"".utf8).randomElement(using: &dice)!, x: spot.x, y: spot.y, size: 0.85, ground.lit(0.45), opacity: 0.6)
             }
         }
     }
 
-    private static func paintTrees(on island: Island, with brush: inout Brush, _ dice: inout Dice) {
+    /// Stepping stones from stop to stop, and planks over the water.
+    private static func paintWay(with brush: inout Brush) {
+        for (start, end) in zip(stops, stops.dropFirst()) {
+            let length = start.distance(to: end)
+            guard start.x < 75 && end.x > 75 else {
+                let spots = stride(from: 3.0, to: length, by: 2.6).map { start.moved(toward: end, by: $0) }
+                brush.lines([[start, end]], width: 3.4, Ink(0x05060F), opacity: 0.16)
+                for (down, paint) in [(0.28, Paint.flat(Ink(0x2A2636))), (0, .flat(Ink(0xD8CBB0)))] {
+                    brush.shapes(spots.map { spot in ovalPoints(x: spot.x, y: spot.y + down, halfWidth: 0.95, halfHeight: 0.4).map { Position(x: $0.0, y: $0.1) } }, isSmooth: true, paint)
+                }
+                continue
+            }
+            let wood = Ink(0xA9744A)
+            brush.lines([[Position(x: start.x, y: start.y + 2.6), Position(x: end.x, y: end.y + 2.6)]], width: 3.4, Ink(0x05060F), opacity: 0.3)
+            for step in stride(from: 0.0, to: length, by: 1.5) {
+                let spot = start.moved(toward: end, by: step)
+                brush.box(left: spot.x - 0.62, top: spot.y - 0.9, right: spot.x + 0.62, bottom: spot.y + 1.15, .flat(wood.shaded(0.65)))
+                brush.box(left: spot.x - 0.62, top: spot.y - 1, right: spot.x + 0.62, bottom: spot.y + 0.85, .down(wood.lit(0.2), wood.shaded(0.15)))
+            }
+            for side in [-1.0, 0.9] { brush.lines([[Position(x: start.x, y: start.y + side - 0.7), Position(x: end.x, y: end.y + side - 0.7)]], width: 0.35, Ink(0xE8D8B4)) }
+        }
+    }
+
+    private static func paintTrees(on island: Island, isNight: Bool, with brush: inout Brush, _ dice: inout Dice) {
         var trees: [Position] = []
         for _ in 0..<400 where trees.count < 26 {
             let spot = Position(x: .random(in: island.middle.x - 30...island.middle.x + 30, using: &dice), y: .random(in: 13...41, using: &dice))
@@ -105,15 +128,15 @@ struct MapArt {
             if isFree { trees.append(spot) }
         }
         for tree in trees.sorted(by: { $0.y < $1.y }) {
-            brush.fillOval(x: tree.x, y: tree.y, up: 4.6, halfWidth: 2.9, halfHeight: 3)
-            brush.letters { strokes in
-                strokes.put(UInt8(ascii: "|"), x: tree.x, y: tree.y, up: 0.6, size: 0.9, strokes.gray(0.5))
-                for row in -2...2 {
-                    let height = Double(row) / 2.4
-                    let reach = (1 - height * height).squareRoot() * 2.7
-                    for across in stride(from: -reach, through: reach, by: 0.8) {
-                        strokes.put(Array("&%8@".utf8).randomElement(using: &dice)!, x: tree.x + across, y: tree.y, up: 4.6 + height * 3, size: 0.75, strokes.tone.tint(island.leaf, 0.62 + 0.3 * height - across * 0.05))
-                    }
+            let leaf = isNight ? island.leaf.shaded(0.15) : island.leaf.lit(0.1), isPine = Int(tree.x) % 3 == 0
+            brush.shadow(x: tree.x + 0.8, y: tree.y, halfWidth: 3)
+            brush.figure(at: tree) { figure in
+                figure.bar([(0, 0), (0, 2.4)], width: 0.7, Ink(0x6A4A38), weight: 0.25)
+                if isPine {
+                    for (foot, half) in [(1.6, 3.0), (3.7, 2.4), (5.7, 1.7)] { figure.shape([(-half, foot), (half, foot), (0, foot + 3.6)], .solid(leaf), weight: 0.3) }
+                } else {
+                    figure.oval(0, 4.6, 2.9, 2.8, .round(leaf), weight: 0.35)
+                    figure.write("&%", -0.3, 5, size: 0.8, leaf.lit(0.5), opacity: 0.6)
                 }
             }
         }
@@ -123,23 +146,30 @@ struct MapArt {
 
     /// Home, where the way starts.
     private static func paintHut(with brush: inout Brush) {
-        for (row, line) in ["   _[]_ ", "  /    \\", " /______\\", " | [] n |"].enumerated() {
-            brush.write(line, x: hut.x, y: hut.y - 3 + Double(row) * 0.95, size: 0.95, brush.tone.gray(0.9))
+        brush.shadow(x: hut.x, y: hut.y, halfWidth: 5.4)
+        brush.glow(x: hut.x, y: hut.y, radius: 9, brush.tone.fire, 0.35)
+        brush.figure(at: hut) { figure in
+            figure.box(1.4, 6, 2.8, 9, .solid(Ink(0x9AA2B8)), weight: 0.25)
+            figure.box(-3.8, 0, 3.8, 4.4, .solid(Ink(0xC9BCA4)))
+            figure.shape([(-4.8, 4), (4.8, 4), (2.6, 7.6), (-2.6, 7.6)], .solid(Ink(0xB0485E)))
+            figure.box(0.6, 0, 2.6, 3, .solid(Ink(0x7A4E34)), weight: 0.2)
+            figure.box(-2.8, 1.4, -0.6, 3.1, .down(Ink(0xFFF0B0), Ink(0xF2A03D)), weight: 0.25)
         }
-        brush.glow(x: hut.x, y: hut.y, radius: 6, brush.tone.fire, 0.25)
     }
 
     private static func paintVolcano(with brush: inout Brush) {
-        brush.letters { strokes in
-            for row in 0..<8 {
-                let half = 2.2 + Double(row) * 1.25
-                for across in stride(from: -half, through: half, by: 0.85) {
-                    let isLava = abs(across + sin(Double(row)) * 1.2) < 0.7
-                    strokes.put(UInt8(ascii: isLava ? "S" : (across < 0 ? "/" : "\\")), x: volcano.x + across, y: volcano.y - 3 + Double(row) * 0.75, size: 0.85, isLava ? strokes.tone.ember : strokes.gray(0.3 + 0.03 * Double(row) - across * 0.015))
-                }
+        let rock = Ink(0x6A5A6E), lava = Ink(0xFF7A2A)
+        brush.shadow(x: volcano.x + 2, y: volcano.y + 2.6, halfWidth: 13)
+        brush.glow(x: volcano.x, y: volcano.y - 3, radius: 18, brush.tone.ember, 0.6)
+        brush.figure(at: Position(x: volcano.x, y: volcano.y + 3)) { figure in
+            figure.shape([(-11.4, 0), (-6.4, 5), (-2.8, 12), (2.8, 12), (6, 5.4), (11.4, 0), (4, -0.8), (-4, -0.8)], .solid(rock))
+            figure.shape([(2.8, 12), (6, 5.4), (11.4, 0), (4, -0.8), (2, 5)], .down(rock.shaded(0.35), rock.shaded(0.7)), weight: 0)
+            figure.oval(0, 12, 2.8, 0.8, .down(Ink(0xFFE08A), lava), weight: 0.3)
+            for path in [[(-0.8, 11.8), (-1.6, 8.4), (-0.6, 5.6), (-2.6, 1.6)], [(1.3, 11.8), (2, 9), (3.4, 6.8)]] {
+                figure.line(path, isSmooth: true, width: 1.4, Ink(0xC23A12))
+                figure.line(path, isSmooth: true, width: 0.7, Ink(0xFFB84A))
             }
         }
-        brush.glow(x: volcano.x, y: volcano.y - 3, radius: 14, brush.tone.ember, 0.5)
     }
 
     // MARK: Moving parts
@@ -153,27 +183,29 @@ struct MapArt {
     }
 
     private func paintSea(with brush: inout Brush) {
-        let blue = Ink(0x3F8FD0)
-        brush.letters { strokes in
-            for row in 0..<22 {
-                let y = 4.5 + Double(row) * 1.85
-                for column in 0..<76 {
-                    let x = Double(column) * 2 + (row % 2 == 0 ? 0 : 1)
-                    let wave = sin(x * 0.16 + clock * 0.9 + Double(row) * 1.7) + sin(x * 0.07 - clock * 0.5 + Double(row))
-                    let spot = Position(x: x, y: y)
-                    guard wave > 0.15, !Self.islands.contains(where: { $0.contains(spot, margin: 1.05) }), !(66...84).contains(x) || !(17...25).contains(y) else { continue }
-                    strokes.put(UInt8(ascii: wave > 1.3 ? "~" : "-"), x: x, y: y, size: 1.1, strokes.tone.tint(blue, 0.2 + wave * 0.32))
-                }
+        // Waves that drift, in two shades.
+        var faint: [[Position]] = [], bright: [[Position]] = []
+        for row in 0..<13 {
+            let y = 5.2 + Double(row) * 3.1
+            for column in 0..<12 {
+                let start = Double(column) * 13.6 + Double(row % 3) * 4.4 + (clock * 0.9 + Double(row)).truncatingRemainder(dividingBy: 13.6) - 8, swell = sin(clock * 0.8 + Double(column) * 1.9 + Double(row) * 2.3)
+                let spot = Position(x: start, y: y + sin(clock * 0.7 + start * 0.1) * 0.25)
+                guard swell > -0.5, !Self.islands.contains(where: { $0.contains(Position(x: spot.x, y: spot.y - 1.2), margin: 1.2) }), !(62...88).contains(spot.x) || !(17...27).contains(y) else { continue }
+                let half = 1.2 + swell * 0.9
+                let wave = [Position(x: start - half, y: spot.y + 0.15), Position(x: start - half * 0.4, y: spot.y - 0.3), Position(x: start + half * 0.4, y: spot.y + 0.25), Position(x: start + half, y: spot.y - 0.1)]
+                if swell > 0.55 { bright.append(wave) } else { faint.append(wave) }
             }
         }
+        let foam = Ink(0x9ED8F6)
+        brush.lines(faint, isSmooth: true, width: 0.35, foam, opacity: 0.25)
+        brush.lines(bright, isSmooth: true, width: 0.4, foam, opacity: 0.6)
     }
 
     private func paintAsh(with brush: inout Brush) {
-        brush.letters { strokes in
-            for spark in 0..<9 {
-                let age = (clock * 0.35 + Double(spark) / 9).truncatingRemainder(dividingBy: 1)
-                strokes.put(UInt8(ascii: age < 0.4 ? "*" : "o"), x: Self.volcano.x + sin(Double(spark) * 2 + clock) * age * 5, y: Self.volcano.y - 3.4 - age * 5, size: 0.7 + age * 0.5, age < 0.4 ? strokes.tone.ember : strokes.gray(0.5 * (1 - age)))
-            }
+        for puff in 0..<6 {
+            let age = (clock * 0.28 + Double(puff) / 6).truncatingRemainder(dividingBy: 1), size = 0.9 + age * 2.2
+            let x = Self.volcano.x + sin(Double(puff) * 2 + clock) * age * 4, y = Self.volcano.y - 3.4 - age * 5
+            brush.shape(ovalPoints(x: x, y: y, halfWidth: size, halfHeight: size / 2), isSmooth: true, .flat(age < 0.25 ? Ink(0xF2701D) : Ink(0x8A8496), 0.5 * (1 - age)))
         }
     }
 
@@ -183,37 +215,44 @@ struct MapArt {
         let isOpen = journey.isOpen(stage), isDone = journey.hasCleared(stage), tone = brush.tone
         let isNext = isOpen && !isDone
         let color = !isOpen ? tone.gray(0.35) : (isDone ? tone.tint(Ink(0x7CF09A)) : (stage.hasBoss ? tone.danger : tone.fire))
-        if isNext { brush.glow(x: spot.x, y: spot.y, radius: 10 + sin(clock * 4) * 2, color, 0.45) }
-        let radius = 3.9
-        brush.fillOval(x: spot.x, y: spot.y, up: 0, halfWidth: radius + 0.4, halfHeight: radius * 0.8)
-        brush.letters { strokes in
-            for step in 0..<20 {
-                let angle = Double(step) / 20 * 2 * .pi + (isNext ? clock : 0)
-                strokes.put(UInt8(ascii: isOpen ? "#" : "."), x: spot.x + cos(angle) * radius, y: spot.y + sin(angle) * radius * 0.42, size: 0.95, color)
-            }
-        }
+        if isNext { brush.glow(x: spot.x, y: spot.y, radius: 12, color, 0.55 + sin(clock * 4) * 0.15) }
+        // A stone button. The next one is raised a little, and it breathes.
+        let radius = 4.3, lift = isNext ? 0.25 + 0.15 * sin(clock * 4) : 0
+        func disc(_ reach: Double, down: Double) -> [(Double, Double)] { ovalPoints(x: spot.x, y: spot.y + down, halfWidth: radius * reach, halfHeight: radius * reach * 0.42) }
+        brush.shape(disc(1.14, down: 1.05), isSmooth: true, .flat(tone.shadow, 0.5))
+        brush.shape(disc(1, down: 0.75), isSmooth: true, .down(color.shaded(0.45), color.shaded(0.7)))
+        brush.shape(disc(1, down: -lift), isSmooth: true, .down(color.lit(0.35), color.shaded(0.12)))
+        brush.shape(disc(0.76, down: -lift), isSmooth: true, .down(Ink(0x1A1E2C), Ink(0x2C3348)))
         switch stage.kind {
         case .camp: paintTent(at: spot, color, with: &brush)
         case .fights where stage.hasBoss: paintTower(at: spot, color, with: &brush)
-        case .fights: brush.write("\(stage.number)", x: spot.x, y: spot.y, size: 1.6, isOpen ? tone.gray(1) : tone.gray(0.4))
+        case .fights: brush.write("\(stage.number)", x: spot.x, y: spot.y - lift, size: 1.7, isOpen ? .white : Ink(0x7A8298))
         }
         if isDone, stage.kind != .camp { paintFlag(at: spot, color, with: &brush) }
     }
 
     private func paintTent(at spot: Position, _ color: Ink, with brush: inout Brush) {
-        brush.fill([Position(x: spot.x - 4, y: spot.y + 0.6), Position(x: spot.x, y: spot.y - 3.4), Position(x: spot.x + 4, y: spot.y + 0.6)])
-        for (row, line) in ["/\\", "/  \\", "/ /\\ \\", "/_/  \\_\\"].enumerated() { brush.write(line, x: spot.x, y: spot.y - 2.6 + Double(row), size: 1, color) }
+        brush.figure(at: Position(x: spot.x, y: spot.y + 0.3)) { figure in
+            figure.shape([(-3.4, 0), (0, 6.4), (3.4, 0)], .solid(color))
+            figure.shape([(-1.2, 0), (0, 3.4), (1.2, 0)], .flat(Ink(0x1A0E10)), weight: 0.2)
+            figure.line([(-0.5, 7.2), (0, 6.2), (0.5, 7.2)], width: 0.35, Ink(0xE8D8B4))
+        }
     }
 
     private func paintTower(at spot: Position, _ color: Ink, with brush: inout Brush) {
-        brush.fill([Position(x: spot.x - 3.6, y: spot.y + 0.6), Position(x: spot.x - 3.6, y: spot.y - 4), Position(x: spot.x + 3.6, y: spot.y - 4), Position(x: spot.x + 3.6, y: spot.y + 0.6)])
-        for (row, line) in ["n_n_n_n", "|     |", "| o o |", "| VVV |", "|_____|"].enumerated() { brush.write(line, x: spot.x, y: spot.y - 3.6 + Double(row) * 0.95, size: 1, color) }
+        let stone = color.mixed(with: Ink(0x6E7484), 0.45)
+        brush.figure(at: Position(x: spot.x, y: spot.y + 0.3)) { figure in
+            figure.shape([(-3, 0), (3, 0), (2.7, 6), (3.3, 6.4), (3.3, 8.4), (2.2, 8.4), (2.2, 7.5), (1, 7.5), (1, 8.4), (-1, 8.4), (-1, 7.5), (-2.2, 7.5), (-2.2, 8.4), (-3.3, 8.4), (-3.3, 6.4), (-2.7, 6)], .solid(stone))
+            for side in [-1.0, 1] { figure.eye(side * 1.3, 4.9, size: 0.6, Ink(0xFFD23F), isAngry: true) }
+            figure.teeth(-1.8, 1.8, top: 3.2, depth: 1.8, count: 4, Ink(0xF3EEDC))
+        }
     }
 
     private func paintFlag(at spot: Position, _ color: Ink, with brush: inout Brush) {
-        brush.letters { strokes in
-            for step in 0..<4 { strokes.put(UInt8(ascii: "|"), x: spot.x + 4.4, y: spot.y, up: Double(step) * 1.3, size: 0.9, strokes.gray(0.9)) }
-            for step in 0..<3 { strokes.put(UInt8(ascii: ">"), x: spot.x + 5.2 + Double(step) * 0.8, y: spot.y, up: 4.3 + sin(clock * 5 - Double(step)) * 0.3, size: 1, color) }
+        brush.figure(at: Position(x: spot.x + 4.2, y: spot.y)) { figure in
+            figure.bar([(0, 0), (0, 7)], width: 0.35, Ink(0xE8ECF6), weight: 0.2)
+            let wave = sin(clock * 5) * 0.4
+            figure.shape([(0.2, 7), (2, 6.4 + wave), (3.8, 5.4 - wave), (0.2, 3.9)], .solid(color), weight: 0.25)
         }
     }
 
@@ -236,8 +275,8 @@ struct MapArt {
         let isSecondOpen = journey.isOpen(Stage.all[7])
         for (world, x) in [(1, 35.0), (2, 115)] {
             let isOpen = world == 1 || isSecondOpen
-            brush.write("WORLD \(world)", x: x, y: 6.4, size: 1.9, isOpen ? brush.tone.gray(1) : brush.tone.gray(0.4))
+            brush.writeBold("WORLD \(world)", x: x, y: 6.2, size: 2.1, isOpen ? .white : Ink(0x8E98B4))
         }
-        if !isSecondOpen { brush.write("Win the tower in world 1 to cross", x: 124, y: 8.4, brush.tone.gray(0.5)) }
+        if !isSecondOpen { brush.writeBold("Win the tower in world 1 to cross", x: 124, y: 8.2, Ink(0xC4CCE0)) }
     }
 }

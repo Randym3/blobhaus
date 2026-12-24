@@ -7,12 +7,17 @@ struct ClassScreen {
 
     func paint(on scene: inout Adventure.Scene) {
         let tone = scene.tone, panel = PanelArt(clock: clock)
+        scene.look(at: PanelArt.wall(tone), named: "wall \(tone.name)")
         scene.display.write("WHO WILL YOU BE?", x: 75, y: 4, size: 2.4, tone.gray(1))
         for (index, row) in menu.rows.enumerated() {
             let left = menu.spot(of: index).x - 3, middle = left + 19.5, isHere = index == menu.cursor
             let color = tone.tint(HeroArt.color(of: row.choice))
-            panel.box(left: left, top: 7.5, right: left + 39, bottom: 42, isHere ? color : tone.gray(0.25), with: &scene.display)
-            if isHere { scene.display.glow(x: middle, y: 16, radius: 24, color, 0.25) }
+            panel.box(left: left, top: 7.5, right: left + 39, bottom: 42, isHere ? color : nil, with: &scene.display)
+            if isHere { scene.display.glow(x: middle, y: 16, radius: 20, color, 0.35) }
+            // Something to stand on.
+            for (down, reach, paint) in [(0.9, 11.4, Paint.flat(tone.shadow, 0.5)), (0.5, 11, .down(tone.panelEdge.shaded(0.4), tone.panelEdge.shaded(0.7))), (0, 11, .down(tone.panelEdge.shaded(0.25), tone.panelEdge))] {
+                scene.display.shape(ovalPoints(x: middle, y: 20.5 + down, halfWidth: reach, halfHeight: reach * 0.17), isSmooth: true, paint)
+            }
             var art = HeroArt(heroClass: row.choice, position: Position(x: middle, y: 20.5), clock: clock + Double(index))
             art.size = isHere ? 1.45 : 1.25
             // The one under the cursor shows what it can do.
@@ -38,9 +43,8 @@ struct ClassScreen {
         for (index, strength) in strengths.enumerated() {
             let y = top + Double(index) * 1.55
             brush.write(strength.0, left: left, y: y, brush.tone.gray(isHere ? 0.8 : 0.4))
-            let filled = Int((strength.1 * 20).rounded())
-            brush.write(String(repeating: "#", count: filled), left: left + 9, y: y, brush.tone.tint(strength.2, isHere ? 1 : 0.4))
-            brush.write(String(repeating: ".", count: max(0, 20 - filled)), left: left + 9 + Double(filled), y: y, brush.tone.gray(0.3))
+            brush.box(left: left + 9, top: y - 0.32, right: left + 29, bottom: y + 0.32, .flat(Ink(0x0A0B12)))
+            brush.box(left: left + 9, top: y - 0.32, right: left + 9 + 20 * min(1, strength.1), bottom: y + 0.32, .down(strength.2.lit(0.25), strength.2.shaded(0.3)), opacity: isHere ? 1 : 0.4)
         }
     }
 }
@@ -56,6 +60,7 @@ struct BagScreen {
     func paint(on scene: inout Adventure.Scene) {
         let tone = scene.tone, panel = PanelArt(clock: clock), heroClass = journey.heroClass ?? .knight
         let color = tone.tint(HeroArt.color(of: heroClass))
+        scene.look(at: PanelArt.wall(tone), named: "wall \(tone.name)")
         panel.box(left: 3, top: 1.5, right: 72, bottom: 20.5, color, with: &scene.display)
         var art = HeroArt(heroClass: heroClass, position: Position(x: 17, y: 16.5), clock: clock)
         art.size = 1.3

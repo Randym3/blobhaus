@@ -131,14 +131,14 @@ final class WorldTests: XCTestCase {
         }
     }
 
-    func testDemoStaysASCIIAndEndsWithAnEmptyRoom() {
+    func testDemoIsQuickToDrawAndEndsWithAnEmptyRoom() {
         var demo = DemoShift()
         var mostBlobs = 0
         for _ in 0..<(90 * 5) {
             demo.advance(by: 0.2).forEach { world.hear($0) }
             world.advance(by: 0.2)
             mostBlobs = max(mostBlobs, world.blobs.count)
-            XCTAssertTrue(world.painted().text.allSatisfy(\.isASCII))
+            XCTAssertLessThan(world.painted().front.marks.count, 1200)
         }
         XCTAssertEqual(mostBlobs, 4)
         XCTAssertTrue(demo.isOver)
@@ -169,20 +169,22 @@ final class WorldTests: XCTestCase {
         tell(mochi, .startedTool(ToolUse(kind: .coding, subject: "a.swift")))
         wait(15)
         var options = RoomOptions()
-        let everything = world.painted(options).text
+        let everything = world.painted(options).front.words
         XCTAssertTrue(everything.contains("Mochi"))
         options.showsCode = false
-        XCTAssertNotEqual(world.painted(options).text, everything)
+        XCTAssertNotEqual(world.painted(options).front.words, everything)
         options.showsNames = false
-        XCTAssertFalse(world.painted(options).text.contains("Mochi"))
+        XCTAssertFalse(world.painted(options).front.words.contains("Mochi"))
         options.highlighted = mochi
-        XCTAssertTrue(world.painted(options).text.contains("Mochi"))
+        XCTAssertTrue(world.painted(options).front.words.contains("Mochi"))
     }
 
     func testTheLightRoomHasTheSameDrawingsInOtherColors() {
         var day = RoomOptions()
         day.lighting = .day
-        XCTAssertEqual(world.painted(day).text, world.painted().text)
-        XCTAssertNotEqual(world.painted(day).lines, world.painted().lines)
+        XCTAssertEqual(world.painted(day).front.words, world.painted().front.words)
+        XCTAssertEqual(world.painted(day).front.marks.count, world.painted().front.marks.count)
+        XCTAssertNotEqual(world.painted(day).backdropName, world.painted().backdropName)
+        XCTAssertNotEqual(world.painted(day).backdrop.background, world.painted().backdrop.background)
     }
 }

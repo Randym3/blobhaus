@@ -1,3 +1,5 @@
+import Foundation
+
 /// The name tag and speech bubble above each blob.
 struct Speech {
     let blob: Blob
@@ -5,21 +7,37 @@ struct Speech {
     let clock: Double
     let palette: Palette
 
-    func paint(showsName: Bool, isHighlighted: Bool, on canvas: inout AsciiCanvas) {
-        let column = blob.position.cell.column
-        var row = blob.position.cell.row - BlobArt.height - 1
+    func paint(showsName: Bool, isHighlighted: Bool, with brush: inout Brush) {
+        let x = blob.position.feet.x
+        var y = blob.position.feet.y - BlobArt.height - 0.9
         if showsName || isHighlighted {
-            center(" \(blob.persona.name) ", palette.blob(blob.persona), canvas: &canvas, column: column, row: row)
-            row -= 1
+            brush.writeBold(blob.persona.name, x: x, y: y, size: 1.1, palette.name(blob.persona), on: palette.halo)
+            y -= 1.5
         }
         if let words {
-            center(" \(words.text) ", words.color, canvas: &canvas, column: column, row: row)
-            row -= 1
+            paintBubble(words.text, words.color, x: x, y: y - 0.4, with: &brush)
+            y -= 2.4
         }
         if isHighlighted {
-            center("\\ /", palette.alarm, canvas: &canvas, column: column, row: row - 1 - beat % 2)
-            center("V", palette.alarm, canvas: &canvas, column: column, row: row - beat % 2)
+            brush.figure(at: Position(x: x, y: y + 0.4), up: abs(sin(clock * 4)) * 1.6) { figure in
+                figure.shape([(0, 0), (2.4, 2.3), (1, 2.3), (1, 4.2), (-1, 4.2), (-1, 2.3), (-2.4, 2.3)], .solid(palette.alarm), weight: 0.35)
+            }
         }
+    }
+
+    /// A rounded bubble with a tail that points down.
+    private func paintBubble(_ text: String, _ color: Ink, x: Double, y: Double, with brush: inout Brush) {
+        let half = Double(max(3, text.count)) * 0.55 + 1.2, tall = 0.95, isAlarm = color == palette.alarm
+        let paper = brush.tone.panel.lit(0.06), edge = isAlarm ? color : palette.quiet
+        let outline = [
+            (x - half + 0.8, y - tall), (x + half - 0.8, y - tall), (x + half, y - tall + 0.4), (x + half, y + tall - 0.4), (x + half - 0.8, y + tall),
+            (x + 1, y + tall), (x, y + tall + 0.6), (x - 0.6, y + tall), (x - half + 0.8, y + tall), (x - half, y + tall - 0.4), (x - half, y - tall + 0.4),
+        ]
+        if isAlarm { brush.glow(x: x, y: y, radius: 9, color, 0.4) }
+        brush.shape(outline.map { ($0.0 + 0.3, $0.1 + 0.3) }, .flat(brush.tone.shadow, 0.4))
+        brush.line(outline, isClosed: true, width: 0.7, edge)
+        brush.shape(outline, .down(paper.lit(0.06), paper))
+        brush.write(text, x: x, y: y, size: 1.1, color)
     }
 
     private var beat: Int { Int(clock * 2) }
@@ -34,13 +52,9 @@ struct Speech {
         case .running: return (">_" + dots, palette.line)
         case .researching: return ("hmm" + dots, palette.line)
         case .discussing: return (["\"bla bla\"", "\"hmm?\"", "\"ok ok\""][beat / 3 % 3], palette.strong)
-        case .askingYou: return (beat % 2 == 0 ? "[ ? ]" : "[ ! ]", palette.alarm)
+        case .askingYou: return (beat % 2 == 0 ? "?" : "!", palette.alarm)
         case .reportingBack: return ("\"done!\"", palette.good)
         case .resting: return (["z", "z Z", "z Z z"][beat % 3], palette.line)
         }
-    }
-
-    private func center(_ text: String, _ color: Ink, canvas: inout AsciiCanvas, column: Int, row: Int) {
-        canvas.write(text, color, column: column - text.count / 2, row: row)
     }
 }

@@ -4,7 +4,7 @@ enum CodeSprinkles {
     private static let count = 10
     private static let lifetime = 2.2
 
-    static func paint(above desk: Cell, color: Ink, clock: Double, on canvas: inout AsciiCanvas) {
+    static func paint(above desk: Cell, color: Ink, clock: Double, with brush: inout Brush) {
         for index in 0..<count {
             let age = clock / lifetime + Double(index) / Double(count)
             let round = Int(age)
@@ -15,9 +15,10 @@ enum CodeSprinkles {
             let peak = Double.random(in: 4...8.5, using: &dice)
             // Up fast, then slowly over the top.
             let up = peak * (1 - (1 - share) * (1 - share))
-            let column = desk.column + 14 + Int((drift * share).rounded()), row = desk.row - Int(up.rounded())
-            let faded = color.mixed(with: canvas.background, max(0.25, share * 1.4 - 0.4))
-            canvas.write(snippets.randomElement(using: &dice)!, faded, column: column, row: row)
+            brush.write(
+                snippets.randomElement(using: &dice)!, x: Double(desk.column) + 13.5 + drift * share, y: Double(desk.row) + 0.5 - up,
+                size: 0.9 + 0.5 * share, color, opacity: min(1, share * 8) * min(1, 1.5 * (1 - share))
+            )
         }
     }
 }

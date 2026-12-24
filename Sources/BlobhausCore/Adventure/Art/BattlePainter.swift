@@ -7,12 +7,12 @@ struct BattlePainter {
     private var clock: Double { battle.clock }
 
     func paint(with brush: inout Brush, scenery: Scenery) {
-        scenery.paintMovingParts(with: &brush, clock: clock, passers: [])
+        scenery.paintMovingParts(with: &brush, clock: clock, passers: [], lastRow: BattleDisplay.panelTop)
         for effect in battle.effects where effect.isFlat { paint(effect, with: &brush) }
 
         let figures = battle.fighters.filter { $0.isStanding || $0.isHero }.map { ($0, battle.stance(of: $0)) }
+        for (fighter, _) in figures { paintTile(under: fighter, in: scenery, with: &brush) }
         for (fighter, stance) in figures.sorted(by: { $0.1.position.y < $1.1.position.y }) {
-            paintTile(under: fighter, with: &brush)
             if fighter.isHero { paintHero(fighter, stance, with: &brush) } else { paintFoe(fighter, stance, with: &brush) }
         }
         if case .acting(let performance) = battle.phase {
@@ -26,19 +26,23 @@ struct BattlePainter {
     private func paint(_ effect: Effect, with brush: inout Brush) { EffectArt(effect: effect, age: effect.age(at: clock), numberSize: 1.7).paint(with: &brush) }
 
     /// A lit spot to stand on, brighter for whoever's turn it is.
-    private func paintTile(under fighter: Fighter, with brush: inout Brush) {
+    private func paintTile(under fighter: Fighter, in scenery: Scenery, with brush: inout Brush) {
         var isActing = false
         switch battle.phase {
         case .acting(let performance): isActing = performance.actor == fighter.id
         case .choosing: isActing = fighter.isHero
         default: break
         }
-        let radius = fighter.isBoss ? 18.0 : 10
-        brush.letters { strokes in
-            for step in 0..<Int(radius * 3) where step % 3 != 2 {
-                let angle = Double(step) / (radius * 3) * 2 * .pi
-                strokes.put(UInt8(ascii: isActing ? "=" : "."), x: fighter.home.x + cos(angle) * radius, y: fighter.home.y + sin(angle) * radius * 0.36, size: 0.8, isActing ? strokes.tone.fire : strokes.gray(0.35))
-            }
+        let radius = fighter.isBoss ? 18.0 : 10, x = fighter.home.x, y = fighter.home.y, color = isActing ? brush.tone.fire : Ink(0x9FB0D8)
+        func disc(_ reach: Double, down: Double = 0) -> [(Double, Double)] { ovalPoints(x: x, y: y + down, halfWidth: radius * reach, halfHeight: radius * reach * 0.24) }
+        let name = "tile \(battle.place) \(radius) \(isActing)"
+        brush.stamp(name, left: x - radius - 1, top: y - radius * 0.26, right: x + radius + 1, bottom: y + radius * 0.27 + 1) { brush in
+            // A low stone plate with a lit rim.
+            brush.shape(disc(1.06, down: 0.75), isSmooth: true, .flat(brush.tone.shadow, 0.5))
+            brush.shape(disc(1, down: 0.4), isSmooth: true, .down(scenery.land.slab.shaded(0.3), scenery.land.slab.shaded(0.65)))
+            brush.shape(disc(1), isSmooth: true, .down(scenery.land.slab.shaded(0.2), scenery.land.slab.lit(0.12)))
+            brush.line(disc(0.9), isSmooth: true, isClosed: true, width: isActing ? 0.6 : 0.3, color, opacity: isActing ? 0.95 : 0.4)
+            if isActing { brush.shape(disc(0.88), isSmooth: true, .rings([.init(color, 0), .init(color, 0.28, at: 1)])) }
         }
     }
 
@@ -72,12 +76,13 @@ struct BattlePainter {
 
     private func paintAura(of fighter: Fighter, at stance: Battle.Stance, with brush: inout Brush) {
         let color = fighter.has(.tough) ? brush.tone.shield : (fighter.has(.strong) || fighter.has(.charged) ? brush.tone.danger : brush.tone.fire)
-        brush.letters { strokes in
-            for index in 0..<14 {
-                let age = (clock * 1.4 + Double(index) / 14).truncatingRemainder(dividingBy: 1)
-                let side = Double((index * 5) % 14) - 6.5
-                strokes.put(UInt8(ascii: age < 0.5 ? "|" : "'"), x: stance.position.x + side * 1.2, y: stance.position.y, up: stance.up + age * 14, size: 1.1 - age * 0.4, color)
-            }
+        brush.glow(x: stance.position.x, y: stance.position.y, up: stance.up + 6, radius: 15, color, 0.25)
+        for (part, width) in [(0, 0.7), (1, 0.35)] {
+            brush.lines((0..<7).map { index in
+                let age = (clock * 1.4 + Double(index * 2 + part) / 14).truncatingRemainder(dividingBy: 1), x = stance.position.x + (Double((index * 10 + part * 5) % 14) - 6.5) * 1.2
+                let y = stance.position.y - (stance.up + age * 14) / 2
+                return [Position(x: x, y: y), Position(x: x, y: y - 1.6 * (1 - age))]
+            }, width: width, color.lit(0.2), opacity: 0.8)
         }
     }
 
@@ -93,14 +98,10 @@ struct BattlePainter {
         }
         let isHit = clock - foe.hurtAt < 0.12
         let arrival = min(1, max(0.05, (clock - foe.arrivedAt) / 0.45))
-        // Jumping moves the drawing up. The shadow stays.
-        brush.letters { strokes in
-            for step in -5...5 { strokes.put(UInt8(ascii: "_"), x: position.x + Double(step) * (foe.isBoss ? 2.2 : 1.1), y: position.y - 0.1, size: 0.9, strokes.gray(0.16)) }
-        }
-        position.y -= stance.up / 2
         if enemy.isHacker {
             var art = GunslingerArt(look: .hacker(enemy.id, brush.tone), position: position, velocity: stance.velocity, turn: Heading(-0.85, 0.4), aim: Heading(-1, 0.04), clock: clock)
             art.arrival = arrival
+            art.up = stance.up
             art.isHit = isHit
             if case .acting(let performance) = battle.phase, performance.actor == foe.id, performance.action.style == .shoot {
                 art.raise = min(1, (clock - performance.startedAt) / 0.3)
@@ -114,6 +115,7 @@ struct BattlePainter {
             art.isHit = isHit
             art.isFaint = foe.has(.elusive)
             art.arrival = arrival
+            art.up = stance.up
             art.paint(with: &brush, at: position)
         }
     }
@@ -139,45 +141,44 @@ struct BattlePainter {
         let tone = brush.tone, arc = 6 + sin(share * .pi) * 6, back = isFromHero ? -1.0 : 1
         switch style {
         case .spell(.fire):
-            brush.glow(x: spot.x, y: spot.y, up: 6, radius: 20, tone.ember, 0.6)
-            brush.letters { strokes in
-                for index in 0..<30 {
-                    let tail = Double(index / 3), wobble = sin(clock * 30 + Double(index)) * 0.5
-                    strokes.put(Array("@##**+^..".utf8)[min(8, index / 3)], x: spot.x + back * tail * 1.2, y: spot.y, up: 6 + (Double(index % 3) - 1) * (1.6 - tail * 0.1) + wobble, size: 1.6 - tail * 0.1, index < 12 ? tone.fire : tone.ember)
-                }
-            }
+            FireballArt(clock: clock).paint(with: &brush, x: spot.x, y: spot.y, up: 6, back: Heading(back, 0))
         case .spell(nil):
-            brush.glow(x: spot.x, y: spot.y, up: 6, radius: 14, tone.tint(Ink(0xB79CFF)), 0.5)
-            brush.letters { strokes in
-                for index in 0..<12 {
-                    let tail = Double(index)
-                    strokes.put(UInt8(ascii: index < 3 ? "@" : "*"), x: spot.x + back * tail * 0.9, y: spot.y, up: 6 + sin(clock * 20 + tail) * tail * 0.12, size: 1.4 - tail * 0.07, tone.tint(Ink(0xB79CFF), 1 - tail / 14))
-                }
+            let color = Ink(0xB79CFF)
+            brush.glow(x: spot.x, y: spot.y, up: 6, radius: 16, color, 0.7)
+            for index in (0..<7).reversed() {
+                let tail = Double(index), half = 1.9 - tail * 0.22
+                brush.shape(ovalPoints(x: spot.x + back * tail * 1.5, y: spot.y - (6 + sin(clock * 20 + tail) * tail * 0.16) / 2, halfWidth: half, halfHeight: half / 2), isSmooth: true, index == 0 ? .round(color.lit(0.3)) : .flat(color), opacity: 1 - tail / 8)
             }
+            brush.write("@", x: spot.x, y: spot.y, up: 6, size: 1.5, .white)
         case .meteor:
             let up = 6 + (1 - share) * 50, x = target.home.x - (1 - share) * 30
-            brush.glow(x: x, y: target.home.y, up: up, radius: 26, tone.ember, 0.7)
-            brush.letters { strokes in
-                for index in 0..<60 {
-                    let tail = Double(index / 6)
-                    let side = (Double(index % 6) - 2.5) * (1.4 - tail * 0.08)
-                    strokes.put(Array("@@##%**+^.".utf8)[index / 6], x: x - tail * 1.1 + side * 0.8, y: target.home.y, up: up + tail * 1.7 + side * 0.6, size: 1.7 - tail * 0.1, index < 18 ? tone.gray(0.8) : (index < 40 ? tone.fire : tone.ember))
-                }
+            brush.shadow(x: target.home.x, y: target.home.y, halfWidth: 4 + share * 8, strength: share)
+            FireballArt(clock: clock, size: 2.1).paint(with: &brush, x: x, y: target.home.y, up: up, back: Heading(-0.55, -0.84))
+            brush.figure(at: Position(x: x, y: target.home.y), up: up - 3.4) { figure in
+                figure.shape([(-3.2, 1.6), (-1.8, 0.2), (1.2, 0), (3.2, 1.8), (3.4, 4.4), (1.6, 6.4), (-1.4, 6.6), (-3.4, 4.6)], .solid(Ink(0x6E5A5A)))
+                for (across, high, size) in [(-1.2, 4.4, 0.9), (1.4, 2.4, 0.7), (1.2, 5, 0.5)] { figure.oval(across, high, size, size * 0.85, .flat(Ink(0x3A2A2E)), weight: 0) }
             }
         case .knives:
-            brush.letters { strokes in
-                let codes = Array("--=>".utf8)
-                for (index, code) in codes.enumerated() { strokes.put(code, x: spot.x + Double(index) - 2, y: spot.y, up: 6, size: 1.4, tone.gray(1)) }
+            brush.figure(at: spot, up: 6) { figure in
+                figure.shape([(-0.4, -0.5), (3.2, -0.35), (4.4, 0), (3.2, 0.35), (-0.4, 0.5)], .down(.white, Ink(0x8E9AB4)), weight: 0.3)
+                figure.bar([(-2.4, 0), (-0.5, 0)], width: 0.6, Ink(0x3FE0C5), weight: 0.25)
             }
+            brush.line([(spot.x - 9, spot.y - 3), (spot.x - 3, spot.y - 3)], width: 0.4, .white, opacity: 0.4)
         case .hurl(let letters):
-            brush.write(letters, x: spot.x, y: spot.y, up: arc, size: 1.7, tone.gray(1))
+            brush.shadow(x: spot.x, y: spot.y, up: arc, halfWidth: 3)
+            brush.writeBold(letters, x: spot.x, y: spot.y, up: arc, size: 1.9, tone.gray(1))
         case .spell(.ice), .spell(.lightning):
             // A small cloud over the target before it strikes.
-            let color = tone.tint(style == .spell(.ice) ? Ink(0x9BE4FF) : Ink(0xF4F4F6))
+            let isIce = style == .spell(.ice), color = isIce ? Ink(0xA9D8EE) : Ink(0x68728F)
+            let puffs: [(across: Double, up: Double, half: Double)] = [(-6, 19, 3.6), (-2, 20.4, 4.4), (3, 20.2, 4.2), (6.6, 19, 3.2), (0.4, 18.6, 4.6)]
+            brush.ovals(puffs.map { puff in
+                let sway = sin(clock * 3 + puff.across) * 0.5
+                return Oval(x: target.home.x + puff.across + sway, y: target.home.y - puff.up / 2, halfWidth: puff.half, halfHeight: puff.half * 0.36)
+            }, .down(color.lit(0.35), color.shaded(0.35)))
             brush.letters { strokes in
-                for index in 0..<16 {
+                for index in 0..<7 {
                     let sway = sin(clock * 9 + Double(index) * 2.4)
-                    strokes.put(UInt8(ascii: "*"), x: target.home.x + Double(index % 8) * 2.4 - 8.4 + sway, y: target.home.y, up: 19 + Double(index / 8) * 2 + sway * 0.6, size: 1.1, color)
+                    strokes.put(UInt8(ascii: "*"), x: target.home.x + Double(index) * 2.2 - 6.6 + sway, y: target.home.y, up: 16 + sway * 0.6, size: 1.1, isIce ? .white : tone.fire)
                 }
             }
         case .slash, .smash, .gather, .shoot, .quake: break
@@ -187,12 +188,10 @@ struct BattlePainter {
     /// A steady red line. It doesn't tell when the shot comes, only the hint does.
     private func paintAim(of foe: Fighter, with brush: inout Brush) {
         let start = Position(x: foe.home.x - 12, y: foe.home.y), end = battle.hero.home
-        brush.letters { strokes in
-            for step in 0..<22 {
-                let share = (Double(step) + (clock * 3).truncatingRemainder(dividingBy: 1)) / 22
-                strokes.put(UInt8(ascii: "."), x: start.x + (end.x + 6 - start.x) * share, y: start.y + (end.y - start.y) * share, up: 5.6, size: 1.3, strokes.tone.tint(Ink(0xFF4B4B), 0.7))
-            }
-        }
+        let red = Ink(0xFF4B4B), tip = (end.x + 6, end.y - 2.8), muzzle = (start.x, start.y - 2.8)
+        brush.line([muzzle, tip], width: 0.8, red, opacity: 0.2)
+        brush.line([muzzle, tip], width: 0.25, red, opacity: 0.85)
+        brush.shape(ovalPoints(x: tip.0, y: tip.1, halfWidth: 0.8, halfHeight: 0.4), isSmooth: true, .flat(red))
     }
 
     // MARK: Timing
@@ -203,22 +202,16 @@ struct BattlePainter {
         let target = battle[id]
         guard target.isStanding else { return }
         let radius = target.isBoss ? 14.0 : 10, middle = target.isBoss ? 9.0 : 6
-        brush.letters { strokes in
-            for step in 0..<36 {
-                let angle = Double(step) / 36 * 2 * .pi
-                strokes.put(ShieldArt.stroke(at: angle), x: target.home.x + cos(angle) * radius, y: target.home.y, up: middle + sin(angle) * radius, size: 1.25, strokes.tone.fire)
-            }
-        }
+        let ring = ovalPoints(x: target.home.x, y: target.home.y - middle / 2, halfWidth: radius, halfHeight: radius / 2)
+        brush.line(ring, isSmooth: true, isClosed: true, width: 1.7, brush.tone.shadow, opacity: 0.6)
+        brush.line(ring, isSmooth: true, isClosed: true, width: 0.9, brush.tone.fire)
     }
 
     private func paintArrow(over foe: Fighter, with brush: inout Brush) {
-        let up = (foe.isBoss ? 23 : 15) + abs(sin(clock * 5)) * 2
-        brush.letters { strokes in
-            for (row, codes) in ["#####", "###", "#"].enumerated() {
-                for index in 0..<codes.count {
-                    strokes.put(UInt8(ascii: "V"), x: foe.home.x + (Double(index) - Double(codes.count - 1) / 2) * 1.1, y: foe.home.y, up: up - Double(row) * 1.4, size: 1.2, strokes.tone.fire)
-                }
-            }
+        let up = (foe.isBoss ? 26 : 21) + abs(sin(clock * 5)) * 2
+        let color = brush.tone.fire
+        brush.figure(at: foe.home, up: up - 3) { figure in
+            figure.shape([(0, 0), (3.2, 3), (1.3, 3), (1.3, 5.4), (-1.3, 5.4), (-1.3, 3), (-3.2, 3)], .solid(color))
         }
     }
 }

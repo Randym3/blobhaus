@@ -12,12 +12,10 @@ struct QuestView: NSViewRepresentable {
     func updateNSView(_ view: QuestPictureView, context: Context) { view.lighting = lighting }
 }
 
-final class QuestPictureView: PictureView {
+final class QuestPictureView: MovingPictureView {
     var lighting: Lighting
     private let office: Office
     private var controls = Controls()
-    private var questFrame: QuestFrame
-    private var backdrop: (name: String, columnWidth: CGFloat, pixels: CGFloat, image: CGImage)?
     private lazy var timer = FrameTimer(framesPerSecond: 60) { [weak self] in self?.showNextFrame() }
 
     /// A slow Mac draws every other picture. The game itself keeps its speed.
@@ -28,8 +26,7 @@ final class QuestPictureView: PictureView {
     init(office: Office, lighting: Lighting) {
         self.office = office
         self.lighting = lighting
-        questFrame = office.arcade.painted(lighting, notice: nil)
-        super.init(picture: questFrame.front)
+        super.init(moment: office.arcade.painted(lighting, notice: nil))
     }
 
     private func showNextFrame() {
@@ -41,8 +38,7 @@ final class QuestPictureView: PictureView {
 
         skipsNext = !skipsNext && drawingTime > Self.longestDrawing
         guard isOnScreen, !skipsNext else { return }
-        questFrame = office.arcade.painted(lighting, notice: hasKeyboard ? office.callForYou : "Paused. Click here to play on.")
-        picture = questFrame.front
+        moment = office.arcade.painted(lighting, notice: hasKeyboard ? office.callForYou : "Paused. Click here to play on.")
     }
 
     override func draw(_ dirtyRect: NSRect) {
@@ -50,48 +46,6 @@ final class QuestPictureView: PictureView {
         super.draw(dirtyRect)
         // An average, so one hiccup doesn't change anything.
         drawingTime += (CACurrentMediaTime() - start - drawingTime) * 0.05
-    }
-
-    // MARK: Backdrop
-
-    override func paintBackdrop(in context: CGContext, area: CGRect) {
-        guard let image = backdropImage(columnWidth: columnWidth * questFrame.zoom) else { return }
-        let width = columnWidth
-        let place = CGRect(
-            x: area.minX + questFrame.offset.x * width, y: area.minY + questFrame.offset.y * width * 2,
-            width: questFrame.backdrop.columns * width * questFrame.zoom, height: questFrame.backdrop.rows * width * 2 * questFrame.zoom
-        )
-        context.saveGState()
-        // Images are drawn upward, and this view counts downward.
-        context.translateBy(x: place.minX, y: place.maxY)
-        context.scaleBy(x: 1, y: -1)
-        context.interpolationQuality = .low
-        context.draw(image, in: CGRect(origin: .zero, size: place.size))
-        context.restoreGState()
-    }
-
-    /// Thousands of letters that never move, drawn once for each place and window size.
-    private func backdropImage(columnWidth: CGFloat) -> CGImage? {
-        let pixels = window?.backingScaleFactor ?? 2
-        if let backdrop, backdrop.name == questFrame.backdropName, backdrop.columnWidth == columnWidth, backdrop.pixels == pixels {
-            return backdrop.image
-        }
-        let still = questFrame.backdrop
-        let size = CGSize(width: still.columns * columnWidth, height: still.rows * columnWidth * 2)
-        guard let colors = CGColorSpace(name: CGColorSpace.sRGB), let context = CGContext(
-            data: nil, width: Int((size.width * pixels).rounded(.up)), height: Int((size.height * pixels).rounded(.up)),
-            bitsPerComponent: 8, bytesPerRow: 0, space: colors, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
-        ) else { return nil }
-        // Counts downward, like the view does.
-        context.scaleBy(x: pixels, y: pixels)
-        context.translateBy(x: 0, y: size.height)
-        context.scaleBy(x: 1, y: -1)
-        context.setFillColor(CGColor.make(still.background))
-        context.fill(CGRect(origin: .zero, size: size))
-        paint(still, in: context, origin: .zero, columnWidth: columnWidth)
-        guard let image = context.makeImage() else { return nil }
-        backdrop = (questFrame.backdropName, columnWidth, pixels, image)
-        return image
     }
 
     // MARK: Keyboard

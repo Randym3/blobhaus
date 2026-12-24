@@ -10,50 +10,43 @@ public struct RoomOptions: Equatable, Sendable {
 
 extension World {
     /// Draws back to front, so whatever stands lower on screen covers what is behind it.
-    public func painted(_ options: RoomOptions = RoomOptions()) -> AsciiCanvas {
-        let palette = Palette.of(options.lighting)
-        let art = FurnitureArt(palette: palette)
-        var canvas = options.lighting == .night ? RoomArt.night : RoomArt.day
+    public func painted(_ options: RoomOptions = RoomOptions()) -> PictureFrame {
+        let palette = Palette.of(options.lighting), room = RoomArt.of(options.lighting), art = FurnitureArt(palette: palette)
+        var brush = Brush(columns: Double(FloorPlan.columns), rows: Double(FloorPlan.rows), tone: .of(options.lighting))
 
-        var layers = art.standing.map(layer)
-        layers += FloorPlan.desks.enumerated().map { index, corner in
-            layer(for: art.desk(at: corner, codeColor: typist(at: index).map { palette.blob($0.persona) }, clock: clock))
+        var layers = art.standing.filter(hidesSomething).map { furniture in Layer(baseRow: furniture.baseRow, paint: furniture.paintAgain) }
+        for (index, corner) in FloorPlan.desks.enumerated() {
+            guard let typist = typist(at: index) else { continue }
+            layers.append(Layer(baseRow: Double(corner.row + 7)) { art.paintBusyDesk(at: corner, codeColor: typist.persona.color, clock: clock, with: &$0) })
         }
         layers += blobs.map { blob in
-            let art = BlobArt(
-                persona: blob.persona, position: blob.position, facesLeft: blob.facesLeft,
-                pose: pose(of: blob), clock: clock, palette: palette
-            )
-            return Layer(baseRow: blob.position.y) { art.paint(on: &$0) }
+            let art = BlobArt(persona: blob.persona, position: blob.position, facesLeft: blob.facesLeft, pose: pose(of: blob), clock: clock, palette: palette)
+            return Layer(baseRow: blob.position.y) { art.paint(with: &$0) }
         }
         layers += roaches.map { roach in
-            Layer(baseRow: roach.position.y) { RoachArt.paint(roach, clock: clock, palette: palette, on: &$0) }
+            Layer(baseRow: roach.position.y) { RoachArt(roach: roach, clock: clock, palette: palette).paint(with: &$0) }
         }
-        for layer in layers.sorted(by: { $0.baseRow < $1.baseRow }) { layer.paint(&canvas) }
+        for layer in layers.sorted(by: { $0.baseRow < $1.baseRow }) { layer.paint(&brush) }
 
         for (index, desk) in FloorPlan.desks.enumerated() {
-            guard let typist = typist(at: index) else { continue }
-            let isTyping = activity(of: typist)?.isTyping == true
-            if isTyping && options.showsCode {
-                CodeSprinkles.paint(above: desk, color: palette.blob(typist.persona), clock: clock, on: &canvas)
-            }
+            guard options.showsCode, let typist = typist(at: index), activity(of: typist)?.isTyping == true else { continue }
+            CodeSprinkles.paint(above: desk, color: palette.name(typist.persona), clock: clock, with: &brush)
         }
         for blob in blobs {
             Speech(blob: blob, activity: activity(of: blob), clock: clock, palette: palette)
-                .paint(showsName: options.showsNames, isHighlighted: blob.id == options.highlighted, on: &canvas)
+                .paint(showsName: options.showsNames, isHighlighted: blob.id == options.highlighted, with: &brush)
         }
-        return canvas
+        return PictureFrame(backdrop: room, backdropName: "room" + options.lighting.rawValue, offset: Position(x: 0, y: 0), zoom: 1, front: brush.picture)
     }
 
     private struct Layer {
         let baseRow: Double
-        let paint: (inout AsciiCanvas) -> Void
+        let paint: (inout Brush) -> Void
     }
 
-    private func layer(for furniture: Furniture) -> Layer {
-        Layer(baseRow: Double(furniture.baseRow)) { canvas in
-            canvas.stamp(furniture.drawing, column: furniture.corner.column, row: furniture.corner.row)
-        }
+    /// The sizes are generous, with room for a broom and for feelers.
+    private func hidesSomething(_ furniture: Furniture) -> Bool {
+        blobs.contains { furniture.covers($0.position, halfWidth: 11, height: 8) } || roaches.contains { furniture.covers($0.position, halfWidth: 6, height: 3) }
     }
 
     private func typist(at desk: Int) -> Blob? {
@@ -75,6 +68,11 @@ extension World {
         case .lounge: return activity == .resting ? .sleeping : .standing
         }
     }
+}
+
+extension Position {
+    /// The middle of a cell's lower edge, which is where feet touch the floor.
+    var feet: Position { Position(x: x + 0.5, y: y + 1) }
 }
 
 private extension Activity {

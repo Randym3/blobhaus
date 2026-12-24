@@ -2,7 +2,7 @@ import Foundation
 
 extension Adventure {
     /// `notice` is a line from home, such as "Mochi needs you".
-    public func painted(_ lighting: Lighting = .night, notice: String? = nil) -> QuestFrame {
+    public func painted(_ lighting: Lighting = .night, notice: String? = nil) -> PictureFrame {
         let tone = Tone.of(lighting)
         var scene = Scene(tone: tone)
         switch screen {
@@ -19,7 +19,7 @@ extension Adventure {
         if let notice { PanelArt(clock: clock).notice(notice, y: 5, tone.fire, with: &display) }
         if let wipe { paintWipe(wipe, with: &display) }
         display.picture.marks.forEach { front.add($0) }
-        return QuestFrame(backdrop: scene.backdrop, backdropName: scene.backdropName, offset: scene.offset, zoom: scene.zoom, front: front)
+        return PictureFrame(backdrop: scene.backdrop, backdropName: scene.backdropName, offset: scene.offset, zoom: scene.zoom, front: front)
     }
 
     /// What one picture is put together from.
@@ -68,7 +68,7 @@ extension Adventure {
 
     private func paintHeader(on scene: inout Scene) {
         let tone = scene.tone, heroClass = journey.heroClass ?? .knight
-        scene.display.fill([Position(x: 0, y: 0), Position(x: 150, y: 0), Position(x: 150, y: 3.2), Position(x: 0, y: 3.2)])
+        PanelArt.strip(from: 0, to: 3.2, with: &scene.display)
         scene.display.write("Mochi the \(heroClass.name)", left: 3, y: 1.6, size: 1.4, tone.tint(HeroArt.color(of: heroClass)))
         GaugeArt(name: "Lv \(journey.level)", value: journey.progress, full: 1, color: Ink(0x7CF09A), width: 34, isBig: false, clock: clock, showsNumbers: false).paint(with: &scene.display, left: 36, y: 1.6)
         scene.display.write("$ \(gold)", left: 84, y: 1.6, size: 1.4, tone.fire)
@@ -95,31 +95,26 @@ extension Adventure {
     }
 
     private func paintTent(with brush: inout Brush) {
-        let x = 34.0, foot = 26.0
-        brush.fill([Position(x: x - 17, y: foot), Position(x: x, y: foot - 10.5), Position(x: x + 17, y: foot)])
-        brush.letters { strokes in
-            for row in 0..<13 {
-                let height = Double(row) * 0.8, half = 16.5 * (1 - height / 10.4)
-                for across in stride(from: -half, through: half, by: 0.95) {
-                    let isDoor = abs(across) < 4.5 * (1 - height / 7)
-                    let isRim = abs(across) > half - 1.2 || (abs(abs(across) - 4.5 * (1 - height / 7)) < 0.7 && height < 7)
-                    guard !isDoor || isRim else { continue }
-                    strokes.put(UInt8(ascii: isRim ? (across < 0 ? "/" : "\\") : "x"), x: x + across, y: foot - height, size: 0.9, isRim ? strokes.gray(0.9) : strokes.tone.tint(Ink(0xC98A4B), 0.35 + height * 0.03))
-                }
-            }
+        let cloth = Ink(0xD98A4A)
+        brush.shadow(x: 35, y: 26.4, halfWidth: 20)
+        brush.figure(at: Position(x: 34, y: 26)) { figure in
+            figure.shape([(3, 21), (17, 0), (21, 2.4), (7, 20)], .down(cloth.shaded(0.45), cloth.shaded(0.7)))
+            figure.shape([(-17, 0), (0, 21.4), (3, 21), (17, 0)], .solid(cloth))
+            // Stripes, and a way in.
+            for (left, right) in [(-12.4, -8.6), (8.6, 12.4)] { figure.shape([(left, 0), (left * 0.12, 21 * 0.9), (right * 0.12, 21 * 0.9), (right, 0)], .down(Ink(0xF2E3C4), Ink(0xA89478)), weight: 0) }
+            figure.shape([(-5, 0), (0, 14), (5, 0)], .down(Ink(0x3A1E18), Ink(0x140A0C)), weight: 0.3)
+            figure.shape([(-5, 0), (0, 14), (-1.4, 6), (-7.4, 0)], .down(cloth.lit(0.3), cloth.shaded(0.1)), weight: 0.25)
+            figure.lines([[(-17, 0), (-20.5, -0.6)], [(21, 2.4), (24, 1.6)]], width: 0.3, Ink(0xD8D2C0))
         }
     }
 
     private func paintFire(at spot: Position, with brush: inout Brush) {
-        brush.glow(x: spot.x, y: spot.y, up: 3, radius: 34 + sin(clock * 9) * 2, brush.tone.ember, 0.45)
-        brush.letters { strokes in
-            for spark in 0..<34 {
-                let age = (clock * 1.3 + Double(spark) * 0.618).truncatingRemainder(dividingBy: 1)
-                let side = sin(Double(spark) * 2.2 + clock * 4) * (2.6 - age * 2.2)
-                strokes.put(UInt8(ascii: age < 0.4 ? "#" : (age < 0.75 ? "*" : "^")), x: spot.x + side, y: spot.y, up: age * 9, size: 1.2 - age * 0.5, age < 0.45 ? strokes.tone.fire : strokes.tone.ember)
-            }
-            for log in -3...3 { strokes.put(UInt8(ascii: "="), x: spot.x + Double(log), y: spot.y + 0.2, size: 1.2, strokes.gray(0.6)) }
+        brush.glow(x: spot.x, y: spot.y, up: 3, radius: 28, brush.tone.ember, 0.6 + sin(clock * 9) * 0.06)
+        brush.shadow(x: spot.x, y: spot.y + 0.4, halfWidth: 5)
+        brush.figure(at: spot) { figure in
+            for (left, right) in [((-4.4, 0.2), (3.2, 1.8)), ((-3.2, 1.8), (4.4, 0.2))] { figure.bar([left, right], width: 1.5, Ink(0x7A4E34)) }
         }
+        FlameArt(clock: clock, size: 1.25).paint(with: &brush, x: spot.x, y: spot.y - 0.3)
     }
 
     // MARK: Walking around
@@ -131,7 +126,7 @@ extension Adventure {
         FieldPainter(field: field, heroClass: journey.heroClass ?? .knight).paint(with: &scene.world, scenery: scenery)
 
         let panel = PanelArt(clock: clock)
-        scene.display.fill([Position(x: 0, y: 0), Position(x: 150, y: 0), Position(x: 150, y: 3.2), Position(x: 0, y: 3.2)])
+        PanelArt.strip(from: 0, to: 3.2, with: &scene.display)
         let stats = journey.stats
         GaugeArt(name: "HP", value: vitals.health, full: stats.health, color: GaugeArt.health, width: 42, isBig: true, clock: clock).paint(with: &scene.display, left: 2, y: 1.6)
         GaugeArt(name: "MP", value: vitals.mana, full: stats.mana, color: GaugeArt.mana, width: 20, isBig: false, clock: clock).paint(with: &scene.display, left: 51, y: 1.6)
@@ -165,6 +160,8 @@ extension Adventure {
     private func paintFinale(on scene: inout Scene) {
         let tone = scene.tone, age = clock - screenBeganAt
         var dice = Dice(seed: 5)
+        scene.display.box(left: 0, top: 0, right: 150, bottom: 46, .flat(tone.panel.shaded(0.4)))
+        scene.display.glow(x: 75, y: 30, radius: 45, tone.fire, 0.45)
         scene.display.letters { strokes in
             for _ in 0..<160 {
                 let x = Double.random(in: 0...150, using: &dice), speed = Double.random(in: 5...12, using: &dice), start = Double.random(in: 0...46, using: &dice)
@@ -200,11 +197,8 @@ extension Adventure {
                 let order = (1 - away) * 0.65 + angle * 0.35
                 let size = min(1, max(0, (share * 1.35 - order) * 4))
                 guard size > 0 else { continue }
-                let halfWidth = width / 2 * size + 0.05, halfHeight = height / 2 * size + 0.05
-                brush.fill([
-                    Position(x: x - halfWidth, y: y - halfHeight), Position(x: x + halfWidth, y: y - halfHeight),
-                    Position(x: x + halfWidth, y: y + halfHeight), Position(x: x - halfWidth, y: y + halfHeight),
-                ])
+                let halfWidth = width / 2 * size + 0.05, halfHeight = height / 2 * size + 0.05, color = isFight ? Ink(0x4A1420) : Ink(0x1C2338)
+                brush.box(left: x - halfWidth, top: y - halfHeight, right: x + halfWidth, bottom: y + halfHeight, .flat(color.shaded(0.35 + 0.3 * share)))
                 if size < 1 || share < 1 { brush.write("#", x: x, y: y, size: 3.4 * size, isFight ? brush.tone.danger : brush.tone.gray(0.5)) }
             }
         }

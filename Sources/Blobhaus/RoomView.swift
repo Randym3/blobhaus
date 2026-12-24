@@ -7,12 +7,12 @@ struct RoomView: NSViewRepresentable {
     let office: Office
     let options: RoomOptions
 
-    func makeNSView(context: Context) -> RoomCanvasView { RoomCanvasView(office: office, options: options) }
+    func makeNSView(context: Context) -> RoomPictureView { RoomPictureView(office: office, options: options) }
 
-    func updateNSView(_ view: RoomCanvasView, context: Context) { view.options = options }
+    func updateNSView(_ view: RoomPictureView, context: Context) { view.options = options }
 }
 
-final class RoomCanvasView: AsciiView {
+final class RoomPictureView: MovingPictureView {
     var options: RoomOptions
     private let office: Office
     private lazy var timer = FrameTimer(framesPerSecond: 15) { [weak self] in self?.showNextFrame() }
@@ -20,7 +20,7 @@ final class RoomCanvasView: AsciiView {
     init(office: Office, options: RoomOptions) {
         self.office = office
         self.options = options
-        super.init(canvas: office.painted(options))
+        super.init(moment: office.painted(options))
     }
 
     override func viewDidMoveToWindow() {
@@ -30,6 +30,6 @@ final class RoomCanvasView: AsciiView {
 
     private func showNextFrame() {
         office.advance()
-        if isOnScreen { canvas = office.painted(options) }
+        if isOnScreen { moment = office.painted(options) }
     }
 }

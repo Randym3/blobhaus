@@ -5,7 +5,7 @@ struct BattleDisplay {
     let battle: Battle
     let spoils: Adventure.Spoils?
 
-    private static let panelTop = 34.4
+    static let panelTop = 34.4
     private var panel: PanelArt { PanelArt(clock: battle.clock) }
 
     func paint(with brush: inout Brush) {
@@ -24,15 +24,17 @@ struct BattleDisplay {
         let tone = brush.tone
         for foe in battle.foes {
             if foe.isBoss {
-                brush.fill([Position(x: 0, y: 0), Position(x: 150, y: 0), Position(x: 150, y: 4.5), Position(x: 0, y: 4.5)])
+                PanelArt.strip(from: 0, to: 4.5, with: &brush)
                 GaugeArt(name: "BOSS", value: foe.health, full: foe.stats.health, color: GaugeArt.health, width: 100, isBig: true, clock: battle.clock, showsNumbers: false).paint(with: &brush, left: 20, y: 2)
                 paintAilments(of: foe, x: 75, y: 3.8, with: &brush)
                 continue
             }
-            let x = foe.home.x * Battle.zoom + battle.offset.x, y = (foe.home.y + 1.6) * Battle.zoom + battle.offset.y
+            // Over their heads, where nobody stands in the way.
+            let x = foe.home.x * Battle.zoom + battle.offset.x, y = (foe.home.y - 8.4) * Battle.zoom + battle.offset.y
             GaugeArt(name: "Lv\(foe.level)", value: foe.health, full: foe.stats.health, color: GaugeArt.health, width: 14, isBig: false, clock: battle.clock, showsNumbers: false).paint(with: &brush, left: x - 10, y: y)
-            brush.write(String(repeating: "-", count: Int(min(1, foe.gauge) * 14)), left: x - 4.7, y: y + 0.95, tone.gray(0.6))
-            paintAilments(of: foe, x: x, y: y + 1.9, with: &brush)
+            brush.line([(x - 5.4, y + 0.95), (x + 8.6, y + 0.95)], width: 0.55, tone.shadow, opacity: 0.6)
+            if foe.gauge > 0.02 { brush.line([(x - 5.4, y + 0.95), (x - 5.4 + min(1, foe.gauge) * 14, y + 0.95)], width: 0.35, tone.fire) }
+            paintAilments(of: foe, x: x, y: y - 1.4, with: &brush)
         }
     }
 
@@ -43,7 +45,7 @@ struct BattleDisplay {
         var left = x - Double(words.joined(separator: " ").count) / 2
         for (ailment, word) in zip(ailments, words) {
             // Good for the hero is bad for the player's enemies, but the color says what it does to whoever has it.
-            brush.write(word, left: left, y: y, ailment.isGood ? brush.tone.fire : brush.tone.tint(Ink(0x9CF06B)))
+            brush.writeBold(word, x: left + Double(word.count - 1) / 2, y: y, ailment.isGood ? brush.tone.fire : brush.tone.tint(Ink(0x9CF06B)))
             left += Double(word.count) + 1
         }
     }
@@ -52,7 +54,10 @@ struct BattleDisplay {
 
     private func paintPanels(with brush: inout Brush) {
         let top = Self.panelTop, bottom = 45.3
-        brush.fill([Position(x: 0, y: top - 0.4), Position(x: 150, y: top - 0.4), Position(x: 150, y: 46), Position(x: 0, y: 46)])
+        // The place sinks into the dark behind the boxes.
+        let dark = brush.tone.shadow
+        brush.stamp("dusk", left: 0, top: top - 2.5, right: 150, bottom: top) { $0.box(left: 0, top: top - 2.5, right: 150, bottom: top, .down([.init(dark, 0), .init(dark, at: 1)])) }
+        brush.box(left: 0, top: top, right: 150, bottom: 46, .flat(dark))
         panel.box(left: 1, top: top, right: 27, bottom: bottom, with: &brush)
         panel.box(left: 28.5, top: top, right: 95.5, bottom: bottom, with: &brush)
         panel.box(left: 97, top: top, right: 149, bottom: bottom, with: &brush)
@@ -103,9 +108,10 @@ struct BattleDisplay {
         if hero.isGuarding { brush.write("defending", left: 134, y: 36.1, tone.shield) }
         panel.vitals(Vitals(health: hero.health, mana: hero.mana, energy: hero.energy), of: hero.stats, left: 100, top: 38.3, width: 40, with: &brush)
         // The turn gauge.
-        let filled = Int(min(1, hero.gauge) * 40)
         brush.write("TURN", left: 100, y: 43.8, tone.gray(0.5))
-        brush.write(String(repeating: "|", count: filled), left: 105, y: 43.8, filled == 40 ? tone.fire : tone.gray(0.7))
+        let isReady = hero.gauge >= 1
+        brush.box(left: 105, top: 43.5, right: 145.6, bottom: 44.1, .flat(Ink(0x0A0B12)))
+        brush.box(left: 105, top: 43.5, right: 105 + min(1, hero.gauge) * 40.6, bottom: 44.1, .down(isReady ? tone.fire.lit(0.4) : Ink(0xC4CCE0), isReady ? tone.ember : Ink(0x6A7390)))
         paintAilments(of: hero, x: hero.home.x * Battle.zoom + battle.offset.x, y: (hero.home.y + 1.7) * Battle.zoom + battle.offset.y, with: &brush)
     }
 
