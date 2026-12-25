@@ -25,6 +25,8 @@ public struct Choices: Equatable, Sendable {
 
     /// The hero walks around, so the player needs something to steer with.
     public var walks = false
+    /// There is a trigger to pull.
+    public var fights = false
     /// The big button. Often the same as a tap on the picture.
     public var go: String?
     public var back: String?
@@ -53,9 +55,8 @@ extension Adventure {
             return Choices(go: "Enter", back: "Title", more: [.init(key: .bag, name: "Bag"), .init(key: .notebook, name: "Notebook"), .init(key: .swap, name: "Class"), .init(key: .left, name: "<"), .init(key: .right, name: ">")])
         case .camp: return Choices(go: "Take", back: "Map", hasList: true, takesTwoTaps: true, cursor: shopMenu?.cursor ?? 0)
         case .bag: return Choices(go: "Use", back: "Close", hasList: true, takesTwoTaps: true, cursor: bagMenu?.cursor ?? 0)
-        case .field: return Choices(walks: true, more: [.init(key: .bag, name: "Bag"), .init(key: .back, name: "Map")])
+        case .field: return fieldChoices
         case .vault: return vaultChoices
-        case .battle: return battleChoices
         case .finale: return Choices(go: "Map")
         }
     }
@@ -69,15 +70,13 @@ extension Adventure {
         }
     }
 
-    private var battleChoices: Choices {
-        guard let battle else { return Choices() }
-        if spoils != nil { return Choices(go: "Go on") }
-        switch battle.phase {
-        case .acting(let performance): return Choices(go: performance.actor == Battle.heroID ? "Hit" : "Block")
-        case .choosing:
-            if battle.aiming != nil { return Choices(go: "Go", back: "Back", hasList: true) }
-            return Choices(go: "Pick", back: battle.menus.count > 1 ? "Back" : nil, hasList: true, takesTwoTaps: battle.menus.count > 1, cursor: battle.menus.last?.cursor ?? 0)
-        default: return Choices()
-        }
+    /// The powers that are there, and what else fits under two thumbs.
+    private var fieldChoices: Choices {
+        guard let gear = quest?.hero.gear else { return Choices() }
+        let keys: [(Power.Slot, Controls.Key)] = [(.strike, .strike), (.first, .first), (.second, .second), (.finale, .finale)]
+        let powers = keys.filter { gear.has($0.0) }.map { Choices.Button(key: $0.1, name: gear.heroClass.power(in: $0.0).name) }
+        let potions = journey.count(of: .potion)
+        let rest: [Choices.Button] = [.init(key: .dash, name: "Dash"), .init(key: .reload, name: "Reload"), .init(key: .potion, name: "Potion \(potions)"), .init(key: .bag, name: "Bag"), .init(key: .back, name: "Map")]
+        return Choices(walks: true, fights: true, more: powers + rest)
     }
 }

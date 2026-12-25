@@ -13,6 +13,7 @@ struct Velocity: Equatable, Sendable {
     }
 
     var speed: Double { (x * x + y * y).squareRoot() }
+    var heading: Heading { speed > 0.5 ? Heading(x, y) : .still }
 
     /// Closes in on `goal`. A higher `grip` gets there sooner, and the frame rate doesn't matter.
     mutating func approach(_ goal: Velocity, grip: Double, seconds: Double) {

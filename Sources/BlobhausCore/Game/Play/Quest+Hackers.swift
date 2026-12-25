@@ -32,7 +32,7 @@ extension Quest {
             return foe.position.distance(to: spot) > 2 ? way(to: spot, from: foe.position, radius: foe.enemy.radius) : .still
 
         case .aiming(let start):
-            let toHero = foe.position.heading(to: hero.position)
+            let toHero = foe.position.heading(to: quarry)
             if clock - start < difficulty.aimTime - difficulty.lockTime { gunfight.aim = toHero }
             guard clock - start >= difficulty.aimTime else { return .still }
             if canSeeHero(from: foe) {
@@ -61,10 +61,14 @@ extension Quest {
         let muzzle = foe.position.moved(gunfight.aim, by: foe.enemy.radius + 4)
         show(.muzzle(gunfight.aim, isEvil: true), at: muzzle)
         camera.shake(0.2)
+        play(.shot)
         switch gunshot(from: muzzle, gunfight.aim, at: .hero, ignoring: gunfight.cover) {
         case .hero(let spot):
             show(.impact, at: spot)
-            hurtHero(foe.damage)
+            // A good shield sends it right back.
+            if hurtHero(foe.damage, from: muzzle) == .bounced, let index = foes.firstIndex(where: { $0.id == foe.id }) {
+                hurt(index, hero.gear.revolverDamage, push: 4)
+            }
         case .cover(let spot): show(.chips(gunfight.aim.reversed), at: spot)
         case .foe, .nothing: break
         }

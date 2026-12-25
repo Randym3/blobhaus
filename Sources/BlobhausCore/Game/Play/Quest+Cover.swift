@@ -19,6 +19,7 @@ extension Quest {
 
     /// Whether a foe could hit the hero from where it stands.
     func canSeeHero(from foe: Foe) -> Bool {
+        guard !hero.isHidden(at: clock) else { return false }
         var ignored: Set<Cover.ID> = []
         if let own = foe.gunfight?.cover { ignored.insert(own) }
         if hero.isPeeking(at: clock), let heroCover { ignored.insert(heroCover.id) }

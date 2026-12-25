@@ -1,110 +1,143 @@
 import Foundation
 
-/// The numbers at the top, the keys at the bottom, and the announcements in between.
+/// The numbers in the corners, the keys at the bottom, and the announcements in between. The middle of the sky stays free for the mountain.
 /// It never names an enemy or a place. The drawings are the joke, and players get to work it out.
 struct QuestDisplay {
-    let quest: Quest
-    let columns: Double
-    let rows: Double
-
-    func paint(notice: String?, with brush: inout Brush) {
-        paintStatus(with: &brush)
-        paintKeys(with: &brush)
-        paintBossBar(with: &brush)
-        paintAnnouncement(with: &brush)
-        if let notice { PanelArt(clock: quest.clock).notice(notice, y: 4.8, brush.tone.fire, with: &brush) }
+    /// What only the story knows.
+    struct Trip {
+        let title: String
+        let level: Int
+        let progress: Double
+        let gold: Int
+        let potions: Int
     }
 
-    private func paintStatus(with brush: inout Brush) {
-        let tone = brush.tone, hero = quest.hero
-        PanelArt.strip(from: 0, to: 3.2, with: &brush)
-        GaugeArt(name: "HP", value: hero.health, full: hero.gear.health, color: GaugeArt.health, width: 40, isBig: true, clock: quest.clock).paint(with: &brush, left: 2, y: 1.6)
-        GaugeArt(name: "FOCUS", value: hero.focus, full: hero.gear.focus, color: GaugeArt.mana, width: 20, isBig: false, clock: quest.clock).paint(with: &brush, left: 50, y: 1.6)
-        paintChambers(left: 80, with: &brush)
-        brush.write("$ \(quest.haul.gold)", left: 101, y: 1.6, tone.fire)
-        brush.write(quest.difficulty.name.uppercased(), left: 110, y: 1.6, quest.difficulty == .hard ? tone.danger : tone.gray(0.5))
-        let isLastWave = quest.wave == quest.place.waves.count - 1
-        let wave = isLastWave ? "BOSS" : "wave \(quest.wave + 1) of \(quest.place.waves.count)"
-        let title = "Level \(quest.place.number)  \(wave)" + (quest.round > 1 ? "  round \(quest.round)" : "")
-        brush.write(title, left: columns - Double(title.count) - 2, y: 1.6, tone.gray(0.8))
+    let quest: Quest
+    var trip: Trip?
+
+    private var panel: PanelArt { PanelArt(clock: quest.clock) }
+
+    func paint(with pen: inout Pen) {
+        paintHealth(with: &pen)
+        paintProgress(with: &pen)
+        paintPowers(with: &pen)
+        paintBossBar(with: &pen)
+        paintAnnouncement(with: &pen)
+    }
+
+    private func paintHealth(with pen: inout Pen) {
+        let hero = quest.hero
+        GaugeArt(name: "HP", value: hero.health, full: hero.gear.health, color: GaugeArt.health, width: 38, isBig: true, clock: quest.clock).paint(with: &pen, left: 1.6, y: 1.6)
+        GaugeArt(name: "FOCUS", value: hero.focus, full: hero.gear.focus, color: GaugeArt.focus, width: 22, isBig: false, clock: quest.clock, showsNumbers: false).paint(with: &pen, left: 1.6, y: 3.5)
+        paintChambers(left: 33, y: 3.5, with: &pen)
     }
 
     /// Six chambers. They fill up one by one while you reload.
-    private func paintChambers(left: Double, with brush: inout Brush) {
-        var loaded = quest.hero.rounds
-        if let act = quest.hero.act, act.kind == .reload, !act.hasLanded {
-            loaded = max(loaded, Int(act.progress(at: quest.clock) * Double(Hero.chambers)))
-        }
-        for chamber in 0..<Hero.chambers {
-            let isLoaded = chamber < loaded
-            let x = left + 1 + Double(chamber) * 2.7
-            brush.shape(ovalPoints(x: x, y: 1.6, halfWidth: 1.15, halfHeight: 0.58), isSmooth: true, .flat(Ink(0x0A0B12)))
-            guard isLoaded else { continue }
-            brush.shape(ovalPoints(x: x, y: 1.6, halfWidth: 0.95, halfHeight: 0.48), isSmooth: true, .round(brush.tone.fire))
-            brush.shape(ovalPoints(x: x, y: 1.6, halfWidth: 0.36, halfHeight: 0.18), isSmooth: true, .flat(Ink(0x8A5A12)))
-        }
-    }
-
-    private func paintKeys(with brush: inout Brush) {
-        PanelArt.strip(from: rows - 1.8, to: rows, with: &brush)
+    private func paintChambers(left: Double, y: Double, with pen: inout Pen) {
         let hero = quest.hero
-        let keys: [(key: String, name: String, isReady: Bool)] = [
-            ("WASD", "move", true), ("CLICK/J", "shoot", hero.rounds > 0), ("R", "reload", hero.rounds < Hero.chambers), ("SPACE", "sword", true),
-            ("F", "fireball", hero.focus >= Hero.cost(of: .fireball)), ("E", "lightning", hero.focus >= Hero.cost(of: .lightning)),
-            ("SHIFT", "dash", quest.clock - hero.dashedAt >= 0.9), ("H", "go home", true),
-        ]
-        var left = 2.5
-        for (key, name, isReady) in keys {
-            brush.write("[\(key)]", left: left, y: rows - 0.85, brush.tone.gray(isReady ? 1 : 0.35))
-            brush.write(name, left: left + Double(key.count) + 3, y: rows - 0.85, brush.tone.gray(isReady ? 0.6 : 0.3))
-            left += Double(key.count + name.count) + 6
+        var loaded = hero.rounds
+        if let act = hero.act, act.kind == .reload, !act.hasLanded { loaded = max(loaded, Int(act.progress(at: quest.clock) * Double(Hero.chambers))) }
+        pen.shade(left: left - 1, top: y - 0.6, right: left + Double(Hero.chambers) * 1.7 + 0.6, bottom: y + 0.6)
+        for chamber in 0..<Hero.chambers {
+            pen.write(chamber < loaded ? "@" : "o", x: left + Double(chamber) * 1.7, y: y, size: 1.25, chamber < loaded ? pen.tone.fire : pen.tone.gray(0.35))
         }
     }
 
-    private func paintBossBar(with brush: inout Brush) {
+    private func paintProgress(with pen: inout Pen) {
+        let tone = pen.tone, right = Eye.columns - 1.6
+        func line(_ text: String, y: Double, _ color: Ink, size: Double = 1) {
+            let left = right - Double(text.count) * size
+            pen.shade(left: left - 0.6, top: y - 0.6 * size, right: Eye.columns, bottom: y + 0.6 * size)
+            pen.write(text, left: left, y: y, size: size, color)
+        }
+        if let trip {
+            line("\(trip.title)   Lv \(trip.level)   $\(trip.gold)", y: 1.5, tone.gray(0.95), size: 1.2)
+            let cells = 20, filled = Int(trip.progress * Double(cells))
+            line("next [" + String(repeating: "=", count: filled) + String(repeating: ".", count: cells - filled) + "]", y: 3.3, GaugeArt.growth.dimmed(to: 0.8))
+        } else {
+            let title = "Level \(quest.place.number)" + (quest.round > 1 ? "  round \(quest.round)" : "")
+            line("\(title)   $\(quest.haul.gold)", y: 1.5, tone.gray(0.95), size: 1.2)
+        }
+        guard !quest.isCleared else { return }
+        let wave = quest.isBossFight ? "BOSS" : "wave \(quest.wave + 1) of \(quest.waveCount)"
+        line("\(quest.difficulty.name.lowercased())   \(wave)", y: trip == nil ? 3.2 : 4.9, quest.isBossFight ? tone.danger : tone.gray(0.6))
+    }
+
+    /// What this class can do, and how soon it can do it again.
+    private func paintPowers(with pen: inout Pen) {
+        guard Buttons.current.areOnKeyboard else { return }
+        let hero = quest.hero, tone = pen.tone, y = Eye.rows - 1.1
+        pen.shade(left: 0, top: y - 0.9, right: Eye.columns, bottom: Eye.rows, to: 0.12)
+        var left = 1.6
+        func key(_ key: String, _ name: String, rest: Double = 0, isReady: Bool = true, _ color: Ink) {
+            pen.write("[\(key)]", left: left, y: y, isReady && rest == 0 ? tone.gray(1) : tone.gray(0.4))
+            let start = left + Double(key.count) + 2.6, ready = Int((1 - rest) * Double(name.count))
+            for (index, code) in name.utf8.enumerated() {
+                // The name fills up with color while the power rests.
+                pen.put(code, x: start + Double(index) + 0.5, y: y, index < ready ? (isReady ? color : tone.gray(0.4)) : tone.gray(0.25))
+            }
+            left = start + Double(name.count) + 1.8
+        }
+        key("CLICK", "shoot", isReady: hero.rounds > 0, tone.fire)
+        key("R", "reload", isReady: hero.rounds < Hero.chambers, tone.gray(0.7))
+        for slot in Power.Slot.allCases {
+            let power = hero.gear.heroClass.power(in: slot)
+            if hero.gear.has(slot) {
+                key(slot.key, power.name.lowercased(), rest: hero.rest(of: slot, at: quest.clock), isReady: hero.focus >= power.cost, hero.gear.heroClass.color)
+            } else {
+                key(slot.key, "level \(slot.level)", isReady: false, tone.gray(0.3))
+            }
+        }
+        key("SHIFT", "dash", isReady: quest.clock - hero.dashedAt >= 0.6, tone.gray(0.7))
+        if let trip {
+            key("1", "potion x\(trip.potions)", isReady: trip.potions > 0, tone.good)
+            key("I", "bag", tone.gray(0.7))
+            key("ESC", "map", tone.gray(0.7))
+        } else {
+            key("H", "home", tone.gray(0.7))
+        }
+    }
+
+    private func paintBossBar(with pen: inout Pen) {
         guard let boss = quest.foes.first(where: \.enemy.isBoss) else { return }
-        let width = 64.0, left = (columns - width) / 2
-        GaugeArt(name: "", value: boss.health, full: boss.maxHealth, color: GaugeArt.health, width: width, isBig: true, clock: quest.clock, showsNumbers: false).paint(with: &brush, left: left - 1.2, y: rows - 3.4)
+        let width = 66.0, left = (Eye.columns - width) / 2, y = Eye.rows - 3.4
+        GaugeArt(name: "", value: boss.health, full: boss.maxHealth, color: GaugeArt.health, width: width, isBig: true, clock: quest.clock, showsNumbers: false).paint(with: &pen, left: left - 1.2, y: y)
         if boss.shield.isUp {
-            GaugeArt(name: "", value: boss.shield.left, full: boss.shield.full, color: Ink(0x7CC4FF), width: width, isBig: false, clock: quest.clock, showsNumbers: false).paint(with: &brush, left: left - 1.2, y: rows - 5.2)
+            GaugeArt(name: "", value: boss.shield.left, full: boss.shield.full, color: pen.tone.shield, width: width, isBig: false, clock: quest.clock, showsNumbers: false).paint(with: &pen, left: left - 1.2, y: y - 1.7)
         }
     }
 
-    private func paintAnnouncement(with brush: inout Brush) {
-        let age = quest.clock - quest.stageBeganAt
-        let tone = brush.tone
+    private func paintAnnouncement(with pen: inout Pen) {
+        let age = quest.clock - quest.stageBeganAt, tone = pen.tone
         switch quest.stage {
         case .fighting:
             guard age < 1.8 else { return }
-            if quest.wave == quest.place.waves.count - 1, quest.foes.contains(where: \.enemy.isBoss) {
-                announce("Boss", bossHint, tone.danger, age, with: &brush)
+            if quest.isBossFight {
+                announce("Boss", bossHint, tone.danger, age, with: &pen)
             } else if quest.foes.contains(where: \.enemy.isHacker) {
-                announce("Wave \(quest.wave + 1)", gunfightHint, tone.gray(1), age, with: &brush)
+                announce("Wave \(quest.wave + 1)", gunfightHint, tone.gray(1), age, with: &pen)
             } else if quest.wave == 0 {
-                announce("Level \(quest.place.number)", "Clear 3 waves to open the way.", tone.gray(1), age, with: &brush)
+                announce(trip?.title ?? "Level \(quest.place.number)", trip == nil ? "Clear 3 waves to open the way." : "Beat them all to raise the flag.", tone.gray(1), age, with: &pen)
             } else {
-                announce("Wave \(quest.wave + 1)", "Here they come.", tone.gray(1), age, with: &brush)
+                announce("Wave \(quest.wave + 1)", "Here they come.", tone.gray(1), age, with: &pen)
             }
         case .cleared:
-            if age < 2.5 { announce("All clear", "Walk right to go on, or press H to go home.", tone.fire, age, with: &brush) }
+            if age < 2.5 { announce("All clear", trip == nil ? "Walk right to go on, or press H to go home." : "Walk to the flag.", tone.fire, age, with: &pen) }
+            guard trip == nil else { return }
             let slide = (quest.clock * 5).truncatingRemainder(dividingBy: 3)
-            for row in 0..<7 {
-                brush.write(">>>", x: columns - 9 + slide - abs(Double(row) - 3), y: rows / 2 - 3 + Double(row), tone.fire)
-            }
+            for row in 0..<7 { pen.writeClearly(">>>", x: Eye.columns - 7 + slide - abs(Double(row) - 3), y: Eye.rows / 2 - 3 + Double(row), tone.fire) }
         case .fainted:
-            announce("You fainted", "Your friends carry you home with half of the gold.", tone.danger, age, with: &brush)
+            announce("You fainted", trip == nil ? "Your friends carry you home with half of the gold." : "Half of the gold from here is gone. What you learned stays.", tone.danger, age, with: &pen)
         }
     }
 
-    private var bossHint: String {
-        quest.difficulty.bossesRush ? "Stay out of the red lane." : "The last one here."
-    }
+    private var bossHint: String { quest.difficulty.bossesRush ? "Stay out of the red lane." : "The last one here." }
 
     private var gunfightHint: String {
-        quest.foes.contains { $0.shield.isUp } ? "Break the blue shields first. The sword does it twice as fast." : "They hide and shoot. So can you."
+        quest.foes.contains { $0.shield.isUp } ? "Break the blue shields first." : "They hide and shoot. So can you."
     }
 
-    private func announce(_ title: String, _ line: String, _ color: Ink, _ age: Double, with brush: inout Brush) {
-        PanelArt(clock: quest.clock).title(title, line, y: 7.4, color, age: age, with: &brush)
+    private func announce(_ title: String, _ line: String, _ color: Ink, _ age: Double, with pen: inout Pen) {
+        panel.title(title, line, y: 8.6, color, age: age, with: &pen)
     }
 }

@@ -7,12 +7,12 @@ public struct AutoPilot: Sendable {
         let hero = quest.hero
         guard let target = target(in: quest) else {
             let loot = quest.drops.min { $0.position.distance(to: hero.position) < $1.position.distance(to: hero.position) }
-            walk(hero.position.heading(to: loot?.position ?? Position(x: 150, y: hero.position.y)), quest, &controls)
+            walk(hero.position.heading(to: loot?.position ?? (quest.mission == nil ? Position(x: 150, y: hero.position.y) : Quest.flag)), quest, &controls)
             if hero.rounds < 4 { controls.press(.reload) }
             return controls
         }
         let crowd = quest.foes.filter { $0.position.distance(to: hero.position) < 50 }.count
-        if crowd >= 3 || target.enemy.isBoss { controls.press(.lightning) }
+        usePowers(against: target, crowd: crowd, quest, &controls)
 
         if let threat = settledThreat(in: quest) {
             // Off the line, toward the middle, where there is room.
@@ -34,6 +34,26 @@ public struct AutoPilot: Sendable {
             fence(with: target, quest, &controls)
         }
         return controls
+    }
+
+    private func usePowers(against target: Foe, crowd: Int, _ quest: Quest, _ controls: inout Controls) {
+        let hero = quest.hero, distance = hero.position.distance(to: target.position)
+        let isWorthIt = crowd >= 3 || target.enemy.isBoss, isHurt = hero.health < hero.gear.health * 0.6
+        switch hero.gear.heroClass {
+        case .knight:
+            let isUnderFire = quest.foes.contains { $0.gunfight?.isPeeking == true && quest.canSeeHero(from: $0) } || quest.shots.contains { !$0.isFromHero }
+            if isUnderFire { controls.press(.first) }
+            if isWorthIt, distance < Hero.leapReach { controls.press(.second) }
+            if isHurt || target.enemy.isBoss { controls.press(.finale) }
+        case .mage:
+            if isWorthIt { controls.press(.finale) }
+            if crowd >= 2 || target.enemy.isBoss { controls.press(.second) }
+            if distance < 70 { controls.press(.first) }
+        case .rogue:
+            if isWorthIt { controls.press(.finale) }
+            if isHurt { controls.press(.second) }
+            if distance < 60 { controls.press(.first) }
+        }
     }
 
     /// Duck while they aim or while the revolver is empty. Lean out and shoot when they can be hit.
@@ -74,7 +94,6 @@ public struct AutoPilot: Sendable {
         let toMiddle = hero.position.heading(to: Position(x: 75, y: 28))
         let side = toBoss.turned(by: 1.7).agreement(with: toMiddle) > 0 ? 1.0 : -1
         walk(toBoss.turned(by: side * (distance > 45 ? 0.8 : (distance > 20 ? 1.7 : 2.3))), quest, &controls)
-        if hero.focus > 40 { controls.press(.fireball) }
         controls.press(hero.rounds > 0 ? .shoot : .reload)
         if distance < 9 { controls.press(.dash) }
     }
@@ -92,21 +111,20 @@ public struct AutoPilot: Sendable {
         if distance > 26, distance < 70, hero.rounds > 0, quest.canShoot(target), !target.isPassing(at: quest.clock) {
             controls.press(.shoot)
             walk(toTarget.turned(by: 1.2), quest, &controls)
-        } else if distance > Hero.swordReach - 3 {
+        } else if distance > 14 {
             walk(toTarget, quest, &controls)
             if hero.rounds == 0, distance > 30 { controls.press(.reload) }
-            if hero.focus > 55, distance < 60 { controls.press(.fireball) }
         } else if isRecovering || hero.act != nil || target.isPassing(at: quest.clock) {
             walk(toTarget.turned(by: 2.3), quest, &controls)
         } else {
             walk(toTarget, quest, &controls)
-            controls.press(.sword)
+            controls.press(.strike)
         }
     }
 
     private func mustDodge(_ quest: Quest) -> Bool {
         quest.shots.contains { shot in
-            !shot.kind.isFromHero && shot.position.distance(to: quest.hero.position) < 15
+            !shot.isFromHero && shot.position.distance(to: quest.hero.position) < 15
                 && shot.heading.agreement(with: shot.position.heading(to: quest.hero.position)) > 0.7
         }
     }
@@ -130,6 +148,10 @@ public struct AutoPilot: Sendable {
     private func target(in quest: Quest) -> Foe? {
         func cost(_ foe: Foe) -> Double { quest.hero.position.distance(to: foe.position) + (foe.enemy.isBoss ? 25 : 0) }
         return quest.foes.min { cost($0) < cost($1) }
+    }
+
+    func walk(to goal: Position, _ quest: Quest, _ controls: inout Controls) {
+        walk(quest.way(to: goal, from: quest.hero.position, radius: Hero.radius), quest, &controls)
     }
 
     private func walk(_ wish: Heading, _ quest: Quest, _ controls: inout Controls) {

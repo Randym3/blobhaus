@@ -1,6 +1,6 @@
 import Foundation
 
-/// One trip outside: waves of enemies on four small screens, until you go home or faint.
+/// A gunfight: waves of enemies, in one stop of the story or on four small screens in a row until you go home.
 public struct Quest: Sendable {
     /// What you bring home.
     public struct Haul: Equatable, Sendable {
@@ -32,6 +32,7 @@ public struct Quest: Sendable {
     private static let longestFrame = 0.1
 
     let difficulty: Difficulty
+    private(set) var mission: Mission?
     public private(set) var place = Place.backlogFields
     public internal(set) var haul = Haul()
     /// Rises each time you get through all four places. Enemies grow with it.
@@ -44,6 +45,8 @@ public struct Quest: Sendable {
     private(set) var unplayedTime = 0.0
     /// A hit from the revolver holds the world still for a blink.
     private var frozenFor = 0.0
+    /// The rogue shoots everyone at once while this lasts, and time crawls.
+    var deadeye: Deadeye?
 
     var hero: Hero
     private(set) var scarf: Scarf
@@ -54,6 +57,15 @@ public struct Quest: Sendable {
     var drops: [Drop] = []
     /// Where the crosshair is.
     var crosshair = Position(x: 60, y: 28)
+    var chest: Chest?
+    var lockedChest: LockedChest?
+    var foundAt = -10.0
+    private var hasReachedFlag = false
+    var events: [Event] = []
+    /// What to play, since somebody last asked.
+    var cues: [Cue] = []
+    /// Where the hero was last seen. Foes go there.
+    var quarry = Position(x: 24, y: 28)
     private(set) var effects: [Effect] = []
     var dice: Dice
     private var foesSoFar = 0
@@ -66,6 +78,20 @@ public struct Quest: Sendable {
         camera = Camera(on: start)
         covers = place.covers
         dice = Dice(seed: seed)
+        sendWave()
+    }
+
+    /// One stop of the story.
+    init(_ mission: Mission, gear: Gear, difficulty: Difficulty, seed: UInt64) {
+        self.init(gear: gear, difficulty: difficulty, seed: seed)
+        self.mission = mission
+        place = mission.place
+        covers = place.covers
+        foes = []
+        hero.position = pushedOutOfCover(Position(x: 18, y: 30), radius: Hero.radius)
+        camera = Camera(on: hero.position)
+        scarf = Scarf(at: hero.position)
+        placeTreasures(of: mission)
         sendWave()
     }
 
@@ -84,6 +110,17 @@ public struct Quest: Sendable {
         return haul
     }
 
+    private var waves: [[Enemy.ID]] {
+        if let mission { return mission.waves }
+        return zip(place.waves, place.reinforcements).map { difficulty.hasReinforcements ? $0 + $1 : $0 }
+    }
+
+    var waveCount: Int { waves.count }
+    var isCleared: Bool { stage == .cleared }
+    /// Nobody is there who could shoot.
+    var isCalm: Bool { foes.isEmpty }
+    var isBossFight: Bool { foes.contains(where: \.enemy.isBoss) }
+
     var strength: Double { 1 + 0.5 * Double(round - 1) }
 
     public mutating func advance(by seconds: Double, controls: Controls) {
@@ -101,20 +138,39 @@ public struct Quest: Sendable {
             frozenFor -= seconds
             return
         }
+        var seconds = seconds
+        if deadeye != nil {
+            aimAtEveryone(by: seconds)
+            seconds *= Deadeye.slowness
+        }
         clock += seconds
         effects.removeAll { $0.age(at: clock) >= 1 }
         camera.follow(cameraTarget, seconds: seconds)
         scarf.follow(hero.position, wind: -3 + 2 * sin(clock * 2.3), seconds: seconds)
         if case .fainted = stage { return }
         moveHero(controls, by: seconds)
+        if !hero.isHidden(at: clock) { quarry = hero.position }
         moveFoes(by: seconds)
         moveShots(by: seconds)
         collectDrops(by: seconds)
         buryFoes()
-        if hero.hasFainted {
+        lookForTreasures()
+        if hero.hasFainted, let left = mission?.spareHearts, left > 0 {
+            mission?.spareHearts -= 1
+            hero.getUp(now: clock)
+            show(.sparkle, at: hero.position)
+            show(.ring(radius: 24), at: hero.position)
+            events.append(.usedSpareHeart)
+            play(.heal)
+        } else if hero.hasFainted {
+            play(.fainted)
             change(to: .fainted(at: clock))
         } else if stage == .fighting, foes.isEmpty {
             finishWave()
+        } else if stage == .cleared, mission != nil {
+            guard !hasReachedFlag, hero.position.distance(to: Self.flag) < 9 else { return }
+            hasReachedFlag = true
+            events.append(.reachedFlag)
         } else if stage == .cleared, hero.position.x >= Double(Self.arena.columns.upperBound) {
             enterNextPlace()
         }
@@ -128,19 +184,19 @@ public struct Quest: Sendable {
     // MARK: Waves and places
 
     private mutating func finishWave() {
-        if wave + 1 < place.waves.count {
+        if wave + 1 < waves.count {
             wave += 1
             stageBeganAt = clock
             sendWave()
         } else {
             hero.heal(hero.gear.health * 0.4)
             change(to: .cleared)
+            play(.won)
         }
     }
 
     private mutating func sendWave() {
-        let reinforcements = difficulty.hasReinforcements ? place.reinforcements[wave] : []
-        for id in place.waves[wave] + reinforcements { summon(id, at: randomSpot()) }
+        for id in waves[wave] { summon(id, at: randomSpot()) }
     }
 
     private mutating func enterNextPlace() {
@@ -191,9 +247,14 @@ public struct Quest: Sendable {
         drops.append(Drop(kind: kind, droppedAt: clock, position: pushedOutOfCover(position, radius: 2)))
     }
 
+    mutating func play(_ cue: Cue) {
+        if cues.count < 12 { cues.append(cue) }
+    }
+
     mutating func show(_ kind: Effect.Kind, at position: Position) {
         if effects.count >= Limit.effects { effects.removeFirst() }
         effects.append(Effect(kind: kind, position: position, startedAt: clock))
+        if let cue = kind.cue { play(cue) }
     }
 }
 

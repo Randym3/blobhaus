@@ -2,61 +2,114 @@ import Foundation
 
 extension Quest {
     /// `notice` is a line from home, such as "Mochi needs you".
-    public func painted(_ lighting: Lighting = .night, notice: String? = nil) -> PictureFrame {
-        let scenery = Scenery.of(place, lighting)
-        let tone = Tone.of(lighting)
-        let offset = camera.offset(at: clock)
-        var brush = Brush(columns: Camera.columns, rows: Camera.rows, tone: tone, offset: offset, zoom: Camera.zoom)
+    public func painted(notice: String? = nil) -> PictureFrame {
+        var pen = Pen(on: diorama().printed())
+        paintNumbers(with: &pen)
+        if !hero.hasFainted { paintCrosshair(with: &pen) }
+        QuestDisplay(quest: self).paint(with: &pen)
+        if let notice { PanelArt(clock: clock).notice(notice, y: 7.4, pen.tone.fire, with: &pen) }
+        return pen.frame
+    }
 
+    /// The world as it is right now.
+    func diorama() -> Diorama {
         let passers = [hero.position] + foes.filter(\.isAwake).map(\.position)
-        brush.with(colorfulness: Calm.places) { scenery.paintMovingParts(with: &$0, clock: clock, passers: passers) }
-        for effect in effects where effect.isOnGround { paint(effect, with: &brush) }
-        for drop in drops { paint(drop, with: &brush) }
-
-        // Back to front, so whatever stands lower on screen covers what is behind it.
-        var figures: [(row: Double, paint: (inout Brush) -> Void)] = covers.map { cover in
-            (cover.position.y, { $0.with(colorfulness: Calm.places, CoverArt(cover: cover, clock: clock).paint) })
+        var world = PlaceArt.of(place).diorama(eye: camera.eye(at: clock), clock: clock, passers: passers)
+        if deadeye != nil {
+            // Everything but the shots fades.
+            world.moonlight *= 0.45
+            world.dusk *= 0.6
         }
-        figures += foes.map { foe in (foe.position.y, { paint(foe, with: &$0) }) }
-        figures.append((hero.position.y, { paintHero(with: &$0) }))
-        for figure in figures.sorted(by: { $0.row < $1.row }) { figure.paint(&brush) }
-
-        for shot in shots { paint(shot, with: &brush) }
-        for effect in effects where !effect.isOnGround { paint(effect, with: &brush) }
-        if !hero.hasFainted { paintCrosshair(with: &brush) }
-
-        // The bars don't move with the camera.
-        var display = Brush(columns: Camera.columns, rows: Camera.rows, tone: tone)
-        QuestDisplay(quest: self, columns: Camera.columns, rows: Camera.rows).paint(notice: notice, with: &display)
-        var front = brush.picture
-        display.picture.marks.forEach { front.add($0) }
-        return PictureFrame(backdrop: scenery.backdrop, backdropName: scenery.name, offset: offset, zoom: Camera.zoom, front: front)
+        for cover in covers {
+            world.add(ThingModels.cover(cover, clock: clock), at: cover.position.raised())
+            world.shade(at: cover.position.raised(), halfWidth: cover.radius + 1)
+        }
+        addTreasures(to: &world)
+        for drop in drops { add(drop, to: &world) }
+        for foe in foes { add(foe, to: &world) }
+        addHero(to: &world)
+        for shot in shots {
+            let spot = shot.position.moved(shot.heading, by: shot.speed * unplayedTime)
+            world.add(ThingModels.shot(shot, clock: clock), at: spot.raised(5.5), facing: shot.heading)
+            world.shade(at: spot.raised(5.5), halfWidth: 2.5)
+            if shot.kind == .fireball { world.lamp(at: spot.raised(6), Ink(0xF79A3C), reach: 15, 1.5) }
+        }
+        for effect in effects { effect.show(in: &world, age: effect.age(at: clock), clock: clock) }
+        if let act = hero.act, !act.hasLanded { addPreparations(for: act, to: &world) }
+        return world
     }
 
     /// Where something that moves is at this very moment, a little past the last step.
     private func now(_ position: Position, _ velocity: Velocity) -> Position { position.moved(velocity, for: unplayedTime) }
 
+    private func addTreasures(to world: inout Diorama) {
+        if let chest {
+            world.add(ThingModels.chest(isOpen: chest.isOpen, clock: clock), at: chest.position.raised())
+            world.shade(at: chest.position.raised(), halfWidth: 5)
+        }
+        if let lockedChest {
+            world.add(ThingModels.chest(isOpen: lockedChest.isOpen, isLocked: true, clock: clock), at: lockedChest.position.raised())
+            world.shade(at: lockedChest.position.raised(), halfWidth: 5)
+        }
+        if mission != nil, isCleared {
+            let up = min(1, (clock - stageBeganAt) / 0.8)
+            world.add(ThingModels.flag(up: up * up * (3 - 2 * up), clock: clock), at: Self.flag.raised())
+            world.shade(at: Self.flag.raised(), halfWidth: 3)
+            world.lamp(at: Self.flag.raised(20), Ink(0xFFC45C), reach: 16, 1.2 * up)
+        }
+    }
+
     // MARK: You
 
-    private func paintHero(with brush: inout Brush) {
+    private func addHero(to world: inout Diorama) {
         // Blinks while nothing can hurt it.
-        let isBlinking = clock - hero.hurtAt < 0.7 && Int(clock * 14) % 2 == 0
+        let isBlinking = clock - hero.hurtAt < 0.7 && clock >= hero.hurtAt && Int(clock * 14) % 2 == 0
         guard !isBlinking || hero.hasFainted else { return }
-        var art = GunslingerArt(
-            look: .hero(brush.tone), position: now(hero.position, hero.velocity), velocity: hero.velocity,
-            turn: hero.isGunOut(at: clock) ? hero.aim : hero.facing, aim: hero.aim, clock: clock
-        )
-        art.raise = raisedArm
-        art.sinceShot = clock - hero.shotAt
-        if let act = hero.act, act.kind == .shoot, act.hasClicked, !act.hasLanded { art.sinceClick = clock - act.startedAt - Act.hammerTime }
-        art.duck = isHeroHiding && !hero.isMoving && !foes.isEmpty ? 1 : 0
-        art.isAsleep = hero.hasFainted
-        brush.with(colorfulness: 1) { paintScarf(duck: art.duck, with: &$0) }
-        art.paint(with: &brush)
+        let heroClass = hero.gear.heroClass, isGuarding = hero.isGuarding(at: clock)
+        let turn = hero.isGunOut(at: clock) || isGuarding ? hero.aim : hero.facing
+        var blob = BlobModel(color: hero.isFurious(at: clock) ? Ink(0xFF7A4A) : heroClass.color, word: .mochi)
+        let pace = min(1, hero.velocity.speed / 40), steps = clock * 11
+        blob.stride = pace > 0.1 && !hero.hasFainted ? steps : nil
+        if hero.hasFainted || (clock + 0.5).truncatingRemainder(dividingBy: 3.7) < 0.11 { blob.eyes = .closed }
+
+        var model = blob.model()
+        let sinceStrike = clock - hero.struckAt
+        heroClass.dress(&model, blob, strike: min(1, sinceStrike / 0.2), isMirrored: hero.strikes % 2 == 0, isGuarding: isGuarding)
+        if !hero.hasFainted { holdRevolver(blob, turn: turn, raise: raisedArm, sinceShot: clock - hero.shotAt, hammer: hammer, on: &model) }
+        if hero.isHidden(at: clock) { model = model.faint }
+
+        let hop = hero.hasFainted ? 0 : abs(sin(steps)) * 2 * pace, up = hop + hero.height(at: clock)
+        let isDucked = isHeroHiding && !hero.isMoving && !foes.isEmpty
+        let kick = 0.14 * exp(-(clock - hero.shotAt) * 9), breath = sin(clock * 2.6) * 0.02, bounce = (abs(sin(steps)) - 0.5) * 0.18 * pace
+        let stretch = max(0.45, 1 + breath + bounce - kick - (isDucked ? 0.3 : 0) - (hero.hasFainted ? 0.4 : 0) + (hero.isLeaping ? 0.12 : 0))
+        let spot = now(hero.position, hero.velocity)
+        world.add(model, at: spot.raised(up), facing: turn, stretch: stretch, lean: hero.velocity.x * -0.0045 + hero.aim.x * kick)
+        world.shade(at: spot.raised(up), halfWidth: 5.4)
+        addScarf(to: &world, up: up, stretch: stretch)
+        if heroClass == .mage { world.lamp(at: spot.raised(13 + up), heroClass.color, reach: 10, 0.5) }
+        if hero.isFurious(at: clock) { world.lamp(at: spot.raised(6), Ink(0xFF6A3A), reach: 13, 0.9 + 0.3 * sin(clock * 17)) }
+    }
+
+    /// From 0 at rest to 1 all the way back.
+    private var hammer: Double {
+        guard let act = hero.act, act.kind == .shoot, !act.hasLanded else { return 0 }
+        return min(1, (clock - act.startedAt) / Act.hammerTime)
+    }
+
+    /// Low until it is raised. The barrel jumps up with each shot and settles again.
+    private func holdRevolver(_ blob: BlobModel, turn: Heading, raise: Double, sinceShot: Double, hammer: Double, on model: inout Model) {
+        let ease = raise * raise * (3 - 2 * raise), kick = 0.9 * exp(-sinceShot * 8)
+        // Tipping the top toward the viewer points the barrel down.
+        let angle = Float((1 - ease) * 1.05 - kick), hand = blob.hand + Vector(0, Float(-1.4 * (1 - ease)), Float(ease * 1.6 - kick * 1.6))
+        var gun = Model()
+        for solid in Tools3D.revolver(hammer: hammer, flash: max(0, 1 - sinceShot * 13)).solids { gun.append(solid.tipped(by: angle)) }
+        model.add(gun, at: hand)
+        model.ball(Double(hand.x), Double(hand.y) - 0.4, Double(hand.z) - 0.8, 1.35, blob.limb)
     }
 
     /// Up during the wind-up, out for a moment after the shot, then down.
     private var raisedArm: Double {
+        if deadeye != nil { return 1 }
         if let act = hero.act, act.kind == .shoot, !act.hasLanded {
             let wasUp = max(0, 1 - max(0, clock - act.startedAt - (hero.shotAt + 0.5 - act.startedAt)) * 5)
             return max(min(1, act.progress(at: clock) * 3.2), clock - hero.shotAt < 0.9 ? wasUp : 0)
@@ -64,186 +117,188 @@ extension Quest {
         return max(0, min(1, 1 - (clock - hero.shotAt - 0.5) * 5))
     }
 
-    private func paintScarf(duck: Double, with brush: inout Brush) {
-        let up = 6.8 - 2.6 * duck
-        /// The scarf as a ribbon, a little narrower toward the end.
-        func edge(_ off: Double) -> [(Double, Double)] {
-            scarf.knots.enumerated().map { index, knot in (knot.x, (knot.y - up - off * (1.15 - Double(index) * 0.07)) / 2) }
+    /// The tail of the scarf flies behind, and the rest is wound around the neck.
+    private func addScarf(to world: inout Diorama, up: Double, stretch: Double) {
+        guard !hero.isHidden(at: clock) else { return }
+        let cloth = Material(Ink(0xD9A25A), 0.7, edge: Ink(0xFFC45C)), high = Float((5.6 + up) * stretch)
+        var model = Model()
+        for (index, pair) in zip(scarf.knots, scarf.knots.dropFirst()).enumerated() {
+            func spot(_ knot: Scarf.Knot) -> Vector { Vector(Float(knot.x), max(0.6, high - Float(knot.y - hero.position.y * 2) * 0.5), Float(hero.position.y * 2 + (knot.y - hero.position.y * 2) * 0.5 - 1.5)) }
+            model.rod(spot(pair.0), spot(pair.1), 2 - Double(index) * 0.13, cloth)
         }
-        let color = Ink(0xFFB03A)
-        brush.line(edge(1) + edge(-1).reversed(), isSmooth: true, isClosed: true, width: 0.9, color.calmed(to: Calm.outlines))
-        let cloth = color.calmed(to: Calm.bodies)
-        brush.shape(edge(1) + edge(-1).reversed(), isSmooth: true, .across(cloth.shaded(0.35), cloth.shaded(0.6)))
-        brush.line(edge(-0.45), isSmooth: true, width: 0.45, cloth.shaded(0.8), opacity: 0.5)
+        world.add(model, at: .zero)
     }
 
-    /// Closes in while the hammer goes back, and jumps open with the bang.
-    private func paintCrosshair(with brush: inout Brush) {
-        guard !foes.isEmpty else { return }
-        let target = crosshair
-        var radius = 3.2 + 3.5 * exp(-(clock - hero.shotAt) * 7)
-        var strength = 0.55
-        if let act = hero.act, act.kind == .shoot, !act.hasLanded {
-            // Snaps shut with the click, then holds still until the bang.
-            radius = act.hasClicked ? 1.5 : 3.2
-            strength = 1
+    /// What shows before a power lands: where the leap ends, and what falls from the sky.
+    private func addPreparations(for act: Act, to world: inout Diorama) {
+        let share = act.progress(at: clock)
+        switch act.power {
+        case .slam: circle(at: act.target, Self.slamReach * share, "+", hero.gear.heroClass.color, in: &world)
+        case .meteor:
+            circle(at: act.target, Self.meteorReach, "x", Ink(0xF7923C), in: &world)
+            circle(at: act.target, Self.meteorReach * (1 - share), "*", Ink(0xFFC45C), in: &world)
+            let fall = Float(1 - share * share), rock = act.target.raised(3) + Vector(-46, 78, -30) * fall
+            var model = Model()
+            model.ball(0, 0, 0, 5.6, Material(Ink(0x8A6A5C), 0.7, edge: Ink(0xF7923C), shining: 0.35).rough)
+            for tail in 1..<8 { model.ball(Double(tail) * -2.4, Double(tail) * 4, Double(tail) * -1.6, 5.4 - Double(tail) * 0.6, .light(tail < 4 ? Ink(0xFFC45C) : Ink(0xE0602A), 1.2 - Float(tail) * 0.1)) }
+            world.add(model, at: rock)
+            world.lamp(at: rock, Ink(0xF79A3C), reach: 34, 2)
+        default: break
         }
-        let spin = clock * 0.6, color = brush.tone.gray(1)
-        // Four arcs around a dot.
-        brush.lines((0..<4).map { part in
-            (0...3).map { step in
-                let angle = spin + (Double(part) + Double(step) * 0.22) * .pi / 2
-                return Position(x: target.x + cos(angle) * radius, y: target.y - (5.5 + sin(angle) * radius) / 2)
-            }
-        }, isSmooth: true, width: 0.5, color, opacity: strength + 0.2)
-        brush.shape(ovalPoints(x: target.x, y: target.y - 2.75, halfWidth: 0.45, halfHeight: 0.23), isSmooth: true, .flat(color), opacity: strength + 0.3)
+    }
+
+    private func circle(at spot: Position, _ radius: Double, _ letter: String, _ color: Ink, in world: inout Diorama) {
+        let count = Int(radius * 2) + 6
+        for index in 0..<count {
+            let angle = Double(index) / Double(count) * 2 * .pi + clock
+            world.write(letter, at: spot.raised(0.4) + Vector(Float(cos(angle) * radius), 0, Float(sin(angle) * radius)), color)
+        }
     }
 
     // MARK: Foes
 
-    private func paint(_ foe: Foe, with brush: inout Brush) {
-        let position = now(foe.position, foe.velocity)
-        guard foe.isAwake else {
-            paint(Drop(kind: .gold(1), droppedAt: clock, position: position), with: &brush)
-            return
-        }
-        let arrival = min(1, (clock - foe.arrivedAt) / Foe.arrivalTime)
+    private func add(_ foe: Foe, to world: inout Diorama) {
+        let position = now(foe.position, foe.velocity), id = Double(foe.id), time = clock + id * 0.37
+        guard foe.isAwake else { return add(Drop(kind: .gold(1), droppedAt: clock, position: position), to: &world) }
+        let arrival = min(1, (clock - foe.arrivedAt) / Foe.arrivalTime), growth = foe.growth(at: clock)
+        let isStunned = foe.isReeling(at: clock)
+        var model: Model, turn: Heading, stretch = 1 + 0.04 * sin(time * 7), hop = abs(sin(time * 5)) * min(1, foe.velocity.speed / 8) * 1.6
         if let gunfight = foe.gunfight {
-            paintHacker(foe, gunfight, at: position, arrival: arrival, with: &brush)
+            (model, turn, stretch) = hacker(foe, gunfight, time)
         } else {
-            var art = EnemyArt(enemy: foe.enemy, clock: clock + Double(foe.id) * 0.37, velocity: foe.velocity)
-            art.growth = foe.growth(at: clock)
-            art.isHit = clock - foe.hurtAt < 0.09
-            art.isFaint = foe.enemy.movement == .sneaks && hero.facing.agreement(with: hero.position.heading(to: foe.position)) > 0.2
-            art.isPassing = foe.isPassing(at: clock)
-            art.arrival = arrival
-            art.paint(with: &brush, at: position)
+            model = EnemyModels(clock: time, isPassing: foe.isPassing(at: clock)).model(of: foe.enemy)
+            // Turned toward the hero, but never so far that you can't see a face.
+            let toHero = foe.position.heading(to: quarry)
+            turn = Heading(toHero.x * 0.75, max(0.55, toHero.y * 0.4 + 0.75))
+            if foe.enemy.id == .raceCondition, foe.velocity.speed > 12 { turn = foe.velocity.heading }
+            if foe.enemy.isBoss { hop = 0 }
         }
-        if let rush = foe.rush, rush.isWindingUp(at: clock) {
-            brush.with(colorfulness: Calm.alarms) { paintLane(of: rush, radius: foe.radius(at: clock), from: position, with: &$0) }
+        let isFaint = foe.enemy.movement == .sneaks && hero.facing.agreement(with: hero.position.heading(to: foe.position)) > 0.2
+        if isFaint { model = model.faint }
+        if clock < foe.slowedUntil { model = model.tinted(Ink(0x8CC8FF), 0.45) }
+        if clock - foe.hurtAt < 0.09 { model = model.flashed }
+        // Lands heavily, and wobbles when it is stunned.
+        let lean = isStunned ? sin(clock * 19) * 0.12 : max(-0.2, min(0.2, foe.velocity.x * -0.006)) * (foe.enemy.isBoss ? 0.5 : 1)
+        world.add(model, at: position.raised(hop), facing: turn, size: growth, stretch: max(0.06, stretch * arrival), lean: lean)
+        world.shade(at: position.raised(hop), halfWidth: foe.enemy.halfWidth * growth, strength: isFaint ? 0.2 : 0.75)
+        if arrival < 1 { circle(at: position, foe.radius(at: clock) * (1.4 - arrival * 0.5), "^", foe.enemy.color, in: &world) }
+
+        let top = (foe.enemy.isBoss ? 25 : 13) * growth
+        if isStunned { for star in 0..<3 {
+            let angle = clock * 7 + Double(star) * 2.1
+            world.write("*", at: position.raised(top) + Vector(Float(cos(angle) * 5), 0, Float(sin(angle) * 5)), Ink(0xFFE28A), isOnTop: true)
+        } }
+        if let rush = foe.rush, rush.isWindingUp(at: clock) { addLane(of: rush, radius: foe.radius(at: clock), from: position, to: &world) }
+        if let gunfight = foe.gunfight, case .aiming(let start) = gunfight.phase { addLaser(of: foe, gunfight, since: start, to: &world) }
+        if foe.shield.isUp, arrival >= 1 { addShield(of: foe, at: position, to: &world) }
+        if !foe.enemy.isBoss, foe.health < foe.maxHealth { addHealth(of: foe, at: position.raised(top), to: &world) }
+        if let deadeye, deadeye.marks.prefix(deadeye.marksShown).contains(foe.id) {
+            world.write("\\ /", at: position.raised(8.6), Ink(0xFF5A5A), brightness: 1.3, isOnTop: true)
+            world.write("X", at: position.raised(6.8), Ink(0xFF5A5A), brightness: 1.3, isOnTop: true)
+            world.write("/ \\", at: position.raised(5), Ink(0xFF5A5A), brightness: 1.3, isOnTop: true)
         }
-        if foe.shield.isUp, arrival >= 1 { ShieldArt(foe: foe, clock: clock).paint(with: &brush, at: position) }
-        if !foe.enemy.isBoss && foe.health < foe.maxHealth { brush.with(colorfulness: Calm.alarms) { paintHealth(of: foe, at: position, with: &$0) } }
     }
 
-    private func paintHacker(_ foe: Foe, _ gunfight: Gunfight, at position: Position, arrival: Double, with brush: inout Brush) {
-        let toHero = foe.position.heading(to: hero.position)
-        var art = GunslingerArt(
-            look: .hacker(foe.enemy.id, brush.tone), position: position, velocity: foe.velocity,
-            turn: foe.velocity.speed > 8 && !gunfight.isPeeking ? Heading(foe.velocity.x, foe.velocity.y) : toHero, aim: gunfight.aim, clock: clock + Double(foe.id)
-        )
-        art.arrival = arrival
-        art.isHit = clock - foe.hurtAt < 0.09
+    private func hacker(_ foe: Foe, _ gunfight: Gunfight, _ time: Double) -> (Model, Heading, stretch: Double) {
+        var blob = foe.enemy.blob, raise = 0.0, sinceShot = 10.0, stretch = 1 + sin(time * 2.6) * 0.02
+        let isRunning = foe.velocity.speed > 8 && !gunfight.isPeeking
+        blob.stride = isRunning ? time * 12 : nil
         switch gunfight.phase {
         case .running: break
-        case .hiding: art.duck = 1
+        case .hiding: stretch = 0.68
         case .aiming(let start):
-            art.raise = min(1, (clock - start) / 0.25)
-            art.duck = max(0, 1 - (clock - start) / 0.2)
+            raise = min(1, (clock - start) / 0.25)
+            stretch = 1 - 0.32 * max(0, 1 - (clock - start) / 0.2)
         case .shooting(_, let next):
-            art.raise = 1
-            art.sinceShot = max(0, clock - next + 0.24)
+            raise = 1
+            sinceShot = max(0, clock - next + 0.24)
         }
-        art.paint(with: &brush)
-        if case .aiming(let start) = gunfight.phase {
-            let isLocked = clock - start > difficulty.aimTime - difficulty.lockTime
-            brush.with(colorfulness: Calm.alarms) { paintLaser(from: position, gunfight.aim, isLocked: isLocked, with: &$0) }
-        }
+        let turn = isRunning ? foe.velocity.heading : (gunfight.isPeeking ? gunfight.aim : foe.position.heading(to: quarry))
+        var model = blob.model()
+        holdRevolver(blob, turn: turn, raise: raise, sinceShot: sinceShot, hammer: 0, on: &model)
+        return (model, turn, stretch)
     }
 
-    /// A thin line that shows where the shot will go. It blinks when it is about to.
-    private func paintLaser(from position: Position, _ aim: Heading, isLocked: Bool, with brush: inout Brush) {
+    /// The line that shows where the shot will go. It blinks when it is about to.
+    private func addLaser(of foe: Foe, _ gunfight: Gunfight, since start: Double, to world: inout Diorama) {
+        let isLocked = clock - start > difficulty.aimTime - difficulty.lockTime
         guard !isLocked || Int(clock * 24) % 2 == 0 else { return }
-        let red = Ink(0xFF4B4B), start = position.moved(aim, by: 11), end = position.moved(aim, by: 89)
-        let path = [(start.x, start.y - 2.8), (end.x, end.y - 2.8)]
-        brush.line(path, width: 1, red, opacity: isLocked ? 0.35 : 0.15)
-        brush.line(path, width: 0.28, red, opacity: isLocked ? 1 : 0.7)
+        for step in 0..<(isLocked ? 46 : 26) {
+            world.write(isLocked ? "=" : "-", at: foe.position.moved(gunfight.aim, by: 10 + Double(step) * (isLocked ? 1.7 : 3)).raised(5.6), Ink(0xFF4B4B), brightness: isLocked ? 1.2 : 0.75)
+        }
     }
 
     /// The ground a charging boss is about to cross, as wide as the boss. It blinks once the direction is settled.
-    private func paintLane(of rush: Rush, radius: Double, from position: Position, with brush: inout Brush) {
-        let isLocked = rush.isLocked(at: clock)
+    private func addLane(of rush: Rush, radius: Double, from position: Position, to world: inout Diorama) {
+        let isLocked = rush.isLocked(at: clock), length = Rush.speed * Rush.length + radius, side = rush.heading.turned(by: .pi / 2)
         guard !isLocked || Int(clock * 20) % 2 == 0 else { return }
-        let color = brush.tone.danger, length = Rush.speed * Rush.length + radius, side = rush.heading.turned(by: .pi / 2)
-        func at(_ reach: Double, _ off: Double) -> (Double, Double) {
-            let spot = position.moved(rush.heading, by: reach).moved(side, by: off)
-            return (spot.x, spot.y)
-        }
-        brush.shape([at(radius, -radius), at(length, -radius), at(length, radius), at(radius, radius)], .flat(color, isLocked ? 0.3 : 0.14))
-        for off in [-radius, radius] { brush.line([at(radius, off), at(length, off)], width: 0.6, color, opacity: 0.9) }
-        // Arrows that run ahead, so you see which way.
-        for reach in stride(from: radius + (clock * 40).truncatingRemainder(dividingBy: 9), to: length, by: 9) {
-            brush.line([at(reach - 2.4, -3), at(reach, 0), at(reach - 2.4, 3)], width: 1, color, opacity: 0.9)
-        }
-    }
-
-    private func paintHealth(of foe: Foe, at position: Position, with brush: inout Brush) {
-        let width = 9.0, left = position.x - width / 2, y = position.y + 1.2
-        brush.line([(left - 0.2, y), (left + width + 0.2, y)], width: 1.3, brush.tone.edge)
-        brush.line([(left, y), (left + width, y)], width: 0.8, GaugeArt.health.shaded(0.7))
-        brush.line([(left, y), (left + width * max(0.02, foe.health / foe.maxHealth), y)], width: 0.8, GaugeArt.health)
-    }
-
-    // MARK: Shots, loot, and effects
-
-    private func paint(_ shot: Shot, with brush: inout Brush) {
-        let position = shot.position.moved(shot.heading, by: shot.speed * unplayedTime)
-        // The ground is the position. Shots fly at chest height.
-        let up = 5.5, tone = brush.tone
-        brush.shadow(x: position.x, y: position.y, up: up, halfWidth: 3, strength: 0.8)
-        switch shot.kind {
-        case .fireball:
-            FireballArt(clock: clock).paint(with: &brush, x: position.x, y: position.y, up: up, back: shot.heading.reversed)
-        case .invite: brush.writeBold("[@]", x: position.x, y: position.y, up: up, size: 1.4, tone.gray(1))
-        case .brick: brush.writeBold("[##]", x: position.x, y: position.y, up: up, size: 1.4, tone.gray(0.9))
-        case .venom: brush.writeBold("(~)", x: position.x, y: position.y, up: up, size: 1.4, tone.tint(Ink(0x9CF06B)))
-        case .spam: brush.writeBold("$$", x: position.x, y: position.y, up: up, size: 1.4, tone.ember)
-        case .minute: brush.writeBold(":59", x: position.x, y: position.y, up: up, size: 1.4, tone.danger)
-        }
-    }
-
-    private func paint(_ drop: Drop, with brush: inout Brush) {
-        let age = clock - drop.droppedAt
-        if age > Drop.lifetime - 3 && Int(clock * 6) % 2 == 0 { return }
-        let x = drop.position.x, y = drop.position.y, tone = brush.tone
-        let up = 0.8 + 0.5 * sin(clock * 3 + x) + 5 * abs(cos(min(1, age * 1.8) * 1.5 * .pi)) * max(0, 1 - age * 1.8)
-        brush.shadow(x: x, y: y, up: up, halfWidth: 2.2, strength: 0.8)
-        brush.figure(at: drop.position, up: up) { figure in
-            switch drop.kind {
-            case .gold(let amount):
-                figure.drawAsOutline(Ink(0xFFC83A))
-                if amount > 6 { paintCoin(x: 1.9, up: 3.4, turn: clock * 4 + x + 1, on: &figure) }
-                paintCoin(x: 0, up: 1.9, turn: clock * 4 + x, on: &figure)
-            case .heart:
-                let pink = Ink(0xFF6FA5)
-                figure.drawAsOutline(pink)
-                figure.glow(0, 2.2, radius: 6, pink, 0.4)
-                figure.shape([(0, 0), (-2.2, 2.2), (-2.3, 3.7), (-1.1, 4.4), (0, 3.4), (1.1, 4.4), (2.3, 3.7), (2.2, 2.2)], .round(pink))
-            case .coffee:
-                figure.line([(1.5, 2.9), (2.9, 2.7), (2.7, 1.1), (1.4, 1)], isSmooth: true, width: 1.1, figure.edge)
-                figure.line([(1.5, 2.9), (2.9, 2.7), (2.7, 1.1), (1.4, 1)], isSmooth: true, width: 0.5, tone.gray(0.95))
-                figure.shape([(-1.8, 3.6), (1.8, 3.6), (1.4, 0.2), (-1.4, 0.2)], .solid(Ink(0xEDEFF6)))
-                figure.oval(0, 3.6, 1.6, 0.45, .flat(Ink(0x5A3420)), weight: 0.2)
-                figure.line([(-0.4, 4.6), (0.3, 5.5 + sin(clock * 4) * 0.2), (-0.3, 6.6)], isSmooth: true, width: 0.35, .white, opacity: 0.5)
+        let arrow = abs(rush.heading.x) > abs(rush.heading.y) ? (rush.heading.x > 0 ? ">" : "<") : (rush.heading.y > 0 ? "v" : "^")
+        for reach in stride(from: radius + (clock * 40).truncatingRemainder(dividingBy: 5), to: length, by: 5) {
+            for off in stride(from: -radius, through: radius, by: radius / 2) {
+                world.write(abs(off) >= radius ? "#" : arrow, at: position.moved(rush.heading, by: reach).moved(side, by: off).raised(0.3), Ink(0xFF4B4B), brightness: isLocked ? 1.2 : 0.7)
             }
         }
     }
 
-    /// It spins, so it is as wide as its turn lets you see.
-    private func paintCoin(x: Double, up: Double, turn: Double, on figure: inout Figure) {
-        let half = max(0.35, abs(cos(turn)) * 1.8), gold = Ink(0xFFC83A)
-        figure.oval(x, up, half, 1.8, .round(gold), weight: 0.35)
-        if half > 0.9 { figure.write("$", x, up, size: 1.5, gold.shaded(0.6)) }
+    /// A bubble that thins out while it takes hits.
+    private func addShield(of foe: Foe, at position: Position, to world: inout Diorama) {
+        let share = foe.shield.left / foe.shield.full, isHit = clock - foe.shield.hurtAt < 0.1, radius = foe.radius(at: clock) * (foe.enemy.isBoss ? 1.25 : 1.6)
+        var bubble = Model()
+        var skin = Material.bubble(isHit ? .white : Ink(0x5CB4FF), Float(0.35 + 0.65 * share))
+        skin.isFaint = share < 0.35
+        bubble.ball(0, radius * (foe.enemy.isBoss ? 0.95 : 0.8), 0, radius, skin)
+        world.add(bubble, at: position.raised())
     }
 
-    private func paint(_ effect: Effect, with brush: inout Brush) {
-        EffectArt(effect: effect, age: effect.age(at: clock)).paint(with: &brush)
+    private func addHealth(of foe: Foe, at spot: Vector, to world: inout Diorama) {
+        let cells = 8, left = Int((foe.health / foe.maxHealth * Double(cells)).rounded(.up))
+        world.write("[" + String(repeating: "#", count: left) + String(repeating: ".", count: cells - left) + "]", at: spot, GaugeArt.health, brightness: 1.1, isOnTop: true)
     }
-}
 
-private extension Effect {
-    var isOnGround: Bool {
-        if case .ripple = kind { return true }
-        return false
+    private func add(_ drop: Drop, to world: inout Diorama) {
+        let age = clock - drop.droppedAt
+        if age > Drop.lifetime - 3 && Int(clock * 6) % 2 == 0 { return }
+        let up = 0.6 + 0.5 * sin(clock * 3 + drop.position.x) + 5 * abs(cos(min(1, age * 1.8) * 1.5 * .pi)) * max(0, 1 - age * 1.8)
+        world.add(ThingModels.drop(drop.kind, clock: clock + drop.position.x), at: drop.position.raised(up))
+        world.shade(at: drop.position.raised(up), halfWidth: 2.4)
+    }
+
+    // MARK: On top of the world
+
+    private func paintNumbers(with pen: inout Pen) {
+        let eye = camera.eye(at: clock)
+        for foe in foes { if let gunfight = foe.gunfight, case .aiming = gunfight.phase, let spot = eye.onScreen(foe.position.raised(15.5))?.place {
+            // Somebody is about to shoot.
+            pen.write("!", x: spot.x, y: spot.y, size: 2.2, pen.tone.danger)
+        } }
+        for effect in effects {
+            guard case .number(let text, let tint) = effect.kind else { continue }
+            let age = effect.age(at: clock)
+            guard let spot = eye.onScreen(effect.position.raised(6 + 6 * (1 - pow(1 - age, 3))))?.place else { continue }
+            let color: Ink, size: Double
+            switch tint {
+            case .damage: (color, size) = (.white, 1.7)
+            case .pain: (color, size) = (pen.tone.danger, 2.2)
+            case .gold: (color, size) = (pen.tone.fire, 1.4)
+            case .healing: (color, size) = (pen.tone.good, 1.7)
+            case .shield: (color, size) = (pen.tone.shield, 1.6)
+            case .quiet: (color, size) = (pen.tone.gray(0.5), 1.3)
+            }
+            pen.write(text, x: spot.x, y: spot.y, size: size * (1 + 0.5 * exp(-age * 14)), color, opacity: min(1, (1 - age) * 2.5))
+        }
+    }
+
+    /// Closes in while the hammer goes back, and jumps open with the bang.
+    private func paintCrosshair(with pen: inout Pen) {
+        guard !foes.isEmpty, let spot = camera.eye(at: clock).onScreen(crosshair.raised(4.5))?.place else { return }
+        var radius = 2.6 + 3 * exp(-(clock - hero.shotAt) * 7), strength = 0.75
+        if let act = hero.act, act.kind == .shoot, !act.hasLanded {
+            // Snaps shut with the click, then holds still until the bang.
+            radius = act.hasClicked ? 1.5 : 2.6
+            strength = 1
+        }
+        let color = pen.tone.gray(strength)
+        pen.write("+", x: spot.x, y: spot.y, size: 1.2, color)
+        for (code, x, y) in [("[", -1.0, 0.0), ("]", 1, 0), ("v", 0, -1), ("^", 0, 1)] { pen.write(code, x: spot.x + x * radius, y: spot.y + y * radius * 0.62, size: 1.3, color) }
     }
 }

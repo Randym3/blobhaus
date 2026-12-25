@@ -1,4 +1,4 @@
-/// How far the player has come in the turn-based game. This is what gets saved.
+/// How far the player has come in the story. This is what gets saved.
 ///
 /// Gold isn't part of it, because the wallet holds the gold of both games.
 public struct Journey: Codable, Equatable, Sendable {
@@ -77,16 +77,11 @@ public struct Journey: Codable, Equatable, Sendable {
 
     func level(of heroClass: HeroClass) -> Int { Level.reached(with: experience[heroClass] ?? 0) }
 
-    /// With gear.
-    var stats: Stats {
-        var stats = (heroClass ?? .knight).stats(at: level)
-        let edge = 1 + 0.07 * Double(weapon - 1), plate = 1 + 0.07 * Double(armor - 1)
-        stats.attack *= edge
-        stats.magic *= edge
-        stats.defense *= plate
-        stats.health = (stats.health * plate).rounded()
-        for charm in charms { charm.improve(&stats) }
-        return stats
+    /// Everything the hero brings to a fight.
+    var gear: Gear {
+        var gear = Gear(heroClass: heroClass ?? .knight, level: level, weapon: weapon, armor: armor)
+        for charm in charms { charm.improve(&gear) }
+        return gear
     }
 
     // MARK: Things
@@ -100,7 +95,6 @@ public struct Journey: Codable, Equatable, Sendable {
     func count(of item: Item) -> Int { bag[item] ?? 0 }
     mutating func add(_ item: Item) { bag[item] = min(Item.most, count(of: item) + 1) }
     mutating func remove(_ item: Item) { bag[item] = max(0, count(of: item) - 1) }
-    mutating func replaceBag(with bag: [Item: Int]) { self.bag = bag }
 
     // MARK: The map
 

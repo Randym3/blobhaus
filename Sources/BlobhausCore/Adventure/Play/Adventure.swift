@@ -1,6 +1,6 @@
 import Foundation
 
-/// The turn-based game: a map with two worlds, stages to walk around in, and fights in turns.
+/// The story: a map with two worlds, and a gunfight at almost every stop.
 /// The story, the title, and everything around them are in Adventure+Story and Adventure+Title.
 public struct Adventure: Sendable {
     enum Screen: Equatable, Sendable {
@@ -11,10 +11,10 @@ public struct Adventure: Sendable {
         case map
         case camp
         case bag
+        /// Out there, with a revolver.
         case field
         /// In front of a locked chest.
         case vault
-        case battle
         case finale
     }
 
@@ -32,21 +32,15 @@ public struct Adventure: Sendable {
         case choosingClass, notebook, camp
         case map
         case stage(String)
-        case battle(Field.Group.ID)
-        case field
         case finale
     }
 
-    /// What the last fight brought.
-    struct Spoils: Sendable {
-        let gold: Int
-        let experience: Int
-        let items: [Item]
-        let levelBefore: Int
-        let progressBefore: Double
-        let levelAfter: Int
-        let progressAfter: Double
-        let learned: [Skill]
+    /// The hero got better in the middle of a fight.
+    struct Growth: Sendable {
+        let level: Int
+        let at: Double
+        /// What came with it.
+        var learned: Power?
     }
 
     enum Purchase: Equatable, Sendable {
@@ -56,7 +50,7 @@ public struct Adventure: Sendable {
         case leave
     }
 
-    /// The game always moves in steps of this size, like the other one.
+    /// Menus and scenes always move in steps of this size, like the fights.
     private static let step = 1.0 / 60
     private static let longestFrame = 0.1
 
@@ -65,7 +59,7 @@ public struct Adventure: Sendable {
     /// All stories. The open one is only up to date in `stories`.
     var shelf: Bookshelf
     public internal(set) var settings: GameSettings
-    /// Shared with the other game, so the app sets it when it changes outside.
+    /// Shared with the quick gunfights, so the app sets it when it changes outside.
     public var gold: Int
     /// Since the app last looked.
     public private(set) var defeated: [Enemy.ID: Int] = [:]
@@ -97,10 +91,10 @@ public struct Adventure: Sendable {
     /// What Mochi thinks on the way in.
     var musing: String?
 
-    var field: Field?
-    private(set) var battle: Battle?
-    private(set) var spoils: Spoils?
-    var vitals: Vitals
+    var quest: Quest?
+    /// The stop the quest is about.
+    private(set) var stage = Stage.all[0]
+    private(set) var growth: Growth?
     var classMenu: Menu<HeroClass>
     var shopMenu: Menu<Purchase>?
     private(set) var bagMenu: Menu<Item>?
@@ -108,10 +102,7 @@ public struct Adventure: Sendable {
     /// The way across the map that is still ahead.
     var walk = Walk()
     var goldInThisStage = 0
-    private var fightingGroup = 0
-    /// Whether the hero has ever got away from a fight on this trip.
-    private(set) var hasRun = false
-
+    private var nextPotionAt = 0.0
     private var waitingPresses: [Press] = []
     private var pointer: Position?
     private var unplayedTime = 0.0
@@ -142,7 +133,6 @@ public struct Adventure: Sendable {
         self.gold = gold
         self.difficulty = difficulty
         dice = Dice(seed: seed)
-        vitals = .full(for: journey.stats)
         classMenu = Self.classMenu(for: journey)
         screen = journey.heroClass == nil ? .choosingClass : .map
         standAtStop()
@@ -187,17 +177,16 @@ public struct Adventure: Sendable {
             unplayedTime -= Self.step
             let presses = waitingPresses
             waitingPresses = []
-            playStep(Self.step, presses: presses, heading: controls.heading)
+            playStep(Self.step, presses: presses, controls: controls)
         }
     }
 
-    private mutating func playStep(_ seconds: Double, presses: [Press], heading: Heading) {
+    private mutating func playStep(_ seconds: Double, presses: [Press], controls: Controls) {
         clock += seconds
         if advanceWipe() { return }
         for press in presses { hear(press) }
         switch screen {
-        case .field: walkAround(heading, by: seconds)
-        case .battle: fight(by: seconds)
+        case .field: fight(controls, by: seconds)
         case .map: walkAlong()
         case .scene: watch(by: seconds)
         case .vault: pickLock(by: seconds)
@@ -236,36 +225,27 @@ public struct Adventure: Sendable {
             openShop()
             show(.camp)
         case .map:
-            field = nil
-            battle = nil
-            vitals = .full(for: journey.stats)
+            quest = nil
             show(.map)
         case .stage(let id):
-            let stage = Stage.named(id)
-            vitals = .full(for: journey.stats)
+            stage = Stage.named(id)
             goldInThisStage = 0
-            field = Field(stage: stage, chestIsOpen: journey.openedChests.contains(id), lockIsOpen: journey.hasOpenedVault(in: stage), seed: dice.next())
+            growth = nil
+            quest = Quest(mission(at: stage), gear: journey.gear, difficulty: difficulty, seed: dice.next())
             musing = Musings.thought(at: stage, visit: visits[id, default: 0])
             visits[id, default: 0] += 1
             show(.field)
-        case .battle(let id):
-            guard let field, let group = field.groups.first(where: { $0.id == id }) else { return show(.field) }
-            fightingGroup = id
-            spoils = nil
-            battle = Battle(
-                against: group.members, level: field.stage.level, in: field.stage.place, journey: journey, vitals: vitals,
-                difficulty: difficulty, seed: dice.next()
-            )
-            battle?.mayShake = settings.shakes
-            show(.battle)
-        case .field:
-            battle = nil
-            show(.field)
         case .finale:
-            field = nil
-            battle = nil
+            quest = nil
             show(.finale)
         }
+    }
+
+    private func mission(at stage: Stage) -> Mission {
+        Mission(
+            place: stage.place, waves: stage.waves, treasure: stage.treasure, isTreasureTaken: journey.openedChests.contains(stage.id),
+            vault: stage.vault?.position, isVaultOpen: journey.hasOpenedVault(in: stage), spareHearts: journey.count(of: .spareHeart)
+        )
     }
 
     // MARK: Keys and mouse
@@ -281,9 +261,6 @@ public struct Adventure: Sendable {
         case .choosingClass: classMenu.point(at: Position(x: pointer.x, y: classMenu.top))
         case .camp: shopMenu?.point(at: pointer)
         case .bag: bagMenu?.point(at: pointer)
-        case .battle:
-            let underneath = battle?.place(under: pointer) ?? pointer
-            battle?.point(at: pointer, underneath: underneath)
         case .map, .field, .vault, .letters, .finale: break
         }
     }
@@ -303,9 +280,8 @@ public struct Adventure: Sendable {
         case .camp: shop(press)
         case .bag: lookInBag(press)
         case .field:
-            if press == .bag { openBag() }
+            if press == .bag, wipe == nil { openBag() }
             if press == .back { go(to: .map) }
-        case .battle: hearInBattle(press)
         case .finale:
             guard clock - screenBeganAt > 1.5 else { return }
             if press.isYes { go(to: .map) }
@@ -315,7 +291,7 @@ public struct Adventure: Sendable {
     private var hasMenu: Bool {
         switch screen {
         case .title, .stories, .settings, .notebook, .choosingClass, .camp, .bag: return true
-        case .letters, .scene, .map, .field, .vault, .battle, .finale: return false
+        case .letters, .scene, .map, .field, .vault, .finale: return false
         }
     }
 
@@ -337,7 +313,6 @@ public struct Adventure: Sendable {
             return
         }
         journey.heroClass = chosen
-        vitals = .full(for: journey.stats)
         needsSaving = true
         cues.append(.pick)
         show(.map)
@@ -406,7 +381,7 @@ public struct Adventure: Sendable {
         }
         let heroClass = journey.heroClass ?? .knight
         rows.append(gearRow(tier: journey.weapon + 1, name: heroClass.weaponName, hint: "Hit harder, with everything.", nothing: "Best weapon", choice: .weapon))
-        rows.append(gearRow(tier: journey.armor + 1, name: HeroClass.armorName, hint: "More health, less damage.", nothing: "Best armor", choice: .armor))
+        rows.append(gearRow(tier: journey.armor + 1, name: HeroClass.armorName, hint: "More health, and hits hurt less.", nothing: "Best armor", choice: .armor))
         rows.append(.init(
             name: "Spark  (\(journey.sparks))", detail: "$\(Letter.priceOfSpark)", hint: "Opens a chest that nothing else does. Your agents send one with every job they finish.",
             isReady: gold >= Letter.priceOfSpark && journey.sparks < Journey.mostSparks, choice: .spark
@@ -447,7 +422,6 @@ public struct Adventure: Sendable {
         case .letters: return openLetters()
         case .leave: return show(.map)
         }
-        vitals = .full(for: journey.stats)
         needsSaving = true
         openShop()
     }
@@ -468,114 +442,87 @@ public struct Adventure: Sendable {
         show(.bag)
     }
 
+    /// Only out there, because everywhere else everything is full.
     private func isUseful(_ item: Item) -> Bool {
+        guard let hero = quest?.hero else { return false }
         switch item {
-        case .potion: return vitals.health < journey.stats.health
-        case .ether: return vitals.mana < journey.stats.mana
-        case .tonic: return vitals.energy < Stats.energy
-        case .bomb, .smokeBall, .spareHeart: return false
+        case .potion: return hero.health < hero.gear.health
+        case .ether: return hero.focus < hero.gear.focus
+        case .tonic, .bomb, .smokeBall: return true
+        case .spareHeart: return false
         }
     }
 
     private mutating func lookInBag(_ press: Press) {
         if press == .back || press == .bag { return show(cameFrom) }
         guard let item = bagMenu?.hear(press) else { return }
-        let stats = journey.stats
-        switch item {
-        case .potion: vitals.health = min(stats.health, vitals.health + stats.health * 0.5)
-        case .ether: vitals.mana = min(stats.mana, vitals.mana + stats.mana * 0.5)
-        case .tonic: vitals.energy = min(Stats.energy, vitals.energy + 60)
-        case .bomb, .smokeBall, .spareHeart: return
-        }
-        journey.remove(item)
-        needsSaving = true
-        cues.append(.heal)
-        openBag()
+        use(item)
+        show(cameFrom)
     }
 
-    // MARK: Walking around
+    private mutating func use(_ item: Item) {
+        guard isUseful(item), journey.count(of: item) > 0 else { return cues.append(.refuse) }
+        journey.remove(item)
+        quest?.use(item)
+        needsSaving = true
+        cues.append(.heal)
+    }
 
-    private mutating func walkAround(_ heading: Heading, by seconds: Double) {
-        switch field?.advance(by: seconds, heading: heading) {
-        case .met(let id):
-            cues.append(.met)
-            go(to: .battle(id))
+    // MARK: Out there
+
+    private mutating func fight(_ controls: Controls, by seconds: Double) {
+        guard wipe == nil, quest != nil else { return }
+        if controls.held.contains(.potion), clock > nextPotionAt {
+            nextPotionAt = clock + 0.8
+            use(.potion)
+        }
+        quest?.advance(by: seconds, controls: controls)
+        cues += quest?.takeCues() ?? []
+        for event in quest?.takeEvents() ?? [] { hear(of: event) }
+        guard quest?.isOver == true else { return }
+        // Fainting costs half of what this stop brought. What was learned stays.
+        gold -= max(0, goldInThisStage) / 2
+        goldInThisStage = 0
+        needsSaving = true
+        go(to: .map)
+    }
+
+    private mutating func hear(of event: Quest.Event) {
+        switch event {
+        case .defeated(let id):
+            defeated[id, default: 0] += 1
+            learn(from: id)
+        case .gold(let amount):
+            gold = max(0, gold + amount)
+            goldInThisStage += amount
         case .touchedLock: openVault()
         case .opened(let item):
             journey.add(item)
-            if let stage = field?.stage { journey.openChest(in: stage) }
+            journey.openChest(in: stage)
             news = ("Found: \(item.name)", clock)
             cues.append(.chest)
             needsSaving = true
+        case .usedSpareHeart:
+            journey.remove(.spareHeart)
+            news = ("The spare heart got you up again", clock)
+            needsSaving = true
         case .reachedFlag:
-            guard let stage = field?.stage, wipe == nil else { return }
             let isTheEnd = stage == Stage.all.last && (!journey.hasWon || settings.showsScenes && !journey.seen.contains(.homeAgain))
             journey.clear(stage)
             needsSaving = true
             cues.append(.flag)
             go(to: isTheEnd ? .scene(.homeAgain, then: .finale) : .map, by: Moment.after(stage))
-        case nil: break
         }
     }
 
-    // MARK: Fighting
-
-    private mutating func fight(by seconds: Double) {
-        battle?.advance(by: seconds)
-        cues += battle?.cues ?? []
-        battle?.cues = []
-        guard let battle, wipe == nil else { return }
-        switch battle.phase {
-        case .won:
-            if spoils == nil { collectSpoils(of: battle) }
-        case .fled:
-            keepVitals(of: battle)
-            field?.runAway()
-            hasRun = true
-            news = ("You got away", clock)
-            go(to: .field)
-        case .lost:
-            guard battle.clock - battle.phaseBeganAt > 2.6 else { return }
-            journey.replaceBag(with: battle.bag)
-            gold -= goldInThisStage / 2
-            goldInThisStage = 0
-            needsSaving = true
-            go(to: .map)
-        default: break
-        }
-    }
-
-    private mutating func hearInBattle(_ press: Press) {
-        if let spoils, let battle {
-            guard press.isYes, battle.clock - battle.phaseBeganAt > 0.8, wipe == nil else { return }
-            field?.beat(fightingGroup)
-            if spoils.levelAfter > spoils.levelBefore { vitals = .full(for: journey.stats) }
-            return go(to: .field)
-        }
-        let underneath = pointer.flatMap { battle?.place(under: $0) }
-        battle?.hear(press, underneath: underneath)
-    }
-
-    private mutating func keepVitals(of battle: Battle) {
-        vitals = Vitals(health: battle.hero.health, mana: battle.hero.mana, energy: battle.hero.energy)
-        journey.replaceBag(with: battle.bag)
+    private mutating func learn(from id: Enemy.ID) {
+        let before = journey.level
+        journey.learn(stage.experience(for: id))
+        guard journey.level > before else { return }
+        let learned = Power.Slot.allCases.first { $0.level > before && $0.level <= journey.level }
+        growth = Growth(level: journey.level, at: clock, learned: learned.map { quest!.hero.gear.heroClass.power(in: $0) })
+        quest?.grow(into: journey.gear)
+        cues.append(.levelUp)
         needsSaving = true
-    }
-
-    private mutating func collectSpoils(of battle: Battle) {
-        cues.append(.won)
-        keepVitals(of: battle)
-        let levelBefore = journey.level, progressBefore = journey.progress
-        journey.learn(battle.experience)
-        gold += battle.gold
-        goldInThisStage += battle.gold
-        for item in battle.loot { journey.add(item) }
-        defeated.merge(battle.defeated, uniquingKeysWith: +)
-        let level = journey.level
-        if level > levelBefore { cues.append(.levelUp) }
-        spoils = Spoils(
-            gold: battle.gold, experience: battle.experience, items: battle.loot, levelBefore: levelBefore, progressBefore: progressBefore,
-            levelAfter: level, progressAfter: journey.progress, learned: battle.heroClass.skills.filter { $0.level > levelBefore && $0.level <= level }
-        )
     }
 }

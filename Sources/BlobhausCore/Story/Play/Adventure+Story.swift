@@ -57,8 +57,8 @@ extension Adventure {
     // MARK: Locked chests
 
     mutating func openVault() {
-        guard let field, let vault = field.stage.vault, wipe == nil else { return }
-        lockGame = LockGame(vault, at: field.stage, difficulty: difficulty, seed: dice.next())
+        guard quest != nil, let vault = stage.vault, wipe == nil else { return }
+        lockGame = LockGame(vault, at: stage, difficulty: difficulty, seed: dice.next())
         cues.append(.glass)
         show(.vault)
     }
@@ -72,7 +72,7 @@ extension Adventure {
         journey.empty(lockGame.vault, in: lockGame.stage)
         gold += lockGame.gold
         goldInThisStage += lockGame.gold
-        field?.openLock()
+        quest?.openLock()
         needsSaving = true
     }
 
@@ -81,7 +81,7 @@ extension Adventure {
         if press == .back || (lockGame.isEmpty && press.isYes) {
             self.lockGame = nil
             // A new charm may have made the hero stronger.
-            vitals.health = min(vitals.health, journey.stats.health)
+            quest?.hero.wear(journey.gear)
             return show(.field)
         }
         if self.lockGame?.hear(press, sparks: journey.sparks) == true {
@@ -117,8 +117,9 @@ extension Adventure {
         case .notebook, .letters: return .home
         case .scene: return projector?.cinematic.track ?? .home
         case .camp: return .camp
-        case .bag, .field, .vault: return field.map { .of($0.stage.place) } ?? .title
-        case .battle: return battle?.isBossFight == true ? .boss : .battle
+        case .bag, .field, .vault:
+            guard let quest else { return .title }
+            return quest.isBossFight ? .boss : (quest.isCalm ? .of(quest.place) : .battle)
         case .finale: return .light
         }
     }

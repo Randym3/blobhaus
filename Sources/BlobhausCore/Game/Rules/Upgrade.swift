@@ -11,9 +11,9 @@ public enum Upgrade: String, CaseIterable, Codable, Identifiable, Sendable {
     public var name: String {
         switch self {
         case .revolver: return "Revolver"
-        case .sword: return "Sword"
-        case .fireball: return "Fireball"
-        case .lightning: return "Lightning"
+        case .sword: return "Close combat"
+        case .fireball: return "First power"
+        case .lightning: return "Second power"
         case .health: return "Health"
         case .focus: return "Focus"
         }
@@ -23,11 +23,11 @@ public enum Upgrade: String, CaseIterable, Codable, Identifiable, Sendable {
         let gear = Gear(levels: [self: level])
         switch self {
         case .revolver: return "\(Int(gear.revolverDamage)) damage a shot"
-        case .sword: return "\(Int(gear.swordDamage)) damage a swing"
-        case .fireball: return "\(Int(gear.fireballDamage)) damage and a wider blast"
-        case .lightning: return "\(Int(gear.lightningDamage)) damage to \(gear.lightningTargets) enemies"
+        case .sword: return "\(Int(gear.strikeDamage)) damage up close"
+        case .fireball: return "\(Int(gear.firstDamage)) damage with F"
+        case .lightning: return "\(Int(gear.secondDamage)) damage with E"
         case .health: return "\(Int(gear.health)) health"
-        case .focus: return "\(Int(gear.focus)) focus for spells"
+        case .focus: return "\(Int(gear.focus)) focus for powers"
         }
     }
 
@@ -35,23 +35,4 @@ public enum Upgrade: String, CaseIterable, Codable, Identifiable, Sendable {
     public func price(from level: Int) -> Int? {
         level < Self.topLevel ? [60, 160, 380, 800][level - 1] : nil
     }
-}
-
-/// The player's numbers, worked out from their upgrades.
-public struct Gear: Equatable, Sendable {
-    private let levels: [Upgrade: Int]
-
-    public init(levels: [Upgrade: Int] = [:]) { self.levels = levels }
-
-    private func steps(_ upgrade: Upgrade) -> Double { Double((levels[upgrade] ?? 1) - 1) }
-
-    var revolverDamage: Double { 18 + 8 * steps(.revolver) }
-    var swordDamage: Double { 12 + 6 * steps(.sword) }
-    var fireballDamage: Double { 20 + 9 * steps(.fireball) }
-    var fireballBlast: Double { 11 + 1.5 * steps(.fireball) }
-    var lightningDamage: Double { 26 + 11 * steps(.lightning) }
-    var lightningTargets: Int { 3 + Int(steps(.lightning)) }
-    var health: Double { 100 + 30 * steps(.health) }
-    var focus: Double { 100 + 25 * steps(.focus) }
-    var focusPerSecond: Double { 7 + 2 * steps(.focus) }
 }

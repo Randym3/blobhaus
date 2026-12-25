@@ -2,8 +2,11 @@
 public struct Controls: Equatable, Sendable {
     public enum Key: Hashable, Sendable {
         case up, down, left, right
-        case shoot, reload, sword, fireball, lightning, dash
-        /// Only the turn-based game uses these.
+        case shoot, reload, dash
+        /// What only your class can do.
+        case strike, first, second, finale
+        case potion
+        /// For menus, the map, and scenes.
         case confirm, click, back, bag, swap, notebook
     }
 

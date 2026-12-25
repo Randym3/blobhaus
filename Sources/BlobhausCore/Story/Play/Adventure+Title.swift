@@ -66,7 +66,6 @@ extension Adventure {
         shelf.open(chosen)
         journey = shelf.journey ?? Journey()
         classMenu = Self.classMenu(for: journey)
-        vitals = .full(for: journey.stats)
         visits = [:]
         standAtStop()
         needsSaving = true

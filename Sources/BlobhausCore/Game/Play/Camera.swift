@@ -1,11 +1,11 @@
 import Foundation
 
-/// The part of a place that is on screen. It glides after the hero and shakes when something heavy happens.
+/// Where the player looks from. It glides after the hero and shakes when something heavy happens.
 struct Camera: Sendable {
-    static let zoom = 1.25
-    /// The screen, in cells.
-    static let columns = Double(FloorPlan.columns), rows = Double(FloorPlan.rows)
+    private static let height: Float = 27, behind = 94.0
+    private static let down = 0.205, spread = 0.78
 
+    /// What it follows, in the place.
     private(set) var middle: Position
     private var trauma = 0.0
 
@@ -21,29 +21,19 @@ struct Camera: Sendable {
 
     mutating func shake(_ strength: Double) { trauma = min(1, trauma + strength) }
 
-    /// Where the top left corner of the place is on screen, in cells.
-    func offset(at clock: Double) -> Position {
+    func eye(at clock: Double) -> Eye {
         let shake = trauma * trauma
-        return Position(
-            x: Self.columns / 2 - middle.x * Self.zoom + sin(clock * 71) * shake * 1.6,
-            y: Self.rows / 2 - middle.y * Self.zoom + cos(clock * 83) * shake * 0.8
+        return Eye(
+            at: Vector(Float(middle.x + sin(clock * 71) * shake * 1.3), Self.height + Float(cos(clock * 83) * shake * 0.9), Float(middle.y + Self.behind)),
+            lookingDown: Self.down, spread: Self.spread
         )
     }
 
-    /// The spot in the place under a spot on screen.
-    func place(under screen: Position) -> Position {
-        Position(
-            x: (screen.x - Self.columns / 2) / Self.zoom + middle.x,
-            y: (screen.y - Self.rows / 2) / Self.zoom + middle.y
-        )
-    }
+    /// The feet of whatever the mouse points at. People point at bodies, and those are above the feet.
+    func place(under screen: Position, at clock: Double) -> Position { Quest.arena.keepInside(eye(at: 0).ground(under: screen, height: 4.5)) }
 
-    /// Never shows what is past the edge.
+    /// Never shows too much of what is past the edge, and only moves a little to the front and back.
     private static func keepInside(_ position: Position) -> Position {
-        let halfWidth = columns / 2 / zoom, halfHeight = rows / 2 / zoom
-        return Position(
-            x: min(columns - halfWidth, max(halfWidth, position.x)),
-            y: min(rows - halfHeight, max(halfHeight, position.y))
-        )
+        Position(x: min(105, max(45, position.x)), y: 28 + (position.y - 28) * 0.35)
     }
 }

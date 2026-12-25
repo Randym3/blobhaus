@@ -56,19 +56,22 @@ public enum Charm: String, CaseIterable, Codable, Sendable {
         switch self {
         case .waxButton: return "8% more health. Still warm."
         case .boatWhistle: return "6% more speed. Only you can hear it."
-        case .mothDust: return "12% more mana. It gets everywhere."
+        case .mothDust: return "12% more focus. It gets everywhere."
         case .oldCompass: return "6% harder hits. It doesn't point north."
         }
     }
 
-    func improve(_ stats: inout Stats) {
+    func improve(_ gear: inout Gear) {
         switch self {
-        case .waxButton: stats.health = (stats.health * 1.08).rounded()
-        case .boatWhistle: stats.speed *= 1.06
-        case .mothDust: stats.mana = (stats.mana * 1.12).rounded()
+        case .waxButton: gear.health = (gear.health * 1.08).rounded()
+        case .boatWhistle: gear.speed *= 1.06
+        case .mothDust: gear.focus = (gear.focus * 1.12).rounded()
         case .oldCompass:
-            stats.attack *= 1.06
-            stats.magic *= 1.06
+            gear.revolverDamage *= 1.06
+            gear.strikeDamage *= 1.06
+            gear.firstDamage *= 1.06
+            gear.secondDamage *= 1.06
+            gear.finaleDamage *= 1.06
         }
     }
 }

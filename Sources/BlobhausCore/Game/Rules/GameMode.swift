@@ -1,18 +1,18 @@
 /// Which game waits outside.
 public enum GameMode: String, CaseIterable, Identifiable, Sendable {
-    /// Classes, levels, and fights in turns.
-    case turns
-    /// The revolver, the sword, and quick feet.
-    case action
+    /// A map, a class that grows, and a reason to go.
+    case story
+    /// Fight after fight, for gold.
+    case gunfights
 
     public var id: String { rawValue }
 
-    public var name: String { self == .turns ? "Turn-Based RPG" : "Gunfights" }
+    public var name: String { self == .story ? "Story" : "Quick Gunfights" }
 
     public var summary: String {
         switch self {
-        case .turns: return "Pick a class, cross two worlds, and fight in turns."
-        case .action: return "Aim, shoot, and dodge in real time."
+        case .story: return "Pick a class and cross two worlds, one gunfight at a time."
+        case .gunfights: return "Straight into the fight, with every power."
         }
     }
 }

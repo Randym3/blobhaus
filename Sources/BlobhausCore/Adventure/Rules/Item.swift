@@ -19,10 +19,10 @@ public enum Item: String, CaseIterable, Codable, Sendable {
     var summary: String {
         switch self {
         case .potion: return "Half of your health back."
-        case .ether: return "Half of your mana back."
-        case .tonic: return "60 energy."
-        case .bomb: return "Hurts every enemy."
-        case .smokeBall: return "Run away for sure. Not from bosses."
+        case .ether: return "Half of your focus back."
+        case .tonic: return "Reload and shoot faster for 20 seconds."
+        case .bomb: return "Hurts everyone around you."
+        case .smokeBall: return "Nobody sees you for 5 seconds."
         case .spareHeart: return "Works by itself: gets you up once when you fall."
         }
     }
@@ -37,7 +37,4 @@ public enum Item: String, CaseIterable, Codable, Sendable {
         case .spareHeart: return 120
         }
     }
-
-    /// Whether it does anything outside of a fight.
-    var worksOnTheRoad: Bool { self == .potion || self == .ether || self == .tonic }
 }

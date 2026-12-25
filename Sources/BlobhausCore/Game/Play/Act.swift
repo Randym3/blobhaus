@@ -1,31 +1,42 @@
 /// One attack, or a reload. Nothing happens at once: first a wind-up, then the act lands, then a moment to recover.
 struct Act: Equatable, Sendable {
-    enum Kind: Sendable { case sword, shoot, reload, fireball, lightning }
+    enum Kind: Equatable, Sendable {
+        case shoot, reload
+        case power(Power)
+    }
 
     /// The hammer clicks into place first. The bang follows when the act lands.
     static let hammerTime = 0.13
 
     let kind: Kind
     let startedAt: Double
+    /// Where the crosshair was. Leaps and meteors go there.
+    var target = Position(x: 0, y: 0)
+    /// Where the hero was.
+    var origin = Position(x: 0, y: 0)
+    /// Below 1 is quicker.
+    var pace = 1.0
     var hasClicked = false
     var hasLanded = false
 
+    var power: Power? {
+        if case .power(let power) = kind { return power }
+        return nil
+    }
+
     var windUp: Double {
         switch kind {
-        case .sword: return 0.07
         case .shoot: return 0.36
-        case .reload: return 1.1
-        case .fireball: return 0.22
-        case .lightning: return 0.3
+        case .reload: return 1.1 * pace
+        case .power(let power): return power.windUp
         }
     }
 
     var recovery: Double {
         switch kind {
-        case .sword: return 0.24
-        case .shoot: return 0.26
+        case .shoot: return 0.26 * pace
         case .reload: return 0.1
-        case .fireball, .lightning: return 0.2
+        case .power(let power): return power.recovery
         }
     }
 

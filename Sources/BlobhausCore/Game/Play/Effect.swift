@@ -2,9 +2,12 @@
 struct Effect: Sendable {
     enum Kind: Sendable {
         case number(String, Tint)
-        case swing(Heading)
+        case swing(Heading, isMirrored: Bool)
         case blast(radius: Double)
-        case bolt(from: Position)
+        /// From whoever it hit before, or from above.
+        case bolt(from: Position, isFromSky: Bool)
+        /// Something hits a raised shield.
+        case clang(Heading)
         case sparks(Ink)
         case puff
         /// The hammer of the revolver.
@@ -42,7 +45,7 @@ struct Effect: Sendable {
         switch kind {
         case .muzzle, .impact: return 0.16
         case .click, .slash: return 0.3
-        case .swing: return 0.2
+        case .swing, .clang: return 0.2
         case .bolt: return 0.28
         case .chips, .blast, .shatter: return 0.45
         case .sparks, .dust: return 0.45
@@ -56,4 +59,15 @@ struct Effect: Sendable {
 
     /// From 0 at the start to 1 at the end.
     func age(at now: Double) -> Double { (now - startedAt) / lifetime }
+}
+
+extension Effect.Kind {
+    /// What it sounds like, unless whoever makes it says so.
+    var cue: Cue? {
+        switch self {
+        case .clang: return .block
+        case .shatter: return .glass
+        default: return nil
+        }
+    }
 }

@@ -1,25 +1,16 @@
-/// Plays the turn-based game by itself, with the same keys a person has. Used for the video and to test the balance.
+/// Plays the story by itself, with the same keys a person has. Used for the video and to test the balance.
 public struct AdventurePilot: Sendable {
-    /// How often it presses the button at the right moment, from 0 to 1.
-    private let timing: Double
     private let heroClass: HeroClass
-    private var dice = Dice(seed: 7)
-    private var plannedStrike = -1.0
-    private var willPress = false
     /// People don't pick the next thing in the same instant.
     private var nextPressAt = 0.0
     private let hesitation: Double
-    /// Tries to run from the first fight, to show how that works.
-    private let isShy: Bool
-
     /// Lets every line of a scene stand for this long, for the video.
     private let readingTime: Double
+    private let gunslinger = AutoPilot()
 
-    public init(heroClass: HeroClass = .knight, timing: Double = 0.6, hesitation: Double = 0.3, isShy: Bool = false, readingTime: Double = 0) {
+    public init(heroClass: HeroClass = .knight, hesitation: Double = 0.3, readingTime: Double = 0) {
         self.heroClass = heroClass
-        self.timing = timing
         self.hesitation = hesitation
-        self.isShy = isShy
         self.readingTime = readingTime
         nextPressAt = hesitation * 5
     }
@@ -27,14 +18,7 @@ public struct AdventurePilot: Sendable {
     public mutating func controls(for adventure: Adventure) -> Controls {
         var controls = Controls()
         guard adventure.wipe == nil else { return controls }
-        if adventure.screen == .field, let field = adventure.field {
-            walk(in: field, sparks: adventure.journey.sparks, &controls)
-            return controls
-        }
-        if adventure.screen == .battle, let battle = adventure.battle, case .acting(let performance) = battle.phase {
-            time(performance, in: battle, &controls)
-            return controls
-        }
+        if adventure.screen == .field, let quest = adventure.quest { return fight(quest, adventure.journey) }
         if adventure.screen == .vault, let game = adventure.lockGame, let key = pick(game, sparks: adventure.journey.sparks) {
             controls.press(key)
             return controls
@@ -51,7 +35,6 @@ public struct AdventurePilot: Sendable {
         case .camp: key = adventure.shopMenu.flatMap { step(in: $0, to: purchase(adventure)) }
         case .bag: key = .back
         case .finale: key = .confirm
-        case .battle: key = adventure.spoils != nil ? .confirm : adventure.battle.flatMap { choose(in: $0, runs: isShy && adventure.journey.stats.health == adventure.vitals.health && !adventure.hasRun) }
         case .field: key = nil
         }
         if let key {
@@ -123,62 +106,19 @@ public struct AdventurePilot: Sendable {
         return adventure.gold >= wish.price ? wish.choice : .leave
     }
 
-    private func walk(in field: Field, sparks: Int, _ controls: inout Controls) {
-        let chest = field.chest.flatMap { $0.isOpen ? nil : $0.position }
-        let canPay = field.stage.vault?.lock != .spark || sparks > 0
-        let lock = field.lockedChest.flatMap { $0.isOpen || !canPay ? nil : $0.position }
-        let group = field.groups.first
-        let goal = lock ?? chest ?? group?.position ?? Field.flag
-        let heading = field.covers.way(to: goal, from: field.position, radius: Hero.radius)
-        if heading.x > 0.38 { controls.press(.right) }
-        if heading.x < -0.38 { controls.press(.left) }
-        if heading.y > 0.38 { controls.press(.down) }
-        if heading.y < -0.38 { controls.press(.up) }
-    }
-
-    // MARK: Fighting
-
-    private mutating func time(_ performance: Performance, in battle: Battle, _ controls: inout Controls) {
-        guard let next = performance.next else { return }
-        if next.time != plannedStrike {
-            plannedStrike = next.time
-            willPress = Double.random(in: 0..<1, using: &dice) < timing
+    /// Fights like the other pilot, and looks for treasure when it is quiet.
+    private func fight(_ quest: Quest, _ journey: Journey) -> Controls {
+        var controls: Controls
+        if quest.isCalm, quest.drops.isEmpty {
+            controls = Controls()
+            let chest = quest.chest.flatMap { $0.isOpen ? nil : $0.position }
+            let canPay = quest.lockedChest != nil && (journey.sparks > 0 || Stage.named(journey.stop).vault?.lock != .spark)
+            let lock = quest.lockedChest.flatMap { $0.isOpen || !canPay ? nil : $0.position }
+            gunslinger.walk(to: chest ?? lock ?? Quest.flag, quest, &controls)
+        } else {
+            controls = gunslinger.controls(for: quest)
         }
-        if willPress, next.time - battle.clock < performance.opening(within: battle.difficulty.timingWindow) * 0.6 {
-            controls.press(.confirm)
-            willPress = false
-        }
-    }
-
-    private func choose(in battle: Battle, runs: Bool) -> Controls.Key? {
-        guard case .choosing = battle.phase else { return nil }
-        if battle.aiming != nil { return .confirm }
-        let order = runs ? .run : bestOrder(in: battle)
-        if battle.menus.count > 1 { return step(in: battle.menus[1], to: order) }
-        switch order {
-        case .skill: return step(in: battle.menus[0], to: .openSkills)
-        case .item: return step(in: battle.menus[0], to: .openItems)
-        default: return step(in: battle.menus[0], to: order)
-        }
-    }
-
-    private func bestOrder(in battle: Battle) -> Order {
-        let hero = battle.hero
-        let skills = battle.heroClass.skills(at: hero.level).filter { battle.canPay(for: $0) }
-        if hero.health < hero.stats.health * 0.45 {
-            if let healing = skills.first(where: { $0.action.healing > 0 }) { return .skill(healing) }
-            if (battle.bag[.potion] ?? 0) > 0 { return .item(.potion) }
-        }
-        // A big hit is coming.
-        if battle.foes.contains(where: { $0.has(.charged) }) { return .guardUp }
-        if battle.isBossFight, let help = skills.first(where: { skill in skill.action.lasting.map { $0.ailment.isGood && !hero.has($0.ailment) } ?? false }) {
-            return .skill(help)
-        }
-        func worth(_ action: Action) -> Double {
-            let targets = action.reach == .everyone ? Double(battle.foes.count) : 1
-            return action.isAttack ? action.power * Double(action.hits) * targets : 0
-        }
-        guard let best = skills.max(by: { worth($0.action) < worth($1.action) }), worth(best.action) > worth(battle.heroClass.attack) else { return .attack }
-        return .skill(best)
+        if quest.hero.health < quest.hero.gear.health * 0.4, journey.count(of: .potion) > 0 { controls.press(.potion) }
+        return controls
     }
 }

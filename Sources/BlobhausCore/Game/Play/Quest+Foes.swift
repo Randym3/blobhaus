@@ -7,7 +7,7 @@ extension Quest {
             wakeIfClose(index)
             guard foes[index].isAwake else { continue }
             foes[index].shield.recover(by: seconds, now: clock)
-            if foes[index].shield.isOwnerStunned(at: clock) {
+            if foes[index].isReeling(at: clock) {
                 reel(index, by: seconds)
                 continue
             }
@@ -35,10 +35,10 @@ extension Quest {
 
     private mutating func move(_ index: Int, by seconds: Double) {
         let foe = foes[index]
-        let toHero = foe.position.heading(to: hero.position)
-        let distance = foe.position.distance(to: hero.position)
-        var heading = distance > 16 && difficulty.cutsYouOff ? foe.position.heading(to: hero.position.moved(hero.velocity, for: 0.35)) : toHero
-        var speed = foe.speed
+        let toHero = foe.position.heading(to: quarry)
+        let distance = foe.position.distance(to: quarry)
+        var heading = distance > 16 && difficulty.cutsYouOff && !hero.isHidden(at: clock) ? foe.position.heading(to: quarry.moved(hero.velocity, for: 0.35)) : toHero
+        var speed = foe.speed * (clock < foe.slowedUntil ? 0.45 : 1)
         // How quickly it changes direction.
         var grip = 7.0
 
@@ -121,7 +121,7 @@ extension Quest {
     }
 
     private mutating func shoot(_ kind: Shot.Kind, from foe: Foe) {
-        let aim = foe.position.heading(to: hero.position)
+        let aim = foe.position.heading(to: quarry)
         for number in 0..<kind.count {
             let turn = kind.isRing
                 ? Double(number) / Double(kind.count) * 2 * .pi
@@ -134,8 +134,7 @@ extension Quest {
     private mutating func touchHero(_ index: Int) {
         let foe = foes[index]
         let isTouching = foe.position.distance(to: hero.position) < foe.radius(at: clock) + Hero.radius - 1
-        guard isTouching, !hero.isSafe(at: clock) else { return }
-        hurtHero(foe.damage)
+        guard isTouching, !hero.isHidden(at: clock), hurtHero(foe.damage, from: foe.position) == .landed else { return }
         for trick in foe.enemy.tricks {
             switch trick {
             case .slowsYou:
@@ -143,7 +142,7 @@ extension Quest {
             case .takesGold(let amount):
                 let taken = min(haul.gold, amount)
                 haul.gold -= taken
-                if taken > 0 { show(.number("-\(taken)g", .gold), at: foe.position) }
+                if taken > 0 { events.append(.gold(-taken)); show(.number("-\(taken)g", .gold), at: foe.position) }
             case .blowsUp:
                 show(.blast(radius: 11), at: foe.position)
                 foes[index].health = 0
@@ -216,6 +215,8 @@ extension Quest {
 
     private mutating func bury(_ foe: Foe) {
         haul.defeated[foe.enemy.id, default: 0] += 1
+        events.append(.defeated(foe.enemy.id))
+        play(foe.enemy.isBoss ? .rumble : .fall)
         show(.puff, at: foe.position)
         for case .fallsApart(let id, let count) in foe.enemy.tricks {
             for number in 0..<count { summon(id, at: foe.position.moved(.right, by: number == 0 ? -8 : 8)) }

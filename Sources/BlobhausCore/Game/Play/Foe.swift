@@ -16,6 +16,10 @@ struct Foe: Identifiable, Sendable {
     var shield: Shield
     var hurtAt = -10.0
     var isAwake = true
+    /// Can't do anything until then.
+    var stunnedUntil = -10.0
+    /// Walks through something thick until then.
+    var slowedUntil = -10.0
     var hasStoodUpAgain = false
     /// The direction of the current dash.
     var charge: Heading?
@@ -62,6 +66,8 @@ struct Foe: Identifiable, Sendable {
     }
 
     func radius(at now: Double) -> Double { enemy.radius * growth(at: now) }
+
+    func isReeling(at now: Double) -> Bool { shield.isOwnerStunned(at: now) || now < stunnedUntil }
 
     var speed: Double {
         let usual = enemy.speed * difficulty.speed

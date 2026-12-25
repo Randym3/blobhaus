@@ -11,7 +11,7 @@ enum Press: Equatable, Sendable {
         case .down: self = .down
         case .left: self = .left
         case .right: self = .right
-        case .shoot, .sword, .confirm: self = .confirm
+        case .shoot, .strike, .confirm: self = .confirm
         case .back: self = .back
         case .bag: self = .bag
         case .swap: self = .swap
@@ -19,7 +19,7 @@ enum Press: Equatable, Sendable {
         case .click:
             guard let pointer else { return nil }
             self = .click(pointer)
-        case .reload, .fireball, .lightning, .dash: return nil
+        case .reload, .first, .second, .finale, .potion, .dash: return nil
         }
     }
 
