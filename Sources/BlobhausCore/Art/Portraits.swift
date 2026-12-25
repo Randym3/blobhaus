@@ -21,10 +21,6 @@ extension Enemy {
 /// Mochi up close, for the app icon.
 public enum AppIcon {
     public static func painted() -> PictureFrame {
-        portrait({ world in
-            HeroFigure(heroClass: nil, clock: 1).add(to: &world, at: .zero, facing: Heading(0.25, 1))
-            world.add(Tools3D.revolver(flash: 0.6), at: Vector(-6.4, 4.4, 4), facing: Heading(-0.75, 0.6), size: 1.1)
-            world.lamp(at: Vector(-9, 8, 10), Ink(0xFFC98A), reach: 9, 1.2)
-        }, columns: 66, rows: 22, height: 11)
+        portrait({ HeroFigure(heroClass: nil, clock: 1).add(to: &$0, at: .zero, facing: Heading(0.25, 1)) }, columns: 66, rows: 22, height: 11)
     }
 }

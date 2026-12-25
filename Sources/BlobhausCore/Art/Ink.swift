@@ -5,7 +5,7 @@ public struct Ink: Hashable, Sendable {
     public let blue: UInt8
 
     /// From a web color, such as 0xFF8AB8.
-    init(_ hex: UInt32) {
+    public init(_ hex: UInt32) {
         red = UInt8(hex >> 16 & 0xFF)
         green = UInt8(hex >> 8 & 0xFF)
         blue = UInt8(hex & 0xFF)

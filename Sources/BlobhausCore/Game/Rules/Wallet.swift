@@ -25,7 +25,7 @@ public struct Wallet: Codable, Equatable, Sendable {
 
     public init() {}
 
-    public var gear: Gear { Gear(levels: levels) }
+    public func gear(as heroClass: HeroClass) -> Gear { Gear(levels: levels, heroClass: heroClass) }
 
     public func level(of upgrade: Upgrade) -> Int { levels[upgrade] ?? 1 }
 

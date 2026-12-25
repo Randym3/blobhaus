@@ -1,252 +1,156 @@
-import AppKit
 import BlobhausCore
+import CoreGraphics
+import CoreText
+import Metal
+import QuartzCore
 
-/// Draws pictures with Core Graphics. Keeps fonts, color fades, soft light, and stamps, because making them takes longer than using them.
+/// Draws pictures on the graphics chip. It stamps every character from a sheet that holds them all, in one go.
+/// Web/painter.js does the same in a browser.
+@MainActor
 final class PicturePainter {
-    private var letterSets: [CGFloat: LetterSet] = [:]
-    private var fades: [[Picture.Stop]: CGGradient] = [:]
-    private var images: [ImageName: CGImage] = [:]
-    private var imagePixels = 0
+    static let pixelFormat = MTLPixelFormat.bgra8Unorm
 
-    /// How many pixels a point has. 2 on most Macs.
-    var pixels: CGFloat = 2 {
-        didSet { if pixels != oldValue { (images, imagePixels) = ([:], 0) } }
+    let device: MTLDevice
+    private let line: MTLCommandQueue
+    private let stampPage: MTLRenderPipelineState, stampLetters: MTLRenderPipelineState
+    /// For the page, in exactly the size it is needed in.
+    private var smallSheet: CharacterSheet?
+    /// For words. They come in many sizes, so they share one big sheet that shrinks well.
+    private let bigSheet: CharacterSheet
+
+    private static let bigCell = (width: 64, height: 128, letter: 48)
+
+    /// Nil on a Mac without a graphics chip that Metal knows, which no Mac with macOS 14 is.
+    init?() {
+        guard let device = MTLCreateSystemDefaultDevice(), let line = device.makeCommandQueue(),
+              let library = try? device.makeLibrary(source: Self.program, options: nil),
+              let stampPage = Self.stamp("placeOnPage", library, device), let stampLetters = Self.stamp("placeOnTop", library, device),
+              let bigSheet = CharacterSheet(width: Self.bigCell.width, height: Self.bigCell.height, letterWidth: Self.bigCell.letter, shrinksWell: true, line: line)
+        else { return nil }
+        (self.device, self.line, self.stampPage, self.stampLetters, self.bigSheet) = (device, line, stampPage, stampLetters, bigSheet)
     }
 
-    /// Enough for everything on screen. When a cache is full it starts over.
-    private static let mostLetterSets = 60, mostFades = 800, mostImagePixels = 16_000_000
+    /// `area` is where the picture goes, in pixels.
+    func paint(_ frame: PictureFrame, on page: CAMetalLayer, in area: CGRect) {
+        let sheet = frame.sheet
+        guard let small = smallSheet(for: sheet, in: area), let paper = page.nextDrawable(), let commands = line.makeCommandBuffer() else { return }
+        let pass = MTLRenderPassDescriptor(), background = frame.background
+        pass.colorAttachments[0].texture = paper.texture
+        pass.colorAttachments[0].loadAction = .clear
+        pass.colorAttachments[0].storeAction = .store
+        pass.colorAttachments[0].clearColor = MTLClearColor(red: Double(background.red) / 255, green: Double(background.green) / 255, blue: Double(background.blue) / 255, alpha: 1)
+        guard let pen = commands.makeRenderCommandEncoder(descriptor: pass) else { return }
+        pen.setViewport(MTLViewport(originX: area.minX, originY: area.minY, width: area.width, height: area.height, znear: 0, zfar: 1))
 
-    private static let colorSpace = CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
+        if let cells = device.makeBuffer(bytes: sheet.cells, length: sheet.cells.count * MemoryLayout<UInt32>.stride) {
+            var grid = SIMD2(UInt32(sheet.columns), UInt32(sheet.rows))
+            pen.setRenderPipelineState(stampPage)
+            pen.setVertexBuffer(cells, offset: 0, index: 0)
+            pen.setVertexBytes(&grid, length: MemoryLayout.size(ofValue: grid), index: 1)
+            pen.setFragmentTexture(small.characters, index: 0)
+            pen.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4, instanceCount: sheet.cells.count)
+        }
+        let letters = frame.letters.map(Stamp.init)
+        if !letters.isEmpty, let list = device.makeBuffer(bytes: letters, length: letters.count * MemoryLayout<Stamp>.stride) {
+            // How much room a letter of size 1 has on the big sheet, as a share of the picture.
+            let width = Float(Self.bigCell.width) / Float(Self.bigCell.letter), height = Float(Self.bigCell.height) / Float(Self.bigCell.letter) / 2
+            var shape = SIMD4(width, height, Float(PictureFrame.columns), Float(PictureFrame.rows))
+            pen.setRenderPipelineState(stampLetters)
+            pen.setVertexBuffer(list, offset: 0, index: 0)
+            pen.setVertexBytes(&shape, length: MemoryLayout.size(ofValue: shape), index: 1)
+            pen.setFragmentTexture(bigSheet.characters, index: 0)
+            pen.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4, instanceCount: letters.count)
+        }
+        pen.endEncoding()
+        commands.present(paper)
+        commands.commit()
+    }
 
-    func paint(_ picture: Picture, in context: CGContext, origin: CGPoint, columnWidth: CGFloat) {
-        // Without this, letters would snap to whole pixels and shiver when they glide.
-        context.setAllowsFontSubpixelPositioning(true)
-        context.setShouldSubpixelPositionFonts(true)
-        context.setLineCap(.round)
-        context.setLineJoin(.round)
-        let page = Page(origin: origin, columnWidth: columnWidth)
-        for mark in picture.marks {
-            switch mark {
-            case .letters(let letters):
-                paint(letters, in: context, on: page)
-            case .shapes(let outlines, let fill):
-                paint(page.path(outlines, isClosed: true), fill, in: context, on: page)
-            case .lines(let outlines, let width, let color, let opacity, let isClosed):
-                context.setStrokeColor(CGColor.make(color, opacity: opacity))
-                context.setLineWidth(width * columnWidth)
-                context.addPath(page.path(outlines, isClosed: isClosed))
-                context.strokePath()
-            case .glow(let middle, let radius, let squash, let color, let strength):
-                paintLight(Light(color: color, radius: radius * columnWidth, squash: squash), in: context, middle: page.point(middle), strength: strength)
-            case .stamp(let name, let corner, let picture):
-                paintStamp(name, picture, in: context, corner: page.point(corner), columnWidth: columnWidth)
-            }
+    private func smallSheet(for sheet: Sheet, in area: CGRect) -> CharacterSheet? {
+        let width = max(3, Int((area.width / Double(sheet.columns)).rounded())), height = max(4, Int((area.height / Double(sheet.rows)).rounded()))
+        if let smallSheet, smallSheet.width == width, smallSheet.height == height { return smallSheet }
+        smallSheet = CharacterSheet(width: width, height: height, letterWidth: width, shrinksWell: false, line: line)
+        return smallSheet
+    }
+
+    /// A letter the way the program below reads it.
+    private struct Stamp {
+        let code: UInt32
+        let x: Float, y: Float, size: Float, opacity: Float
+        let color: UInt32
+
+        init(_ letter: PictureFrame.Letter) {
+            code = UInt32(letter.code)
+            (x, y, size, opacity) = (Float(letter.x), Float(letter.y), Float(letter.size), Float(letter.opacity))
+            color = UInt32(letter.color.red) << 16 | UInt32(letter.color.green) << 8 | UInt32(letter.color.blue)
         }
     }
 
-    /// Turns cells into points on screen.
-    private struct Page {
-        let origin: CGPoint
-        let columnWidth: CGFloat
-
-        func point(_ position: Position) -> CGPoint { point(position.x, position.y) }
-
-        func point(_ x: Double, _ y: Double) -> CGPoint {
-            CGPoint(x: origin.x + x * columnWidth, y: origin.y + y * columnWidth * 2)
-        }
-
-        func path(_ outlines: [Picture.Outline], isClosed: Bool) -> CGPath {
-            let path = CGMutablePath()
-            for outline in outlines where outline.points.count > 1 {
-                let points = outline.points.map { point($0) }
-                if outline.isSmooth && points.count > 2 {
-                    addCurve(through: points, isClosed: isClosed, to: path)
-                } else {
-                    path.addLines(between: points)
-                }
-                if isClosed { path.closeSubpath() }
-            }
-            return path
-        }
-
-        /// Curves from the middle of one side to the middle of the next, pulled toward the corner between them.
-        private func addCurve(through points: [CGPoint], isClosed: Bool, to path: CGMutablePath) {
-            func middle(_ a: CGPoint, _ b: CGPoint) -> CGPoint { CGPoint(x: (a.x + b.x) / 2, y: (a.y + b.y) / 2) }
-            let last = points.count - 1
-            if isClosed {
-                path.move(to: middle(points[last], points[0]))
-                for index in 0...last { path.addQuadCurve(to: middle(points[index], points[(index + 1) % points.count]), control: points[index]) }
-            } else {
-                path.move(to: points[0])
-                for index in 1..<last { path.addQuadCurve(to: middle(points[index], points[index + 1]), control: points[index]) }
-                path.addLine(to: points[last])
-            }
-        }
+    private static func stamp(_ place: String, _ library: MTLLibrary, _ device: MTLDevice) -> MTLRenderPipelineState? {
+        let plan = MTLRenderPipelineDescriptor()
+        plan.vertexFunction = library.makeFunction(name: place)
+        plan.fragmentFunction = library.makeFunction(name: "ink")
+        guard let paper = plan.colorAttachments[0] else { return nil }
+        paper.pixelFormat = pixelFormat
+        paper.isBlendingEnabled = true
+        paper.sourceRGBBlendFactor = .sourceAlpha
+        paper.destinationRGBBlendFactor = .oneMinusSourceAlpha
+        paper.sourceAlphaBlendFactor = .zero
+        paper.destinationAlphaBlendFactor = .one
+        return try? device.makeRenderPipelineState(descriptor: plan)
     }
 
-    // MARK: Shapes and light
+    /// Runs on the graphics chip. Every character is a rectangle of four corners.
+    private static let program = """
+    #include <metal_stdlib>
+    using namespace metal;
 
-    private func paint(_ path: CGPath, _ fill: Picture.Fill, in context: CGContext, on page: Page) {
-        if case .flat(let color, let opacity) = fill {
-            context.setFillColor(CGColor.make(color, opacity: opacity))
-            context.addPath(path)
-            return context.fillPath()
-        }
-        context.saveGState()
-        defer { context.restoreGState() }
-        context.addPath(path)
-        context.clip()
-        switch fill {
-        case .flat: break
-        case .fade(let stops, let start, let end):
-            guard let fade = fade(stops) else { return }
-            context.drawLinearGradient(fade, start: page.point(start), end: page.point(end), options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
-        case .round(let stops, let middle, let radius, let squash):
-            paintRings(stops, in: context, middle: page.point(middle), radius: radius * page.columnWidth, squash: squash, fillsRest: true)
-        }
+    constant float2 sheet = float2(\(CharacterSheet.columns), \(CharacterSheet.rows));
+
+    struct Corner {
+        float4 place [[position]];
+        float2 spot;
+        float4 color [[flat]];
+    };
+
+    static float2 cornerOf(uint number) { return float2(number & 1, number >> 1); }
+
+    static float2 spotOf(int character, float2 corner) {
+        return (float2(character % \(CharacterSheet.columns), character / \(CharacterSheet.columns)) + corner) / sheet;
     }
 
-    private func paintRings(_ stops: [Picture.Stop], in context: CGContext, middle: CGPoint, radius: CGFloat, squash: CGFloat, fillsRest: Bool) {
-        guard let fade = fade(stops), radius > 0, squash > 0 else { return }
-        context.saveGState()
-        context.translateBy(x: middle.x, y: middle.y)
-        context.scaleBy(x: 1, y: squash)
-        context.drawRadialGradient(fade, startCenter: .zero, startRadius: 0, endCenter: .zero, endRadius: radius, options: fillsRest ? .drawsAfterEndLocation : [])
-        context.restoreGState()
+    static float4 onScreen(float2 share) { return float4(share.x * 2 - 1, 1 - share.y * 2, 0, 1); }
+
+    static float3 colorOf(uint number) { return float3((number >> 16) & 255, (number >> 8) & 255, number & 255) / 255; }
+
+    // Characters of the page. Where one goes follows from its number.
+    vertex Corner placeOnPage(uint number [[vertex_id]], uint which [[instance_id]], constant uint *cells [[buffer(0)]], constant uint2 &grid [[buffer(1)]]) {
+        float2 corner = cornerOf(number);
+        uint cell = cells[which];
+        int character = int(cell >> 24) - \(CharacterSheet.first);
+        Corner result;
+        result.place = character <= 0 ? float4(2, 2, 0, 1) : onScreen((float2(which % grid.x, which / grid.x) + corner) / float2(grid));
+        result.spot = spotOf(max(character, 0), corner);
+        result.color = float4(colorOf(cell), 1);
+        return result;
     }
 
-    /// One color and size of soft light. Sizes go in steps, so one that pulses doesn't need a new image for every frame.
-    private struct Light: Hashable {
-        let color: Ink
-        let width: CGFloat, height: CGFloat
+    struct Stamp { uint code; float x, y, size, opacity; uint color; };
 
-        init(color: Ink, radius: CGFloat, squash: CGFloat) {
-            self.color = color
-            width = max(4, (radius / 2).rounded() * 4)
-            height = max(2, (radius * squash).rounded() * 2)
-        }
+    // Letters on top can be anywhere and have any size.
+    vertex Corner placeOnTop(uint number [[vertex_id]], uint which [[instance_id]], constant Stamp *letters [[buffer(0)]], constant float4 &shape [[buffer(1)]]) {
+        float2 corner = cornerOf(number);
+        Stamp letter = letters[which];
+        Corner result;
+        result.place = onScreen((float2(letter.x, letter.y) + (corner - 0.5) * shape.xy * letter.size) / shape.zw);
+        result.spot = spotOf(int(letter.code) - \(CharacterSheet.first), corner);
+        result.color = float4(colorOf(letter.color), letter.opacity);
+        return result;
     }
 
-    private func paintLight(_ light: Light, in context: CGContext, middle: CGPoint, strength: CGFloat) {
-        let size = CGSize(width: light.width, height: light.height)
-        let image = keptImage(.light(light), size: size) { [self] context in
-            paintRings(
-                Self.softEdge(light.color), in: context, middle: CGPoint(x: size.width / 2, y: size.height / 2),
-                radius: size.width / 2, squash: size.height / size.width, fillsRest: false
-            )
-        }
-        guard let image else { return }
-        context.saveGState()
-        context.setAlpha(strength)
-        show(image, in: context, corner: CGPoint(x: middle.x - size.width / 2, y: middle.y - size.height / 2))
-        context.restoreGState()
+    fragment float4 ink(Corner corner [[stage_in]], texture2d<float> characters [[texture(0)]]) {
+        constexpr sampler smooth(filter::linear, mip_filter::linear, address::clamp_to_edge);
+        return float4(corner.color.rgb, corner.color.a * characters.sample(smooth, corner.spot).r);
     }
-
-    /// Strong in the middle, then fading faster than a straight line would.
-    private static func softEdge(_ color: Ink) -> [Picture.Stop] {
-        [0, 0.25, 0.5, 0.75, 1].map { share in Picture.Stop(color: color, opacity: (1 - share) * (1 - share), share: share) }
-    }
-
-    private func fade(_ stops: [Picture.Stop]) -> CGGradient? {
-        if let known = fades[stops] { return known }
-        if fades.count > Self.mostFades { fades = [:] }
-        let colors = stops.map { CGColor.make($0.color, opacity: $0.opacity) }
-        let fade = CGGradient(colorsSpace: Self.colorSpace, colors: colors as CFArray, locations: stops.map { CGFloat($0.share) })
-        fades[stops] = fade
-        return fade
-    }
-
-    // MARK: Letters
-
-    private struct Style: Hashable {
-        let color: Ink
-        let opacity: Double
-        let size: CGFloat
-    }
-
-    /// One pass for each color and size, which is much faster than drawing letter by letter.
-    private func paint(_ letters: [Picture.Letter], in context: CGContext, on page: Page) {
-        var places: [Style: (glyphs: [CGGlyph], points: [CGPoint])] = [:]
-        for letter in letters {
-            let set = letterSet(width: letter.size * page.columnWidth)
-            guard let glyph = set.glyph(for: letter.code) else { continue }
-            let middle = page.point(letter.x, letter.y)
-            // The context is flipped below, so heights count upward here.
-            let place = CGPoint(x: middle.x - set.size * LetterSet.widthPerPoint / 2, y: -middle.y - set.halfCapital)
-            let style = Style(color: letter.color, opacity: letter.opacity, size: set.size)
-            places[style, default: ([], [])].glyphs.append(glyph)
-            places[style, default: ([], [])].points.append(place)
-        }
-        context.saveGState()
-        context.textMatrix = .identity
-        context.scaleBy(x: 1, y: -1)
-        for (style, place) in places {
-            guard let font = letterSets[style.size]?.font else { continue }
-            context.setFillColor(CGColor.make(style.color, opacity: style.opacity))
-            CTFontDrawGlyphs(font, place.glyphs, place.points, place.glyphs.count, context)
-        }
-        context.restoreGState()
-    }
-
-    /// Sizes are rounded to half points, so there are only a few fonts.
-    private func letterSet(width: CGFloat) -> LetterSet {
-        let size = max(1, (width / LetterSet.widthPerPoint * 2).rounded() / 2)
-        if let known = letterSets[size] { return known }
-        if letterSets.count > Self.mostLetterSets { letterSets = [:] }
-        let set = LetterSet(size: size)
-        letterSets[size] = set
-        return set
-    }
-
-    // MARK: Ready-made images
-
-    private enum ImageName: Hashable {
-        case light(Light)
-        /// The width of a column tells the sizes apart.
-        case stamp(String, columnWidth: CGFloat, columns: Double)
-    }
-
-    private func paintStamp(_ name: String, _ picture: Picture, in context: CGContext, corner: CGPoint, columnWidth: CGFloat) {
-        let size = CGSize(width: picture.columns * columnWidth, height: picture.rows * columnWidth * 2)
-        let image = keptImage(.stamp(name, columnWidth: columnWidth, columns: picture.columns), size: size) { [self] context in
-            paint(picture, in: context, origin: .zero, columnWidth: columnWidth)
-        }
-        if let image { show(image, in: context, corner: corner) }
-    }
-
-    private func keptImage(_ name: ImageName, size: CGSize, paint: (CGContext) -> Void) -> CGImage? {
-        if let known = images[name] { return known }
-        guard let image = makeImage(size: size, isSeeThrough: true, paint: paint) else { return nil }
-        if imagePixels > Self.mostImagePixels { (images, imagePixels) = ([:], 0) }
-        images[name] = image
-        imagePixels += image.width * image.height
-        return image
-    }
-
-    /// Inside `paint`, heights count downward, like in the view.
-    func makeImage(size: CGSize, isSeeThrough: Bool, paint: (CGContext) -> Void) -> CGImage? {
-        let width = Int((size.width * pixels).rounded(.up)), height = Int((size.height * pixels).rounded(.up))
-        // The layout that screens use, so nothing has to be converted when the image is shown.
-        let layout = (isSeeThrough ? CGImageAlphaInfo.premultipliedFirst : .noneSkipFirst).rawValue | CGBitmapInfo.byteOrder32Little.rawValue
-        guard width > 0, height > 0, let context = CGContext(
-            data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0, space: Self.colorSpace, bitmapInfo: layout
-        ) else { return nil }
-        context.translateBy(x: 0, y: CGFloat(height))
-        context.scaleBy(x: pixels, y: -pixels)
-        paint(context)
-        return context.makeImage()
-    }
-
-    /// Puts pixels exactly on pixels. Copying an image like that is many times faster than drawing its fades again.
-    func show(_ image: CGImage, in context: CGContext, corner: CGPoint) {
-        func wholePixel(_ value: CGFloat) -> CGFloat { (value * pixels).rounded() / pixels }
-        let size = CGSize(width: CGFloat(image.width) / pixels, height: CGFloat(image.height) / pixels)
-        context.saveGState()
-        // Images are drawn upward, and the view counts downward.
-        context.translateBy(x: wholePixel(corner.x), y: wholePixel(corner.y) + size.height)
-        context.scaleBy(x: 1, y: -1)
-        context.interpolationQuality = .none
-        context.draw(image, in: CGRect(origin: .zero, size: size))
-        context.restoreGState()
-    }
+    """
 }

@@ -9,7 +9,8 @@ struct Sidebar: View {
     @ObservedObject var board: TaskBoard
     @AppStorage(Preference.difficulty) private var difficulty = Difficulty.hard
     @AppStorage(Preference.showsChat) private var showsChat = true
-    @AppStorage(Preference.gameMode) private var gameMode = GameMode.turns
+    @AppStorage(Preference.heroClass) private var heroClass = HeroClass.knight
+    @AppStorage(Preference.gameMode) private var gameMode = GameMode.story
 
     var body: some View {
         List(selection: $office.selected) {
@@ -35,6 +36,13 @@ struct Sidebar: View {
                 }
                 .disabled(arcade.isOutside)
                 .help(gameMode.summary)
+                if gameMode == .gunfights {
+                    Picker("Class", selection: $heroClass) {
+                        ForEach(HeroClass.allCases) { Text($0.name).tag($0) }
+                    }
+                    .disabled(arcade.isOutside)
+                    .help(heroClass.summary)
+                }
                 Picker("Difficulty", selection: $difficulty) {
                     ForEach(Difficulty.allCases) { Text($0.name).tag($0) }
                 }

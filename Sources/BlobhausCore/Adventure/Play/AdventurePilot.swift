@@ -111,7 +111,7 @@ public struct AdventurePilot: Sendable {
     private func fight(_ quest: Quest, _ journey: Journey) -> Controls {
         var controls: Controls
         // Loot right next to the flag has to wait, because the flag ends the visit.
-        if quest.isCalm, quest.drops.allSatisfy({ $0.position.distance(to: Quest.flag) < 16 }) {
+        if quest.isCalm, quest.drops.allSatisfy({ $0.position.distance(to: Quest.flag) < 24 }) {
             controls = Controls()
             let chest = quest.chest.flatMap { $0.isOpen ? nil : $0.position }
             let canPay = quest.lockedChest != nil && (journey.sparks > 0 || Stage.named(journey.stop).vault?.lock != .spark)

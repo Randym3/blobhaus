@@ -41,36 +41,52 @@ The model puts the right note among the first few, but not always first. That is
 
 ## Go outside
 
-Press Command-G and Mochi walks out the front door. Two games wait there, and the sidebar has the switch. The turn-based one is the default. Both share the same enemies, all of them things that make a software engineer's life hard. The games never name them, so players get to work out the jokes. [ENEMIES.md](ENEMIES.md) says who is who. So does Admin > Enemy List in the app.
+Press Command-G and Mochi walks out the front door. Two games wait there, and the sidebar has the switch. The story is the default, and the quick gunfights are for when you only have a minute. Both share the same enemies, all of them things that make a software engineer's life hard. The games never name them, so players get to work out the jokes. [ENEMIES.md](ENEMIES.md) says who is who. So does Admin > Enemy List in the app.
 
-### Turn-based RPG
+Everything out there is a 3D form with light, shadow, and depth, and everything you see is a character from your keyboard. The water reflects whoever stands next to it, and the mountain with the light is always in the distance.
 
-Pick a class, walk the map, and fight in turns. There are two worlds with seven stops each: stages, a camp with a shop, and towers with a boss. Winning the last tower of world 1 opens the bridge to world 2.
+### Fighting
 
-| Class | Good at | First skill, last skill |
-| --- | --- | --- |
-| Knight | Health and blocking | Power Strike, Earthsplitter |
-| Mage | Fire, ice, and lightning, and most enemies are weak to one of them | Fireball, Meteor |
-| Rogue | More turns, critical hits, stealing | Triple Cut, Thousand Cuts |
+Everyone carries the same revolver. The class decides the rest.
 
-- **Turns.** Everyone's TURN gauge fills with time. When yours is full, time stands still until you choose: Attack, Skills, Items, Defend, or Run.
-- **Three bars.** Red is health. Blue is mana, for spells, and comes back with items, by defending, with a new level, and on the map. Yellow is energy, for special moves, and comes back every turn and with every well-timed press.
-- **Blocking.** A circle flashes around you once, just before an enemy's hit lands. Press Space when you see it. Luck decides whether that stops half of the hit or all of it, and Knights are luckiest. There is one try for each hit, so hammering the key doesn't work. The same press makes your own hits harder. In a quick row of hits only the first has a circle, and the rest go by rhythm.
-- **Running.** It works about half of the time, and more often with every try. Afterward you blink for three seconds, and nobody can touch you. Bosses don't let you run.
-- **Growing.** The top is level 20. Each class has eight skills and learns them by itself on the way. A new level fills health and mana. Every class keeps its own level, and C on the map changes class.
-- **Things.** Potions and other items come from chests, camps, and stealing. Camps also sell better weapons and armor.
+| Class | Space | F | E | Q |
+| --- | --- | --- | --- | --- |
+| Knight | Sword. Breaks shields twice as fast | Shield. Shots bounce back | Leap to the crosshair and stun whoever is there | War Cry. Heals, and hits harder for a while |
+| Mage | Frost. Pushes and slows everyone around | Fireball | Lightning that jumps from enemy to enemy | Meteor on the crosshair |
+| Rogue | Daggers. Twice as deep from behind | Five knives that fly over cover | Vanish. The next hit counts double | Deadeye. Time slows down, and everyone gets shot |
 
 | Key | What it does |
 | --- | --- |
-| Arrows or WASD | Walk, and move the cursor |
-| Space, Return, J, or a click | Choose, block, and hit harder |
-| Escape | Back |
-| I | Your bag, your gear, and your skills |
-| C | Change class, on the map |
-| N | The notebook, on the map |
-| H | Go home |
+| WASD or arrows | Move |
+| Mouse | Aim. Without a mouse, the revolver aims at the nearest enemy |
+| Click or J | Shoot. The hammer clicks, and a moment later the shot goes off and hits at once |
+| R | Reload. Happens by itself when the six chambers are empty |
+| Shift | Dash, and nothing can hurt you while you do |
+| 1 | Drink a potion, in the story |
+| H | Go home right away and keep all gold |
 
-If you faint, you go back to the map without half of the gold from that stage, and keep your experience. The game saves after every fight and purchase. On hard, enemies hit much harder and the moment to block is shorter. The numbers are in `FoeBook.swift`, `HeroClass.swift`, `Skill.swift`, `Stage.swift`, and `Difficulty.swift`.
+**Cover.** Boulders, crates, and servers stop everything that flies, except knives. Press up against one and stand still to duck. When you shoot you lean out, and for that moment you can be hit. Bosses crush cover when they walk into it.
+
+**Hackers** are evil blobs, one kind in each place, and they fight by the same rules: they run to cover, duck, lean out, and aim. A red line shows where they aim. It locks and blinks just before the shot, and that is the time to step aside or duck.
+
+**Hard and easy.** Hard is the default. The sidebar has the switch, and it counts from the next trip on. On hard:
+
+- Enemies are a third quicker, rest less between attacks, hit harder, and cut you off. They run to where you are going, not to where you are.
+- Some carry a blue shield. Nothing hurts them until it breaks, and then they are stunned for a moment. A shield comes back after six quiet seconds.
+- Bosses charge. A red lane shows where, and the last blink is your cue to step aside. At half health a boss gets its shield back, once.
+- Enemies drop half again as much gold, and fewer hearts.
+
+If you faint, you lose half of the gold from that stage or trip. Your agents keep working while you play, and a line on top tells you when one needs you. The game pauses by itself when you click elsewhere.
+
+### The story
+
+Pick a class and cross the map, one gunfight at a time. There are two worlds with seven stops each: stages, a camp with a shop, and towers with a boss. Winning the last tower of world 1 opens the bridge to world 2.
+
+- **Growing.** The top is level 20. E comes with level 3 and Q with level 6. Every class keeps its own level, and C on the map changes class.
+- **Things.** Potions and other items come from chests and camps. Camps also sell better weapons and armor.
+- **Keys.** Arrows and Space, Return, or a click choose. Escape goes back, I opens the bag, and N on the map opens the notebook.
+
+The game saves after every level, chest, and purchase. How strong enemies are at each stop is in `Stage.swift`, and what the classes can do is in `HeroClass.swift` and `Power.swift`. After changing any of it, `swift run -c release blobhaus-frames balance 0.35 1 mage` lets the computer play the whole story and says where it fainted. The first number is how slowly it reacts, in seconds.
 
 The game has its own title screen, with three saved stories, a notebook, and settings.
 
@@ -90,38 +106,11 @@ No mistake means half again as much gold. A mistake never locks you out. Four of
 
 **Settings.** Music, sounds, how fast words appear, whether scenes go on by themselves, whether they show at all, and whether the screen shakes. They are saved with your stories in `~/.blobhaus`.
 
-**Sound.** All music and sounds are computed by `Tools/make_sounds.py`, from formulas and notes written down in `Tools/sounds`. Nothing is recorded or borrowed. The gunfights have no sound yet.
+**Sound.** All music and sounds are computed by `Tools/make_sounds.py`, from formulas and notes written down in `Tools/sounds`. Nothing is recorded or borrowed.
 
-### Gunfights
+### Quick gunfights
 
-Here Mochi has a revolver and a sword. Four small screens follow each other, each with two waves of enemies and a boss.
-
-| Key | What it does |
-| --- | --- |
-| WASD or arrows | Move |
-| Mouse | Aim. Without a mouse, the revolver aims at the nearest enemy |
-| Click or J | Shoot. The hammer clicks, and a moment later the shot goes off and hits at once |
-| R | Reload. Happens by itself when the six chambers are empty |
-| Space | Swing the sword |
-| F | Fireball, costs focus |
-| E | Lightning that jumps between enemies, costs more focus |
-| Shift | Dash, and nothing can hurt you while you do |
-| H | Go home right away and keep all gold |
-
-**Cover.** Boulders, crates, and servers stop everything that flies. Press up against one and stand still to duck. When you shoot or cast a spell you lean out, and for that moment you can be hit. Bosses crush cover when they walk into it.
-
-**Hackers** are evil blobs, one kind in each place, and they fight by the same rules: they run to cover, duck, lean out, and aim. A red line shows where they aim. It locks and blinks just before the shot, and that is the time to step aside or duck.
-
-**Hard and easy.** Hard is the default. The sidebar has the switch, and it counts from the next trip on. On hard:
-
-- Enemies are a third quicker, rest less between attacks, hit a little harder, and bring friends. They run to where you are going, not to where you are.
-- Some carry a blue shield. Nothing hurts them until it breaks, and then they are stunned for a moment. The sword breaks shields twice as fast as anything else. A shield comes back after six quiet seconds.
-- Bosses charge. A red lane shows where, and the last blink is your cue to step aside. At half health a boss gets its shield back, once.
-- Enemies drop half again as much gold, and fewer hearts.
-
-The numbers are in `Difficulty.swift`.
-
-If you faint, you lose half of the gold from that trip. Your agents keep working while you play, and a line on top tells you when one needs you. The game pauses by itself when you click elsewhere.
+Four small screens follow each other, each with a few waves of enemies and a boss. The sidebar has a class to pick, and every power is there from the start. Gold makes them stronger.
 
 Command-B opens the shop. Gold buys better gear. A little gold a day, or an ad, buys credits, and credits buy passes for bigger models.
 
@@ -145,7 +134,7 @@ This makes `dist/Blobhaus.app` and opens it. Press Command-D to watch a pretend 
 
 ## Play in a browser or on a phone
 
-The turn-based game also runs as a web page. It is the same Swift code, compiled to WebAssembly, so a change to the game changes both. The agent room, tasks, chat, and gunfights stay in the Mac app.
+The story also runs as a web page. It is the same Swift code, compiled to WebAssembly, so a change to the game changes both. The agent room, tasks, chat, and quick gunfights stay in the Mac app.
 
 ```sh
 Web/build.sh
@@ -154,11 +143,11 @@ node Web/test.js 1
 
 The first command makes `dist/web`, a folder for any web server, and `dist/Blobhaus.html`, the same page as one file. The second lets the computer play it from the first scene to the last, and fails if it doesn't get there.
 
-- **Phone.** Hold it sideways. The left thumb steers, the round button on the right does what it says, and everything on the picture can be tapped. When the screen is locked upright, the page turns itself.
+- **Phone.** Hold it sideways. The left thumb steers, the right one shoots, dashes, and uses powers, and the revolver aims by itself. In menus, everything on the picture can be tapped. When the screen is locked upright, the page turns itself.
 - **Computer.** The same keys as in the Mac app.
 - **Saves** stay in the browser. Where the page is a Claude artifact, they also go to your own private storage there, so your phone and your computer share one story. They are separate from the Mac app's.
 
-`Sources/BlobhausWeb` hands pictures to the page as rows of numbers, and `Web/painter.js` draws them. `Buttons.swift` says what each screen offers on a touch screen.
+`Sources/BlobhausWeb` hands pictures to the page as rows of numbers, and `Web/painter.js` draws them with WebGL. `Buttons.swift` says what each screen offers on a touch screen.
 
 ## Add your subscriptions
 
@@ -216,18 +205,18 @@ agent's hook -> ~/.blobhaus/mailbox -> HookReport -> AgentEvent -> World -> Pict
 keys and mouse -> Controls -> Quest or Adventure -> PictureFrame -> window
 ```
 
-A `PictureFrame` is a still backdrop, drawn once and kept, and a `Picture` of everything that moves on top of it. A `Picture` is a list of shaded shapes, lines, soft light, and a few letters. Draw things that stand up with a `Figure`: it gives every part a dark edge and light from the top left.
+A `PictureFrame` is a `Sheet`, which is 240 by 80 characters with a color each, and a few bigger letters on top. `Depth` makes the sheet. Things are built from balls, blocks, and cones (`Solid`) and put into a `Diorama` with lamps and water. An `Exposure` looks at it through an `Eye`, and works out what is in front, how the light falls, and what the water reflects. The `Typesetter` then picks the character for each spot whose ink sits most like the light there. A `Pen` writes names, bars, and menus on top.
 
-- `Sources/BlobhausCore` is the office: who is at work (`Crew`), where things stand (`Room`), how blobs and roaches move (`World`), and how it all looks (`Art`). `Game` is the world outside with the gunfights: its `Rules`, its `Play`, and its `Art`. `Adventure` is the turn-based game, in the same three parts. It borrows the enemies, the places, and the brushes from `Game`. It has no Mac code, so it also runs and gets tested on Linux.
+- `Sources/BlobhausCore` is the office: who is at work (`Crew`), where things stand (`Room`), how blobs and roaches move (`World`), and how it all looks (`Art`). `Depth` is the 3D part. `Game` is the world outside with the gunfights: its `Rules`, its `Play`, and its `Art`. `Adventure` is the map, the camps, and the classes, in the same three parts, and `Story` is what is told on the way. The fights in it are the ones from `Game`. It has no Mac code, so it also runs and gets tested on Linux.
 - `Sources/BlobhausMemory` is the shared memory. `MemoryStore` is the only type that knows how it is stored. `Sources/blobhaus-memory` is the small program that agents run to reach it.
 - `Sources/BlobhausConnections` is the only part that knows the agents' tools: their hook formats, settings files, and commands.
 - `Sources/BlobhausTasks` runs tasks: the private copies (`WorkingCopy`), the changes to review (`Patch`), and the way from request to kept change (`TaskDesk`).
 - `Sources/BlobhausChat` is the chat: what the lead is told (`Briefing`) and answers (`LeadReply`), who does which piece (`Shift`), and the way from message to result (`ChatDesk`).
-- `Sources/Blobhaus` is the Mac window.
+- `Sources/Blobhaus` is the Mac window. `PicturePainter` draws the characters on the graphics chip.
 
 Hook reports contain what your agent is working on. They stay in a folder only you can read, and each is deleted as soon as it is read. While the app is closed, agents write no reports, only to the memory.
 
-To change the look, edit the drawings in `Sources/BlobhausCore/Art`. How colorful everything is, from places to health bars, is in `Calm.swift`. Every color of the dark room and the light one is in `Palette.swift`, and those of the world outside are in `Tone.swift`. To change names and blob colors, edit `Persona.swift`. To move furniture, edit `FloorPlan.swift`. The tests check that every seat can still be reached.
+To change the look, edit the drawings in `Sources/BlobhausCore/Art`. The colors of words, bars, and the world outside are in `Tone.swift`. To change names and blob colors, edit `Persona.swift`. To move furniture, edit `FloorPlan.swift`. The tests check that every seat can still be reached.
 
 The tests need the full Xcode app, or Linux with Swift, `libsqlite3-dev`, `libopenblas-dev` and `zsh`.
 
@@ -236,11 +225,11 @@ swift test
 swift run blobhaus-frames 60 15 | python3 Tools/render_frames.py /tmp/frames
 ```
 
-The second command turns the demo into pictures. It needs Python with `skia-python`. Add `day` after the two numbers for the light room, `game` before them for gunfights that play themselves, or `adventure` for the turn-based game. After changing an enemy in `Bestiary.swift`, run `swift run blobhaus-frames enemies > ENEMIES.md`.
+The second command turns the demo into pictures. It needs Python with `pillow` and `numpy`. Add `day` after the two numbers for the light room, `game` before them for gunfights that play themselves, or `story` for the story. The top of `main.swift` lists the rest. After changing an enemy in `Bestiary.swift`, run `swift run blobhaus-frames enemies > ENEMIES.md`.
 
 ## Why it stays light
 
-The game moves in fixed steps of 1/60 second and draws 60 pictures a second, or 30 on a Mac that can't keep up. The room draws 15. Walls, floors, trees and hills are drawn once and reused, and so are soft light and everything that looks the same in each picture, such as desks, rocks and menu boxes (see `Brush.stamp`). While the camera stands still, only the parts of the screen where something moves are drawn again. There can never be more than 14 enemies, 40 shots, 24 pieces of loot, and 90 effects at a time, and a turn-based fight never has more than 3 enemies and 60 effects. Nothing is drawn while the window is hidden, and time lost to a hiccup is dropped, not caught up on.
+The game moves in fixed steps of 1/60 second and draws up to 60 pictures a second. A Mac that needs more than 6 milliseconds for one gets 30, and so do menus, the map, and scenes. The room draws 15. The processor only works out 19,200 characters for each picture, not millions of pixels, and the graphics chip puts them on screen. The sky, the ground, and the walls are worked out once and kept. There can never be more than 14 enemies, 40 shots, 24 pieces of loot, and 90 effects at a time. Nothing is drawn while the window is hidden, and time lost to a hiccup is dropped, not caught up on.
 
 ## Known limits
 

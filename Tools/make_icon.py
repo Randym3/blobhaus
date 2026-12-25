@@ -1,19 +1,17 @@
 """Makes the app icon. Usage: swift run blobhaus-frames icon | python3 Tools/make_icon.py Resources/Blobhaus.icns"""
-import pathlib
 import sys
-import tempfile
 
 from PIL import Image, ImageDraw
 
-from render_frames import draw
+from render_frames import draw, frames
 
 SIZE, MARGIN = 1024, 100
 
-with tempfile.TemporaryDirectory() as folder:
-    path = pathlib.Path(folder) / "icon.png"
-    draw((path, sys.stdin.read(), None))
-    side = SIZE - 2 * MARGIN
-    picture = Image.open(path).resize((side, side), Image.LANCZOS)
+side = SIZE - 2 * MARGIN
+picture = draw(next(frames(sys.stdin.buffer)))
+# The middle of the picture, as a square.
+left = (picture.width - picture.height) // 2
+picture = picture.crop((left, 0, left + picture.height, picture.height)).resize((side, side), Image.LANCZOS)
 
 plate = Image.new("L", (SIZE, SIZE))
 ImageDraw.Draw(plate).rounded_rectangle((MARGIN, MARGIN, SIZE - MARGIN, SIZE - MARGIN), radius=185, fill=255)

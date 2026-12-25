@@ -1,4 +1,4 @@
-:root { color-scheme: dark; --night: #0c0d14; --ink: #f2efe6; --lamp: #ffd23f; --edge: #565d78; }
+:root { color-scheme: dark; --night: #0a0b10; --ink: #f2efe6; --lamp: #ffd23f; --edge: #565d78; }
 * { box-sizing: border-box; }
 html, body {
   margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: var(--night); color: var(--ink);

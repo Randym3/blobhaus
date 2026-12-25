@@ -5,28 +5,26 @@ import SwiftUI
 /// The world outside. Takes the keyboard and the mouse while it is on screen.
 struct QuestView: NSViewRepresentable {
     let office: Office
-    let lighting: Lighting
 
-    func makeNSView(context: Context) -> QuestPictureView { QuestPictureView(office: office, lighting: lighting) }
+    func makeNSView(context: Context) -> QuestPictureView { QuestPictureView(office: office) }
 
-    func updateNSView(_ view: QuestPictureView, context: Context) { view.lighting = lighting }
+    func updateNSView(_ view: QuestPictureView, context: Context) {}
 }
 
-final class QuestPictureView: MovingPictureView {
-    var lighting: Lighting
+final class QuestPictureView: PictureView {
     private let office: Office
     private var controls = Controls()
     private lazy var timer = FrameTimer(framesPerSecond: 60) { [weak self] in self?.showNextFrame() }
 
-    /// A slow Mac draws every other picture. The game itself keeps its speed.
-    private static let longestDrawing = 0.011
+    /// When a picture takes longer than this, only every other one is drawn. The game itself keeps its speed, and the Mac stays cool.
+    private static let longestDrawing = 0.006
     private var drawingTime = 0.0
     private var skipsNext = false
+    private var hadCrosshair = false
 
-    init(office: Office, lighting: Lighting) {
+    init(office: Office) {
         self.office = office
-        self.lighting = lighting
-        super.init(moment: office.arcade.painted(lighting, notice: nil))
+        super.init(moment: office.arcade.painted(notice: nil))
     }
 
     private func showNextFrame() {
@@ -36,14 +34,15 @@ final class QuestPictureView: MovingPictureView {
         office.arcade.advance(controls, isPaused: !hasKeyboard)
         controls.forgetFreshPresses()
 
-        skipsNext = !skipsNext && drawingTime > Self.longestDrawing
+        if isFighting != hadCrosshair {
+            hadCrosshair = isFighting
+            window?.invalidateCursorRects(for: self)
+        }
+        // Menus, the map, and scenes are calm enough for half as many pictures.
+        skipsNext = !skipsNext && (!isFighting || drawingTime > Self.longestDrawing)
         guard isOnScreen, !skipsNext else { return }
-        moment = office.arcade.painted(lighting, notice: hasKeyboard ? office.callForYou : "Paused. Click here to play on.")
-    }
-
-    override func draw(_ dirtyRect: NSRect) {
         let start = CACurrentMediaTime()
-        super.draw(dirtyRect)
+        moment = office.arcade.painted(notice: hasKeyboard ? office.callForYou : "Paused. Click here to play on.")
         // An average, so one hiccup doesn't change anything.
         drawingTime += (CACurrentMediaTime() - start - drawingTime) * 0.05
     }
@@ -82,8 +81,8 @@ final class QuestPictureView: MovingPictureView {
         static let h: UInt16 = 4
         static let keys: [UInt16: Controls.Key] = [
             13: .up, 126: .up, 1: .down, 125: .down, 0: .left, 123: .left, 2: .right, 124: .right,
-            38: .shoot, 15: .reload, 49: .sword, 3: .fireball, 14: .lightning,
-            // Return, Enter, Escape, Delete, I, C, and N, for the turn-based game.
+            38: .shoot, 15: .reload, 49: .strike, 3: .first, 14: .second, 12: .finale, 18: .potion,
+            // Return, Enter, Escape, Delete, I, C, and N, for menus and the map.
             36: .confirm, 76: .confirm, 53: .back, 51: .back, 34: .bag, 8: .swap, 45: .notebook,
         ]
     }
@@ -96,7 +95,7 @@ final class QuestPictureView: MovingPictureView {
         addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseMoved, .activeInKeyWindow, .inVisibleRect], owner: self))
     }
 
-    override func resetCursorRects() { addCursorRect(bounds, cursor: isTurnBased ? .arrow : .crosshair) }
+    override func resetCursorRects() { addCursorRect(bounds, cursor: isFighting ? .crosshair : .arrow) }
 
     override func mouseMoved(with event: NSEvent) { aim(at: event) }
     override func mouseDragged(with event: NSEvent) { aim(at: event) }
@@ -109,10 +108,14 @@ final class QuestPictureView: MovingPictureView {
         if isPlaying { controls.press(clickKey) }
     }
 
-    override func mouseUp(with event: NSEvent) { controls.release(clickKey) }
+    override func mouseUp(with event: NSEvent) {
+        // The fight can begin or end while the button is down.
+        controls.release(.click)
+        controls.release(.shoot)
+    }
 
-    private var isTurnBased: Bool { office.arcade.mode == .turns }
-    private var clickKey: Controls.Key { isTurnBased ? .click : .shoot }
+    private var isFighting: Bool { office.arcade.isFighting }
+    private var clickKey: Controls.Key { isFighting ? .shoot : .click }
 
     private func aim(at event: NSEvent) {
         let spot = convert(event.locationInWindow, from: nil), area = pictureArea

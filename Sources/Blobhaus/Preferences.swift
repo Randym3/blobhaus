@@ -7,6 +7,8 @@ enum Preference {
     static let showsCode = "showsCode"
     static let difficulty = "difficulty"
     static let gameMode = "gameMode"
+    /// For the quick gunfights. In the story, you choose on the way.
+    static let heroClass = "heroClass"
     static let remembers = "remembers"
     static let showsChat = "showsChat"
     static let lead = "chatLead"

@@ -32,10 +32,10 @@ Written by `swift run blobhaus-frames enemies` from `Bestiary.swift`, so change 
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Memory Leak | 36 |  | 8 | 9 | 6 to 10 | Small on Monday. Everywhere by Friday. | Grows for as long as it lives, so deal with it first. |
 | Race Condition | 30 |  | 13 | 16 | 7 to 11 | Works every time, unless you are watching the demo. | Stops, then dashes in a straight line. Step aside. |
-| Mystery Package | 18 |  | 20 | 14 | 5 to 9 | Eleven lines of code with four hundred dependencies. | Blows up when it reaches you. Kill it from a distance. |
+| Mystery Package | 18 |  | 13 | 14 | 5 to 9 | Eleven lines of code with four hundred dependencies. | Blows up when it reaches you. Kill it from a distance. |
 | Infinite Loop | 34 | 36 | 9 | 25 | 7 to 11 | Has been about to finish since Tuesday. | Circles you and closes in. Swing as it passes. |
-| Ransomer (hacker) | 80 | 50 | 11 | 21 | 14 to 20 | Your files are fine. Your files are very expensive. | Takes gold if it touches you. Keep something solid between you. |
-| **Dependency Hell** (boss) | 560 | 110 | 18 | 7 | 130 to 160 | Three heads, and each needs a different version. | Unpacks Mystery Packages and spits venom. Keep moving. |
+| Ransomer (hacker) | 80 | 50 | 8 | 21 | 14 to 20 | Your files are fine. Your files are very expensive. | Takes gold if it touches you. Keep something solid between you. |
+| **Dependency Hell** (boss) | 560 | 110 | 16 | 7 | 130 to 160 | Three heads, and each needs a different version. | Unpacks Mystery Packages and spits venom. Keep moving. |
 
 ## Production Cave
 
@@ -45,5 +45,5 @@ Written by `swift run blobhaus-frames enemies` from `Bestiary.swift`, so change 
 | Spam Bot | 32 | 40 | 8 | 13 | 8 to 12 | Ten thousand sign-ups, all named Kevin. | Shoots quickly from far away. Close in with a dash. |
 | Phishing Email | 40 |  | 14 | 23 | 12 to 20 | Your package is waiting. Kindly click. | Looks like a pile of gold until you come close. |
 | Heisenbug | 38 |  | 16 | 24 | 10 to 15 | Goes away as soon as you attach the debugger. | Stands still while you look at it and creeps up when you don't. |
-| Zero Day (hacker) | 92 | 60 | 12 | 28 | 18 to 26 | You learn about it at the same time as everyone else. | Three fast shots. Dash across the gap, then finish it up close. |
+| Zero Day (hacker) | 92 | 60 | 8 | 28 | 18 to 26 | You learn about it at the same time as everyone else. | Three fast shots. Dash across the gap, then finish it up close. |
 | **The Deadline** (boss) | 760 | 140 | 22 | 9 | 220 to 260 | It was always Friday. | Gets faster the closer you are to winning. Save your focus for the end. |

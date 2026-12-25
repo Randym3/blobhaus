@@ -3,7 +3,7 @@
 "use strict"
 
 const FONT = 'Menlo, Consolas, "DejaVu Sans Mono", "Roboto Mono", monospace'
-const FIRST = 32, ACROSS = 16, DOWN = 6 // the characters on the sheet, from the space to the tilde
+const SPACE = 32, SHEET_COLUMNS = 16, SHEET_ROWS = 6 // the characters on the sheet, from the space to the tilde
 const NUMBERS_PER_LETTER = 6
 const PAPER = [10 / 255, 11 / 255, 16 / 255]
 
@@ -17,8 +17,8 @@ flat out float strength;
 void main() {
   vec2 corner = vec2(gl_VertexID & 1, gl_VertexID >> 1);
   vec2 place = (vec2(gl_InstanceID % grid.x, gl_InstanceID / grid.x) + corner) / vec2(grid);
-  int code = int(cell >> 24) - ${FIRST};
-  spot = (vec2(code % ${ACROSS}, code / ${ACROSS}) + corner) / vec2(${ACROSS}, ${DOWN});
+  int code = int(cell >> 24) - ${SPACE};
+  spot = (vec2(code % ${SHEET_COLUMNS}, code / ${SHEET_COLUMNS}) + corner) / vec2(${SHEET_COLUMNS}, ${SHEET_ROWS});
   ink = vec3((cell >> 16) & 255u, (cell >> 8) & 255u, cell & 255u) / 255.0;
   strength = 1.0;
   gl_Position = code <= 0 ? vec4(2, 2, 0, 1) : vec4(place.x * 2.0 - 1.0, 1.0 - place.y * 2.0, 0, 1);
@@ -36,8 +36,8 @@ flat out float strength;
 void main() {
   vec2 corner = vec2(gl_VertexID & 1, gl_VertexID >> 1);
   vec2 place = (look.xy + (corner - 0.5) * shape * look.z) / vec2(150, 46);
-  int number = int(code) - ${FIRST};
-  spot = (vec2(number % ${ACROSS}, number / ${ACROSS}) + corner) / vec2(${ACROSS}, ${DOWN});
+  int number = int(code) - ${SPACE};
+  spot = (vec2(number % ${SHEET_COLUMNS}, number / ${SHEET_COLUMNS}) + corner) / vec2(${SHEET_COLUMNS}, ${SHEET_ROWS});
   ink = vec3((color >> 16) & 255u, (color >> 8) & 255u, color & 255u) / 255.0;
   strength = look.w;
   gl_Position = vec4(place.x * 2.0 - 1.0, 1.0 - place.y * 2.0, 0, 1);
@@ -112,8 +112,8 @@ class Painter {
   /** All characters, drawn once at the size they are needed in, so they stay sharp. */
   makeSheet(width, height, letterWidth) {
     const { gl } = this, canvas = document.createElement("canvas"), context = canvas.getContext("2d", { willReadFrequently: true })
-    canvas.width = width * ACROSS
-    canvas.height = height * DOWN
+    canvas.width = width * SHEET_COLUMNS
+    canvas.height = height * SHEET_ROWS
     context.font = `700 100px ${FONT}`
     const size = letterWidth / context.measureText("M").width * 100, halfCapital = (context.measureText("H").actualBoundingBoxAscent || 73) / 200
     context.font = `700 ${size}px ${FONT}`
@@ -122,9 +122,9 @@ class Painter {
     for (let i = 1; i < 95; i++) {
       context.save()
       context.beginPath()
-      context.rect((i % ACROSS) * width, Math.floor(i / ACROSS) * height, width, height)
+      context.rect((i % SHEET_COLUMNS) * width, Math.floor(i / SHEET_COLUMNS) * height, width, height)
       context.clip()
-      context.fillText(String.fromCharCode(FIRST + i), (i % ACROSS + 0.5) * width, (Math.floor(i / ACROSS) + 0.5) * height + halfCapital * size)
+      context.fillText(String.fromCharCode(SPACE + i), (i % SHEET_COLUMNS + 0.5) * width, (Math.floor(i / SHEET_COLUMNS) + 0.5) * height + halfCapital * size)
       context.restore()
     }
     const dots = context.getImageData(0, 0, canvas.width, canvas.height).data, ink = new Uint8Array(canvas.width * canvas.height)

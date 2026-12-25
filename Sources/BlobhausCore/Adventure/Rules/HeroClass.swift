@@ -12,7 +12,7 @@ public enum HeroClass: String, CaseIterable, Codable, Identifiable, Sendable {
         }
     }
 
-    var summary: String {
+    public var summary: String {
         switch self {
         case .knight: return "Takes the most hits, and sends shots back with a shield."
         case .mage: return "Fire, ice, and lightning. Strong from far away, fragile up close."

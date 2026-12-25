@@ -12,7 +12,7 @@ struct RoomView: NSViewRepresentable {
     func updateNSView(_ view: RoomPictureView, context: Context) { view.options = options }
 }
 
-final class RoomPictureView: MovingPictureView {
+final class RoomPictureView: PictureView {
     var options: RoomOptions
     private let office: Office
     private lazy var timer = FrameTimer(framesPerSecond: 15) { [weak self] in self?.showNextFrame() }

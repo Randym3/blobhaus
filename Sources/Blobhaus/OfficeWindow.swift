@@ -17,7 +17,7 @@ struct OfficeWindow: View {
             Sidebar(office: office, arcade: arcade, board: board).navigationSplitViewColumnWidth(min: 230, ideal: 280, max: 420)
         } detail: {
             if arcade.isOutside {
-                QuestView(office: office, lighting: roomOptions.lighting).frame(minWidth: 560, minHeight: 420)
+                QuestView(office: office).frame(minWidth: 560, minHeight: 420)
             } else {
                 HSplitView {
                     RoomView(office: office, options: roomOptions).frame(minWidth: 480, minHeight: 420)

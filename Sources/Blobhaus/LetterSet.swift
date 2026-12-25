@@ -1,26 +1,29 @@
-import AppKit
 import BlobhausCore
+import CoreGraphics
+import CoreText
 
 /// The keyboard's characters in one font and size, ready to draw.
 struct LetterSet {
-    let size: CGFloat
     let font: CTFont
+    /// Of every letter, in points.
+    let width: CGFloat
     /// Half the height of a capital letter, to put a letter's middle somewhere.
     let halfCapital: CGFloat
     /// One for each ASCII code.
     private var glyphs = [CGGlyph](repeating: 0, count: 128)
 
+    /// The width of a letter in this font, for a size of 1.
+    private static let widthPerPoint: CGFloat = {
+        let font = CTFontCreateWithName(fontName, 100, nil)
+        var code = UniChar(UInt8(ascii: "M")), glyph = CGGlyph()
+        CTFontGetGlyphsForCharacters(font, &code, &glyph, 1)
+        return CGFloat(CTFontGetAdvancesForGlyphs(font, .horizontal, &glyph, nil, 1)) / 100
+    }()
     private static let fontName = "Menlo-Bold" as CFString
 
-    static let widthPerPoint: CGFloat = {
-        let sample = LetterSet(size: 100)
-        var glyph = sample.glyph(for: UInt8(ascii: "M")) ?? 0
-        return CGFloat(CTFontGetAdvancesForGlyphs(sample.font, .horizontal, &glyph, nil, 1)) / 100
-    }()
-
-    init(size: CGFloat) {
-        self.size = size
-        font = CTFontCreateWithName(Self.fontName, size, nil)
+    init(width: CGFloat) {
+        self.width = width
+        font = CTFontCreateWithName(Self.fontName, width / Self.widthPerPoint, nil)
         halfCapital = CTFontGetCapHeight(font) / 2
         let codes = (0..<128).map { UniChar($0) }
         CTFontGetGlyphsForCharacters(font, codes, &glyphs, codes.count)
