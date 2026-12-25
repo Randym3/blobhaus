@@ -70,6 +70,8 @@ struct Diorama: Sendable {
         lamps.append(Lamp(place: spot, color: color.glow, reach: Float(reach), strength: Float(strength)))
     }
 
+    /// Never inlined, because the optimizer of Swift 6.4 on the Mac crashes when it is.
+    @inline(never)
     mutating func write(_ text: String, at spot: Vector, _ color: Ink, brightness: Double = 1, isOnTop: Bool = false) {
         writings.append(Writing(place: spot, letters: Array(text.utf8), color: color.glow * Float(brightness), isOnTop: isOnTop))
     }
