@@ -59,6 +59,8 @@ struct Ground: Sendable {
     var heat: Float = 0
     /// Past this it isn't ground any more. For rooms.
     var backEdge: Float = -.infinity
+    /// Rooms end on both sides, too.
+    var sides: ClosedRange<Float> = -.infinity ... .infinity
     /// Set for ground that is looked at again and again.
     private(set) var map: GroundMap?
     /// Everything is water, except for what is solid.
@@ -89,6 +91,7 @@ struct Ground: Sendable {
             let speck = Noise.smooth(x * 1.3, z * 0.9)
             return base * (0.03 + patches * patches * 0.5 + grain * grain * 0.3 + speck * speck * speck * 0.6)
         case .planks:
+            guard sides.contains(x) else { return .zero }
             let board = (z / 5.6).rounded(.down), shift = Noise.smooth(board * 7.7, 3) * 40, piece = ((x + shift) / 26).rounded(.down)
             let seam = min(z / 5.6 - board, ((x + shift) / 26 - piece) * 4.6)
             return base * (0.72 + Noise.smooth(board * 3.3, piece * 5.1) * 0.45 + Noise.smooth(x * 0.12 + board * 9, z * 1.1) * 0.12) * (seam < 0.07 ? 0.35 : 1)

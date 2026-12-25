@@ -2,8 +2,8 @@ import Foundation
 
 /// Where the player looks from. It glides after the hero and shakes when something heavy happens.
 struct Camera: Sendable {
-    private static let height: Float = 27, behind = 94.0
-    private static let down = 0.205, spread = 0.78
+    private static let height: Float = 32, behind = 94.0
+    private static let down = 0.235, spread = 0.78
 
     /// What it follows, in the place.
     private(set) var middle: Position

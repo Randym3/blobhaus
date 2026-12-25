@@ -63,6 +63,10 @@ struct Pen {
         write(text, x: x, y: y, size: size, color, opacity: opacity)
     }
 
+    mutating func writeClearly(_ text: String, left: Double, y: Double, size: Double = 1, _ color: Ink, opacity: Double = 1) {
+        writeClearly(text, x: left + Double(text.utf8.count) * size / 2, y: y, size: size, color, opacity: opacity)
+    }
+
     /// Everything in there gets darker. 0 is black.
     mutating func shade(left: Double, top: Double, right: Double, bottom: Double, to share: Double = 0.12) {
         sheet.dim(left: left, top: top, right: right, bottom: bottom, to: share)
@@ -72,6 +76,8 @@ struct Pen {
     mutating func erase(left: Double, top: Double, right: Double, bottom: Double) {
         letters.removeAll { $0.x > left && $0.x < right && $0.y > top && $0.y < bottom }
     }
+
+    mutating func eraseAll() { letters = [] }
 
     /// A frame of plus signs and dashes around a dark part of the page.
     mutating func box(left: Double, top: Double, right: Double, bottom: Double, _ color: Ink? = nil, share: Double = 0.1) {

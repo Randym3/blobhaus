@@ -6,12 +6,12 @@ enum ThingModels {
         var model = Model()
         switch cover.kind {
         case .boulder:
-            let rock = Material(Ink(0x9396A0), 0.6, edge: Ink(0x50555F)).rough, turn = Double(cover.id) * 1.3
+            let rock = Material(Ink(0x8A8E9A), 0.42, edge: Ink(0x3C414C)).rough, turn = Double(cover.id) * 1.3
             model.ball(0, 3.4, 0, 7.2, 5.6, 6, rock)
             model.ball(cos(turn) * 4, 2, 2, 4.4, 3.4, 4, rock)
             model.ball(-cos(turn) * 3.6, 2.8, 1.4, 4.6, 4.2, 4.2, rock)
         case .crate:
-            let wood = Material(Ink(0xA89880), 0.6).rough, beam = Material(Ink(0xC4B294), 0.7), turn = 0.25 + Double(cover.id) * 0.4
+            let wood = Material(Ink(0xA89880), 0.4).rough, beam = Material(Ink(0xC4B294), 0.5), turn = 0.25 + Double(cover.id) * 0.4
             model.block(0, 4.6, 0, 5.2, 4.5, 4.8, turn: turn, wood)
             // Planks around the edges, so it reads as a crate.
             for up in [0.7, 8.6] { model.block(0, up, 0, 5.6, 0.7, 5.2, turn: turn, beam) }
@@ -41,9 +41,9 @@ enum ThingModels {
         switch kind {
         case .gold(let amount):
             let gold = Material(Ink(0xFFC83A), 0.9, shining: 0.25, polish: 1)
-            func coin(_ x: Double, _ up: Double, _ turn: Double) { model.ball(x, up, 0, max(0.4, abs(cos(turn)) * 1.9), 1.9, 0.5, gold) }
-            coin(0, 2.4, clock * 4)
-            if amount > 6 { coin(2.4, 3.6, clock * 4 + 1) }
+            func coin(_ x: Double, _ up: Double, _ turn: Double) { model.ball(x, up, 0, max(0.4, abs(cos(turn)) * 1.4), 1.4, 0.4, gold) }
+            coin(0, 1.8, clock * 4)
+            if amount > 6 { coin(1.8, 3, clock * 4 + 1) }
         case .heart:
             let red = Material(Ink(0xFF5C7A), 0.9, shining: 0.35, polish: 0.6)
             for side in [-1.0, 1] { model.ball(side * 1.05, 4, 0, 1.45, 1.4, 1, lean: side * 0.4, red) }

@@ -40,17 +40,17 @@ enum Power: CaseIterable, Sendable {
     var summary: String {
         switch self {
         case .sweep: return "A wide swing. Breaks shields twice as fast."
-        case .guardUp: return "Raise your shield. Shots bounce back to whoever sent them."
-        case .slam: return "Jump to the crosshair and stun everyone where you land."
-        case .warCry: return "Get health back and hit half again as hard for 7 seconds."
-        case .frostRing: return "Ice bursts out around you. It pushes and slows."
+        case .guardUp: return "Raise your shield. Shots bounce back."
+        case .slam: return "Jump to the crosshair and stun whoever is there."
+        case .warCry: return "Heal, and hit half again as hard for 7 seconds."
+        case .frostRing: return "Ice bursts out around you. Pushes and slows."
         case .fireball: return "Explodes on whatever it touches."
         case .chainLightning: return "Jumps from one enemy to the next."
-        case .meteor: return "Falls on the crosshair, and nothing there stays standing."
+        case .meteor: return "Falls on the crosshair and flattens everyone."
         case .daggers: return "Two quick cuts. Twice as deep from behind."
         case .knives: return "A fan of five. They fly over cover."
-        case .vanish: return "Nobody sees you for 3 seconds, and the next hit counts double."
-        case .deadeye: return "Time slows down. Then you shoot everyone, once each."
+        case .vanish: return "Unseen for 3 seconds. The next hit counts double."
+        case .deadeye: return "Time slows down. Then you shoot everyone once."
         }
     }
 

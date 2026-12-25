@@ -4,6 +4,14 @@ import Foundation
 struct Typesetter {
     let exposure: Exposure
     let diorama: Diorama
+    /// Ground that shouldn't look woven.
+    private let isSoil: Bool
+
+    init(exposure: Exposure, diorama: Diorama) {
+        self.exposure = exposure
+        self.diorama = diorama
+        isSoil = diorama.ground?.kind == .soil
+    }
 
     func set() -> Sheet {
         let columns = exposure.columns, rows = exposure.rows
@@ -37,7 +45,7 @@ struct Typesetter {
         if most - least < 0.09 + 0.22 * most {
             let share = min(1, sum / 6)
             let level = min(ramp.count - 1, Int(share.squareRoot() * Float(ramp.count) * 0.98))
-            code = exposure.isGround(first) ? LetterShapes.soil[((row &* 7919) ^ (column &* 104_729) &+ row &* column &* 31) >> 4 % 3][level] : ramp[level]
+            code = isSoil && exposure.isGround(first) ? LetterShapes.soil[((row &* 7919) ^ (column &* 104_729) &+ row &* column &* 31) >> 4 % 3][level] : ramp[level]
         } else {
             // The brightest part counts as full, and dark parts drop out, so edges stay sharp.
             let full = min(1, most.squareRoot() * 1.15) * 3 / (most * most)

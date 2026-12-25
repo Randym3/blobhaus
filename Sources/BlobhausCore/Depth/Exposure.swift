@@ -106,7 +106,8 @@ final class Exposure {
             for column in left...right {
                 ray += stepAcross
                 index += 1
-                if isFaint, (row &+ column) & 1 == 0 { continue }
+                // Every other character, so what is left still has clean shapes.
+                if isFaint, (row / Self.down &+ column / Self.across) & 1 == 0 { continue }
                 var hit: SIMD4<Float>
                 switch shape {
                 case .ball:

@@ -68,7 +68,7 @@ extension Quest {
         return events
     }
 
-    mutating func takeCues() -> [Cue] {
+    public mutating func takeCues() -> [Cue] {
         defer { cues = [] }
         return cues
     }

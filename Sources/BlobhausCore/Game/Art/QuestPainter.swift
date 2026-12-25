@@ -3,12 +3,18 @@ import Foundation
 extension Quest {
     /// `notice` is a line from home, such as "Mochi needs you".
     public func painted(notice: String? = nil) -> PictureFrame {
+        var pen = pen()
+        if let notice { PanelArt(clock: clock).notice(notice, y: 7.4, pen.tone.fire, with: &pen) }
+        return pen.frame
+    }
+
+    /// `trip` is there when the fight is part of the story.
+    func pen(trip: QuestDisplay.Trip? = nil) -> Pen {
         var pen = Pen(on: diorama().printed())
         paintNumbers(with: &pen)
         if !hero.hasFainted { paintCrosshair(with: &pen) }
-        QuestDisplay(quest: self).paint(with: &pen)
-        if let notice { PanelArt(clock: clock).notice(notice, y: 7.4, pen.tone.fire, with: &pen) }
-        return pen.frame
+        QuestDisplay(quest: self, trip: trip).paint(with: &pen)
+        return pen
     }
 
     /// The world as it is right now.
@@ -21,7 +27,10 @@ extension Quest {
             world.dusk *= 0.6
         }
         for cover in covers {
-            world.add(ThingModels.cover(cover, clock: clock), at: cover.position.raised())
+            let model = ThingModels.cover(cover, clock: clock), ahead = (cover.position.y - hero.position.y) * 2
+            // Whatever stands between you and the hero lets you look through.
+            let isInTheWay = ahead > 0 && ahead < 26 && abs(cover.position.x - hero.position.x) < cover.radius + 4
+            world.add(isInTheWay ? model.faint : model, at: cover.position.raised(), size: 0.86)
             world.shade(at: cover.position.raised(), halfWidth: cover.radius + 1)
         }
         addTreasures(to: &world)

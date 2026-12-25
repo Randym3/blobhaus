@@ -72,13 +72,13 @@ final class PlaceArt: Sendable {
     private static func look(of place: Place) -> Sky.Look {
         switch place {
         case .backlogFields:
-            return Sky.Look(top: Glow(0.004, 0.006, 0.012), low: Glow(0.063, 0.084, 0.126), rock: Glow(0.42, 0.47, 0.58), snow: Glow(0.86, 0.92, 1), hills: Glow(0.1, 0.15, 0.17), peak: (0.17, 0.165), seed: 1)
+            return Sky.Look(top: Glow(0.004, 0.006, 0.012), low: Glow(0.063, 0.084, 0.126), rock: Glow(0.42, 0.47, 0.58), snow: Glow(0.86, 0.92, 1), hills: Glow(0.1, 0.15, 0.17), peak: (0.17, 0.155), seed: 1)
         case .legacyWoods:
-            return Sky.Look(top: Glow(0.004, 0.006, 0.012), low: Glow(0.05, 0.097, 0.097), rock: Glow(0.36, 0.47, 0.47), snow: Glow(0.8, 0.94, 0.92), hills: Glow(0.06, 0.14, 0.12), peak: (0.05, 0.18), seed: 5)
+            return Sky.Look(top: Glow(0.004, 0.006, 0.012), low: Glow(0.05, 0.097, 0.097), rock: Glow(0.36, 0.47, 0.47), snow: Glow(0.8, 0.94, 0.92), hills: Glow(0.06, 0.14, 0.12), peak: (0.05, 0.16), seed: 5)
         case .dependencySwamp:
-            return Sky.Look(top: Glow(0.004, 0.006, 0.012), low: Glow(0.101, 0.071, 0.126), rock: Glow(0.47, 0.41, 0.55), snow: Glow(0.93, 0.87, 1), hills: Glow(0.13, 0.1, 0.18), peak: (-0.08, 0.195), seed: 9)
+            return Sky.Look(top: Glow(0.004, 0.006, 0.012), low: Glow(0.101, 0.071, 0.126), rock: Glow(0.47, 0.41, 0.55), snow: Glow(0.93, 0.87, 1), hills: Glow(0.13, 0.1, 0.18), peak: (-0.08, 0.165), seed: 9)
         case .productionCave:
-            return Sky.Look(top: Glow(0.004, 0.006, 0.012), low: Glow(0.071, 0.084, 0.126), rock: Glow(0.44, 0.38, 0.38), snow: Glow(0.9, 0.93, 1), hills: Glow(0.1, 0.11, 0.14), peak: (0.02, 0.21), seed: 12, isCave: true)
+            return Sky.Look(top: Glow(0.004, 0.006, 0.012), low: Glow(0.071, 0.084, 0.126), rock: Glow(0.44, 0.38, 0.38), snow: Glow(0.9, 0.93, 1), hills: Glow(0.1, 0.11, 0.14), peak: (0.02, 0.17), seed: 12, isCave: true)
         }
     }
 
