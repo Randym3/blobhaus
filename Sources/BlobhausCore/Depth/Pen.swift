@@ -74,7 +74,7 @@ struct Pen {
 
     /// Letters that are covered by something later.
     mutating func erase(left: Double, top: Double, right: Double, bottom: Double) {
-        letters.removeAll { $0.x > left && $0.x < right && $0.y > top && $0.y < bottom }
+        letters.removeAll { $0.x >= left && $0.x < right && $0.y >= top && $0.y < bottom }
     }
 
     mutating func eraseAll() { letters = [] }
