@@ -20,11 +20,14 @@ final class Sky: @unchecked Sendable {
     let look: Look
     /// Red, green, blue, and how much of the warm light from the peak falls there.
     private let pixels: UnsafeBufferPointer<SIMD4<Float>>
+    /// How far away the land is, always more than anything you can walk to. Lines are drawn where this jumps.
+    private let distances: UnsafeBufferPointer<Float>
     let stars: [(across: Float, up: Float, code: UInt8, phase: Float)]
 
     init(_ look: Look) {
         self.look = look
         var pixels = [SIMD4<Float>](repeating: .zero, count: Self.columns * Self.rows)
+        var distances = [Float](repeating: Self.open, count: pixels.count)
         for row in 0..<Self.rows {
             let up = Float(row) / Float(Self.rows) * Self.highest, share = min(1, up / 0.45)
             let color = look.low * (1 - share) * (1 - share) + look.top * (1 - (1 - share) * (1 - share))
@@ -38,13 +41,16 @@ final class Sky: @unchecked Sendable {
         var skyline = [Float](repeating: 0, count: Self.columns)
         for column in 0..<Self.columns {
             let across = (Float(column) / Float(Self.columns) * 2 - 1) * Self.widest
-            skyline[column] = Self.paintLand(across: across, column: column, look, on: &pixels)
+            skyline[column] = Self.paintLand(across: across, column: column, look, on: &pixels, &distances)
         }
-        if look.isCave { Self.paintCaveWall(on: &pixels, look) }
+        if look.isCave { Self.paintCaveWall(on: &pixels, &distances, look) }
         // Skies live as long as the app, and this is read thousands of times for every picture.
         let kept = UnsafeMutableBufferPointer<SIMD4<Float>>.allocate(capacity: pixels.count)
         _ = kept.initialize(from: pixels)
         self.pixels = UnsafeBufferPointer(kept)
+        let keptDistances = UnsafeMutableBufferPointer<Float>.allocate(capacity: distances.count)
+        _ = keptDistances.initialize(from: distances)
+        self.distances = UnsafeBufferPointer(keptDistances)
 
         var dice = Dice(seed: 41), stars: [(Float, Float, UInt8, Float)] = []
         for _ in 0..<(look.isCave ? 0 : 260) {
@@ -56,35 +62,41 @@ final class Sky: @unchecked Sendable {
         self.stars = stars
     }
 
-    deinit { pixels.deallocate() }
+    deinit {
+        pixels.deallocate()
+        distances.deallocate()
+    }
 
     // MARK: Looking at it
 
     /// The light that comes from one direction. `beacon` is how bright the light on the mountain burns, from 0 to 1.
     @inline(__always)
-    func light(across: Float, up: Float, beacon: Float) -> Glow {
+    func look(across: Float, up: Float, beacon: Float) -> (light: Glow, distance: Float, isBright: Bool) {
         let column = min(Self.columns - 1, max(0, Int((across / Self.widest + 1) / 2 * Float(Self.columns))))
         let row = min(Self.rows - 1, max(0, Int(up / Self.highest * Float(Self.rows))))
-        let pixel = pixels[row * Self.columns + column]
+        let pixel = pixels[row * Self.columns + column], distance = distances[row * Self.columns + column]
         var light = Glow(pixel.x, pixel.y, pixel.z)
-        guard beacon > 0 else { return light }
+        guard beacon > 0 else { return (light, distance, false) }
         light += Sky.warm * (pixel.w * beacon)
         let x = across - look.peak.across, y = up - look.peak.up - 0.012, away = x * x + y * y
-        guard away < 0.06 else { return light }
-        // A small heart, a wide halo, and rays to the sides.
-        let halo = 1 / (1 + away * 260)
-        light += Sky.warm * (beacon * (0.000_3 / (away + 0.000_1) + 0.13 * halo * halo))
-        if abs(y) < 0.004 { light += Sky.warm * (beacon * 0.5 * max(0, 1 - abs(x) * 6.5)) }
-        if abs(x) < 0.004 { light += Sky.warm * (beacon * 0.4 * max(0, 1 - abs(y) * 10)) }
-        return light
+        guard away < 0.06, distance > 1000 else { return (light, distance, false) }
+        // A small heart, and rays to the sides and up and down.
+        var glow = 0.000_3 / (away + 0.000_1)
+        if abs(y) < 0.003 { glow += 0.7 * max(0, 1 - abs(x) * 9) }
+        if abs(x) < 0.003 { glow += 0.6 * max(0, 1 - abs(y) * 14) }
+        light += Sky.warm * (beacon * glow)
+        return (light, distance, beacon * glow > 0.3)
     }
+
+    /// Where there is no land, only sky.
+    private static let open: Float = 1_000_000
 
     static let warm = Glow(1, 0.78, 0.42)
 
     // MARK: Mountains
 
     /// Walks away from the eye and paints whatever rises above everything before it. Returns the skyline.
-    private static func paintLand(across: Float, column: Int, _ look: Look, on pixels: inout [SIMD4<Float>]) -> Float {
+    private static func paintLand(across: Float, column: Int, _ look: Look, on pixels: inout [SIMD4<Float>], _ distances: inout [Float]) -> Float {
         var highest: Float = 0
         var distance: Float = 2
         while distance < 22 {
@@ -112,6 +124,8 @@ final class Sky: @unchecked Sendable {
                         // Mist lies at the foot of the hills.
                         let mist: Float = isPeak ? 1 : 0.35 + 0.65 * Float(row) / Float(max(1, last))
                         pixels[row * columns + column] = SIMD4(color * mist, warmth)
+                        // The hills, the mountain, and the range behind it. One line for each is enough.
+                        distances[row * columns + column] = distance < 9 ? 6000 : (distance < 13.5 ? 11_000 : 18_000)
                     }
                 }
                 highest = up
@@ -136,7 +150,7 @@ final class Sky: @unchecked Sendable {
     }
 
     /// Dark rock everywhere, with a wide mouth that you see the mountain through.
-    private static func paintCaveWall(on pixels: inout [SIMD4<Float>], _ look: Look) {
+    private static func paintCaveWall(on pixels: inout [SIMD4<Float>], _ distances: inout [Float], _ look: Look) {
         for row in 0..<rows {
             let up = Float(row) / Float(rows) * highest
             for column in 0..<columns {
@@ -149,6 +163,7 @@ final class Sky: @unchecked Sendable {
                 // The edge of the mouth catches the light from outside.
                 let lit = max(0, 1 - (edge - 0.92) * 5) * 0.6 + 0.16 + max(0, next - bump) * 2.4
                 pixels[row * columns + column] = SIMD4(look.rock * lit * (0.5 + bump * 0.7), max(0, 0.25 - (edge - 0.92)))
+                distances[row * columns + column] = 1000
             }
         }
     }

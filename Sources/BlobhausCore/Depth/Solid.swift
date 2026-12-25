@@ -17,8 +17,8 @@ struct Material: Sendable {
     var isFaint = false
     /// Bark, rock, and leaves.
     var isRough = false
-    /// Written across it, over and over.
-    var word: Word?
+    /// Eyes, fire, and lamps are drawn in full. Everything else is only an outline.
+    var isBright: Bool { isBubble || color.max() * shining > 0.5 }
 
     init(_ color: Ink, _ brightness: Float = 0.75, edge: Ink? = nil, shining: Float = 0, polish: Float = 0) {
         self.color = color.glow
@@ -36,12 +36,6 @@ struct Material: Sendable {
         return material
     }
 
-    func with(word: Word?) -> Material {
-        var material = self
-        material.word = word
-        return material
-    }
-
     var rough: Material {
         var material = self
         material.isRough = true
@@ -52,23 +46,6 @@ struct Material: Sendable {
         var material = self
         material.isFaint = true
         return material
-    }
-}
-
-/// The words that bodies are made of.
-enum Word: Int, CaseIterable, Sendable {
-    case mochi, sudo, root, encrypted, zero
-
-    static let letters: [[UInt8]] = allCases.map { Array($0.text.utf8) }
-
-    private var text: String {
-        switch self {
-        case .mochi: return "mochi"
-        case .sudo: return "sudo"
-        case .root: return "rm-rf"
-        case .encrypted: return "0x3F9A"
-        case .zero: return "0day"
-        }
     }
 }
 
@@ -121,7 +98,7 @@ struct Model: Sendable {
     }
 
     /// White for a blink, when something hits it.
-    var flashed: Model { changed { $0 = Material(.white, 0.9, shining: 0.45) } }
+    var flashed: Model { changed { $0 = Material(.white, 0.9, shining: 0.6) } }
     var faint: Model { changed { $0 = $0.faint } }
     /// Everything keeps its shape but looks the same, like something made of light.
     func tinted(_ color: Ink, _ share: Float) -> Model {

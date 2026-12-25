@@ -5,21 +5,21 @@ final class GroundMap: @unchecked Sendable {
     private static let left: Float = -90, back: Float = -30, detail: Float = 2.5
     private static let columns = 825, rows = 340
 
-    /// Red, green, blue, and how far from the water it is.
-    private let spots: UnsafeMutableBufferPointer<SIMD4<Float>>
+    /// How far from the water it is.
+    private let spots: UnsafeMutableBufferPointer<Float>
 
     init(_ ground: Ground) {
         spots = .allocate(capacity: Self.rows * Self.columns)
         for index in 0..<Self.rows * Self.columns {
             let x = Self.left + Float(index % Self.columns) / Self.detail, z = Self.back + Float(index / Self.columns) / Self.detail
-            (spots.baseAddress! + index).initialize(to: SIMD4(ground.color(x, z, share: min(1, max(0, (125 - z) / 420))), ground.shore(x, z)))
+            (spots.baseAddress! + index).initialize(to: ground.shore(x, z))
         }
     }
 
     deinit { spots.deallocate() }
 
     @inline(__always)
-    func spot(_ x: Float, _ z: Float) -> SIMD4<Float>? {
+    func shore(_ x: Float, _ z: Float) -> Float? {
         let column = Int((x - Self.left) * Self.detail), row = Int((z - Self.back) * Self.detail)
         guard column >= 0, column < Self.columns, row >= 0, row < Self.rows else { return nil }
         return spots[row * Self.columns + column]
@@ -79,26 +79,5 @@ struct Ground: Sendable {
             shore = min(shore, max(0, 1 + (z - line) / 34))
         }
         return shore
-    }
-
-    /// The color of a dry spot in plain light.
-    @inline(__always)
-    func color(_ x: Float, _ z: Float, share: Float) -> Glow {
-        let base = near * (1 - share) + far * share
-        switch kind {
-        case .soil:
-            let patches = Noise.smooth(x * 0.075, z * 0.09), grain = Noise.smooth(x * 0.42, z * 0.3)
-            let speck = Noise.smooth(x * 1.3, z * 0.9)
-            return base * (0.03 + patches * patches * 0.5 + grain * grain * 0.3 + speck * speck * speck * 0.6)
-        case .planks:
-            guard sides.contains(x) else { return .zero }
-            let board = (z / 5.6).rounded(.down), shift = Noise.smooth(board * 7.7, 3) * 40, piece = ((x + shift) / 26).rounded(.down)
-            let seam = min(z / 5.6 - board, ((x + shift) / 26 - piece) * 4.6)
-            return base * (0.72 + Noise.smooth(board * 3.3, piece * 5.1) * 0.45 + Noise.smooth(x * 0.12 + board * 9, z * 1.1) * 0.12) * (seam < 0.07 ? 0.35 : 1)
-        case .stone:
-            let row = (z / 9).rounded(.down), shifted = x / 14 + (Int(row) & 1 == 0 ? 0 : 0.5), column = shifted.rounded(.down)
-            let seam = min(z / 9 - row, (shifted - column) * 1.5)
-            return base * (0.7 + Noise.smooth(row * 3.7, column * 5.3) * 0.5) * (seam < 0.06 ? 0.4 : 1)
-        }
     }
 }

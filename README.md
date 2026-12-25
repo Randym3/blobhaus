@@ -43,7 +43,7 @@ The model puts the right note among the first few, but not always first. That is
 
 Press Command-G and Mochi walks out the front door. Two games wait there, and the sidebar has the switch. The story is the default, and the quick gunfights are for when you only have a minute. Both share the same enemies, all of them things that make a software engineer's life hard. The games never name them, so players get to work out the jokes. [ENEMIES.md](ENEMIES.md) says who is who. So does Admin > Enemy List in the app.
 
-Everything out there is a 3D form with light, shadow, and depth, and everything you see is a character from your keyboard. The water reflects whoever stands next to it, and the mountain with the light is always in the distance.
+Everything out there is a 3D form with light and depth, drawn only with its outline, and every line is made of characters from your keyboard. The water reflects whoever stands next to it, and the mountain with the light is always in the distance.
 
 ### Fighting
 
@@ -205,7 +205,7 @@ agent's hook -> ~/.blobhaus/mailbox -> HookReport -> AgentEvent -> World -> Pict
 keys and mouse -> Controls -> Quest or Adventure -> PictureFrame -> window
 ```
 
-A `PictureFrame` is a `Sheet`, which is 240 by 80 characters with a color each, and a few bigger letters on top. `Depth` makes the sheet. Things are built from balls, blocks, and cones (`Solid`) and put into a `Diorama` with lamps and water. An `Exposure` looks at it through an `Eye`, and works out what is in front, how the light falls, and what the water reflects. The `Typesetter` then picks the character for each spot whose ink sits most like the light there. A `Pen` writes names, bars, and menus on top.
+A `PictureFrame` is a `Sheet`, which is 240 by 80 characters with a color each, and a few bigger letters on top. `Depth` makes the sheet. Things are built from balls, blocks, and cones (`Solid`) and put into a `Diorama` with lamps and water. An `Exposure` looks at it through an `Eye`, and works out what is in front, how the light falls, and what the water reflects. `Outlines` finds where one thing ends in front of another or has a corner, and only that is kept, plus whatever shines, like eyes and fire. The `Typesetter` then picks the character for each spot whose ink sits most like the line there. A `Pen` writes names, bars, and menus on top.
 
 - `Sources/BlobhausCore` is the office: who is at work (`Crew`), where things stand (`Room`), how blobs and roaches move (`World`), and how it all looks (`Art`). `Depth` is the 3D part. `Game` is the world outside with the gunfights: its `Rules`, its `Play`, and its `Art`. `Adventure` is the map, the camps, and the classes, in the same three parts, and `Story` is what is told on the way. The fights in it are the ones from `Game`. It has no Mac code, so it also runs and gets tested on Linux.
 - `Sources/BlobhausMemory` is the shared memory. `MemoryStore` is the only type that knows how it is stored. `Sources/blobhaus-memory` is the small program that agents run to reach it.

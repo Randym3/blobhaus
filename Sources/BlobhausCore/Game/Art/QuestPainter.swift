@@ -76,7 +76,7 @@ extension Quest {
         guard !isBlinking || hero.hasFainted else { return }
         let heroClass = hero.gear.heroClass, isGuarding = hero.isGuarding(at: clock)
         let turn = hero.isGunOut(at: clock) || isGuarding ? hero.aim : hero.facing
-        var blob = BlobModel(color: hero.isFurious(at: clock) ? Ink(0xFF7A4A) : heroClass.color, word: .mochi)
+        var blob = BlobModel(color: hero.isFurious(at: clock) ? Ink(0xFF7A4A) : heroClass.color)
         let pace = min(1, hero.velocity.speed / 40), steps = clock * 11
         blob.stride = pace > 0.1 && !hero.hasFainted ? steps : nil
         if hero.hasFainted || (clock + 0.5).truncatingRemainder(dividingBy: 3.7) < 0.11 { blob.eyes = .closed }

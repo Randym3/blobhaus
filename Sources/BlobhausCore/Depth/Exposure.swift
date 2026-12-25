@@ -1,7 +1,7 @@
 import Foundation
 
 /// All the light there is, without anything that has to be counted. It is asked about for every bit of the picture.
-private struct Lights {
+struct Lights {
     let moonlight: Float, dusk: Float
     let haze: Glow
     let hazeStart: Float, hazeLength: Float
@@ -15,6 +15,18 @@ private struct Lights {
         hazeLength = diorama.hazeLength
         self.lamps = lamps
     }
+
+    /// Light on something flat on the ground.
+    @inline(__always)
+    func onGround(_ color: Glow, at spot: Vector, distance: Float) -> Glow {
+        var sum = Glow(repeating: dusk + moonlight * Diorama.moon.y)
+        for lamp in lamps {
+            let way = lamp.place - spot, square = way.dot(way), fall = lamp.strength / (1 + square / (lamp.reach * lamp.reach))
+            if fall > 0.02 { sum += lamp.color * (fall * (0.35 + 0.65 * max(0, way.y) / square.squareRoot())) }
+        }
+        let haze = min(0.9, max(0, distance - hazeStart) / hazeLength)
+        return color * sum * (1 - haze) + haze * haze
+    }
 }
 
 /// Looks at a diorama and finds out how much light comes from every direction. It takes six looks for every character.
@@ -23,13 +35,16 @@ final class Exposure {
     static let across = 2, down = 3
 
     let columns: Int, rows: Int
-    private let width: Int, height: Int, count: Int
+    let width: Int, height: Int
+    private let count: Int
     /// The direction that each surface faces, and how far away it is.
-    private let surfaces: UnsafeMutablePointer<SIMD4<Float>>
-    /// Which solid it is. `ground` and `sky` are what is left.
-    private let owners: UnsafeMutablePointer<Int32>
+    let surfaces: UnsafeMutablePointer<SIMD4<Float>>
+    /// Which solid it is. `ground`, `water`, and `sky` are what is left, and reflections of solids count down from `firstReflection`.
+    let owners: UnsafeMutablePointer<Int32>
     let light: UnsafeMutablePointer<Glow>
-    private static let sky: Int32 = -1, ground: Int32 = -2, water: Int32 = -3
+    /// What gets drawn at all.
+    let marks: UnsafeMutablePointer<Mark>
+    static let sky: Int32 = -1, ground: Int32 = -2, water: Int32 = -3, firstReflection: Int32 = -10
 
     init(columns: Int, rows: Int) {
         (self.columns, self.rows) = (columns, rows)
@@ -39,15 +54,18 @@ final class Exposure {
         surfaces = .allocate(capacity: count)
         owners = .allocate(capacity: count)
         light = .allocate(capacity: count)
+        marks = .allocate(capacity: count)
         surfaces.initialize(repeating: SIMD4(0, 0, 0, .greatestFiniteMagnitude), count: count)
         owners.initialize(repeating: Self.sky, count: count)
         light.initialize(repeating: .zero, count: count)
+        marks.initialize(repeating: .nothing, count: count)
     }
 
     deinit {
         surfaces.deallocate()
         owners.deallocate()
         light.deallocate()
+        marks.deallocate()
     }
 
     /// For things that never move: a picture that others can be put on top of.
@@ -56,12 +74,16 @@ final class Exposure {
         other.surfaces.update(from: surfaces, count: count)
         other.owners.update(from: owners, count: count)
         other.light.update(from: light, count: count)
+        other.marks.update(from: marks, count: count)
         return other
     }
 
-    func owner(column: Int, row: Int) -> Int { Int(owners[row * width + column]) }
-    func isGround(_ index: Int) -> Bool { owners[index] == Self.ground }
-    func isSky(_ index: Int) -> Bool { owners[index] == Self.sky }
+    /// Where nothing hides the stars.
+    func isOpenSky(column: Int, row: Int) -> Bool {
+        let index = row * Self.down * width + column * Self.across
+        return owners[index] == Self.sky && surfaces[index].w > 100_000
+    }
+
     func distance(column: Int, row: Int) -> Float { surfaces[row * width + column].w }
 
     // MARK: Taking the picture
@@ -73,7 +95,8 @@ final class Exposure {
         diorama.lamps.withUnsafeBufferPointer { lamps in
             let lighting = Lights(diorama, lamps)
             if !isAddition { paintDistance(diorama, lighting) }
-            darken(diorama.shades, diorama)
+            markSolids(diorama.solids, first: Int32(first))
+            findOutlines()
             paintSolids(diorama, lighting, first: Int32(first))
         }
     }
@@ -97,17 +120,15 @@ final class Exposure {
         // Everything is measured in the solid's own space, where a ball has a radius of 1.
         let a = solid.right / solid.right.dot(solid.right), b = solid.up / solid.up.dot(solid.up), c = solid.front / solid.front.dot(solid.front)
         func inside(_ vector: Vector) -> Vector { Vector(a.dot(vector), b.dot(vector), c.dot(vector)) }
-        let start = inside(-way), stepAcross = inside(Vector(eye.spread, 0, 0)) * (2 / Float(width)), isFaint = solid.material.isFaint, isBubble = solid.material.isBubble
+        let start = inside(-way), stepAcross = inside(Vector(eye.spread, 0, 0)) * (2 / Float(width)), isBubble = solid.material.isBubble
         let shape = solid.shape
         for row in top...bottom {
             let upward = 1 - (Float(row) + 0.5) / Float(height) * 2
             var ray = inside(eye.ray(across: (Float(left) + 0.5) / Float(width) * 2 - 1, upward: upward)) - stepAcross
             var index = row * width + left - 1
-            for column in left...right {
+            for _ in left...right {
                 ray += stepAcross
                 index += 1
-                // Every other character, so what is left still has clean shapes.
-                if isFaint, (row / Self.down &+ column / Self.across) & 1 == 0 { continue }
                 var hit: SIMD4<Float>
                 switch shape {
                 case .ball:
@@ -183,6 +204,15 @@ final class Exposure {
         return best
     }
 
+    /// Whatever shines by itself is drawn in full.
+    private func markSolids(_ solids: [Solid], first: Int32) {
+        let isFull = solids.map { $0.material.isBright }
+        for index in 0..<count {
+            let owner = Int(owners[index] - first)
+            if owner >= 0, owner < isFull.count { marks[index] = isFull[owner] ? .full : .nothing }
+        }
+    }
+
     private func paintSolids(_ diorama: Diorama, _ lighting: Lights, first: Int32) {
         let eye = diorama.eye, solids = diorama.solids
         guard !solids.isEmpty else { return }
@@ -195,8 +225,13 @@ final class Exposure {
             let upward = 1 - (Float(row) + 0.5) / Float(height) * 2
             for column in 0..<width {
                 let index = row * width + column, owner = owners[index] - first
-                guard owner >= 0, Int(owner) < materials.count else { continue }
+                guard owner >= 0, Int(owner) < materials.count, marks[index] != .nothing else { continue }
                 let ray = eye.ray(across: (Float(column) + 0.5) / Float(width) * 2 - 1, upward: upward), surface = surfaces[index]
+                // Every other character is missing, so what is left still has clean shapes.
+                if materials[Int(owner)].isFaint, (row / Self.down &+ column / Self.across) & 1 == 0 {
+                    light[index] = .zero
+                    continue
+                }
                 light[index] = Self.light(on: materials[Int(owner)], facing: Vector(surface.x, surface.y, surface.z), at: eye.place + ray * surface.w, ray: ray, distance: surface.w, lighting)
             }
         }
@@ -237,7 +272,7 @@ final class Exposure {
             // Without a turn to the side, a whole row is equally high and equally far away.
             let straight = eye.ray(across: 0, upward: upward), away = -straight.z
             let distance = straight.y < -0.000_5 ? -eye.place.y / straight.y : .greatestFiniteMagnitude
-            let spot = eye.place + straight * distance, share = min(1, distance / 420)
+            let spot = eye.place + straight * distance
             let hasGround = distance < 4000 && spot.z > ground.backEdge
             if !hasGround {
                 if let sky { paintSky(sky, row: row, slope: straight.y / away, away: away, eye, shift: shift, beacon: beacon) }
@@ -252,7 +287,7 @@ final class Exposure {
                 let across = ((Float(column) + 0.5) / Float(width) * 2 - 1) * eye.spread
                 let x = eye.place.x + across * distance
                 surfaces[index] = SIMD4(0, 1, 0, distance)
-                let known = map?.spot(x, spot.z), shore = known?.w ?? ground.shore(x, spot.z)
+                let shore = map?.shore(x, spot.z) ?? ground.shore(x, spot.z)
                 if shore < 1 {
                     owners[index] = Self.water
                     waterTop = min(waterTop, row)
@@ -261,10 +296,6 @@ final class Exposure {
                     light[index] = Glow(shore, 0, 0)
                 } else {
                     owners[index] = Self.ground
-                    let color = known.map { Glow($0.x, $0.y, $0.z) } ?? ground.color(x, spot.z, share: share)
-                    // Wet sand and a bright line where the water ends.
-                    let wet: Float = shore < 1.05 ? 1.9 : (shore < 1.2 ? 0.6 : 1)
-                    light[index] = lit(color * wet, at: Vector(x, 0, spot.z), distance: distance, lighting)
                 }
             }
         }
@@ -276,19 +307,12 @@ final class Exposure {
         var across = (1 / Float(width) - 1) * eye.spread / away + shift - step
         for index in row * width..<(row + 1) * width {
             across += step
-            if owners[index] < 0 { light[index] = sky.light(across: across, up: slope, beacon: beacon) }
+            guard owners[index] < 0 else { continue }
+            let look = sky.look(across: across, up: slope, beacon: beacon)
+            light[index] = look.light
+            surfaces[index].w = look.distance
+            if look.isBright { marks[index] = .full }
         }
-    }
-
-    @inline(__always)
-    private func lit(_ color: Glow, at spot: Vector, distance: Float, _ diorama: Lights) -> Glow {
-        var sum = Glow(repeating: diorama.dusk + diorama.moonlight * Diorama.moon.y)
-        for lamp in diorama.lamps {
-            let way = lamp.place - spot, square = way.dot(way), fall = lamp.strength / (1 + square / (lamp.reach * lamp.reach))
-            if fall > 0.02 { sum += lamp.color * (fall * (0.35 + 0.65 * max(0, way.y) / square.squareRoot())) }
-        }
-        let haze = min(0.9, max(0, distance - diorama.hazeStart) / diorama.hazeLength)
-        return color * sum * (1 - haze) + diorama.haze * haze
     }
 
     /// Water shows the world upside down: whatever stands near it, the mountain, and its light.
@@ -319,52 +343,43 @@ final class Exposure {
                 let sideways = min(width - 1, max(0, column + push)), upper = min(height - 1, max(0, row + Int(wave * 0.9 * calm))) * width + sideways
                 var color: Glow
                 let number = who[upper]
+                var isBright = false
                 if number >= 0, Int(number) < diorama.solids.count {
                     let surface = below[upper], ray = eye.ray(across: across / eye.spread, upward: upward), spot = eye.place + ray * surface.w
                     // Lit like the real one, which stands the right way up.
                     color = Self.light(on: materials[Int(number)], facing: Vector(surface.x, -surface.y, surface.z), at: Vector(spot.x, -spot.y, spot.z), ray: Vector(ray.x, -ray.y, ray.z), distance: surface.w, lighting) * 0.62
+                    owners[index] = Self.firstReflection - number
+                    surfaces[index] = surface
+                    isBright = materials[Int(number)].isBright
                 } else if let sky = diorama.sky {
                     // Steeper water shows higher sky, and close to you most of the light sinks in.
                     let up = min(0.6, max(0.004, (-straight.y / away) * 0.9 + wave * 0.018)), grazing = 0.35 + 0.65 * min(1, distance / 170)
-                    color = sky.light(across: across / away + shift + wave * 0.006, up: up, beacon: beacon * 0.85) * grazing
+                    let look = sky.look(across: across / away + shift + wave * 0.006, up: up, beacon: beacon * 0.85)
+                    color = look.light * grazing
+                    // Waves would tear the low hills to pieces, so only the mountain shows.
+                    surfaces[index].w = max(11_000, look.distance)
+                    isBright = look.isBright
                 } else {
                     color = .zero
                 }
-                let crest = max(0, wave - 1.05) * 0.45 * calm
-                color += ground.waterColor * (0.55 + 0.45 * shore) + Glow(0.55, 0.62, 0.72) * crest
-                if shore > 0.93 { color += Glow(0.4, 0.44, 0.5) * (0.6 + 0.4 * sin(clock * 1.3 + x * 0.3)) }
+                // The tops of the waves, and the line where the water ends.
+                if wave > 1.5, distance < 170 {
+                    color += Glow(0.14, 0.2, 0.28)
+                    isBright = true
+                }
+                if shore > 0.9 { color += Glow(0.4, 0.46, 0.54) * (0.7 + 0.3 * sin(clock * 1.3 + x * 0.3)) }
                 if ground.heat > 0 {
                     let crust = Noise.rough(x * 0.11 + clock * 0.05, z * 0.16 - clock * 0.03, layers: 2)
-                    color = color * 0.25 + Glow(1.1, 0.42, 0.12) * (ground.heat * max(0.06, 1.5 - crust * 2.3))
+                    color = Glow(1.1, 0.42, 0.12) * ground.heat
+                    isBright = abs(crust - 0.5) < 0.015
                 }
                 for lamp in lighting.lamps {
                     let way = Vector(lamp.place.x - x, 0, lamp.place.z - z), square = way.dot(way), glitter = lamp.strength / (1 + square / (lamp.reach * lamp.reach) * 2)
                     if glitter > 0.03 { color += lamp.color * (glitter * (0.18 + max(0, wave) * 0.3)) }
+                    if glitter > 0.25, wave > 1.1 { isBright = true }
                 }
+                if isBright { marks[index] = .full }
                 light[index] = color
-            }
-        }
-    }
-
-    private func darken(_ shades: [Diorama.Shade], _ diorama: Diorama) {
-        let eye = diorama.eye
-        for shade in shades {
-            let corners = [(-1, -1), (1, -1), (-1, 1), (1, 1)].compactMap { eye.onScreen(shade.middle + Vector(Float($0.0) * shade.halfWidth, 0, Float($0.1) * shade.halfDepth))?.place }
-            guard corners.count == 4 else { continue }
-            let left = max(0, Int(corners.map(\.x).min()! / Eye.columns * Double(width))), right = min(width - 1, Int(corners.map(\.x).max()! / Eye.columns * Double(width)) + 1)
-            let top = max(0, Int(corners.map(\.y).min()! / Eye.rows * Double(height))), bottom = min(height - 1, Int(corners.map(\.y).max()! / Eye.rows * Double(height)) + 1)
-            guard left <= right, top <= bottom else { continue }
-            for row in top...bottom {
-                let straight = eye.ray(across: 0, upward: 1 - (Float(row) + 0.5) / Float(height) * 2)
-                guard straight.y < -0.000_5 else { continue }
-                let distance = -eye.place.y / straight.y, near = (eye.place.z + straight.z * distance - shade.middle.z) / shade.halfDepth
-                for column in left...right {
-                    let index = row * width + column, owner = owners[index]
-                    guard owner == Self.ground || owner == Self.water else { continue }
-                    let across = (eye.place.x + ((Float(column) + 0.5) / Float(width) * 2 - 1) * eye.spread * distance - shade.middle.x) / shade.halfWidth
-                    let square = across * across + near * near
-                    if square < 1 { light[index] *= 1 - shade.strength * min(1, (1 - square) * 1.7) * (owner == Self.water ? 0.4 : 1) }
-                }
             }
         }
     }

@@ -39,12 +39,6 @@ extension Enemy {
         blob.eyeColor = color
         blob.body = Ink(0x7C7F8A)
         blob.head = id == .blackHat ? .hat : .hood
-        switch id {
-        case .blackHat: blob.word = .root
-        case .ransomer: blob.word = .encrypted
-        case .zeroDay: blob.word = .zero
-        default: blob.word = .sudo
-        }
         return blob
     }
 }

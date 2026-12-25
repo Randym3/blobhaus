@@ -27,7 +27,7 @@ struct HeroFigure {
     }
 
     private var model: Model {
-        var blob = BlobModel(color: heroClass?.color ?? Self.plain, word: .mochi)
+        var blob = BlobModel(color: heroClass?.color ?? Self.plain)
         blob.stride = pose == .walking ? clock * 9 : nil
         if (clock + 0.5).truncatingRemainder(dividingBy: 3.7) < 0.11 { blob.eyes = .closed }
         var model = blob.model()

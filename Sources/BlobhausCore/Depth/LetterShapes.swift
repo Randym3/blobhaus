@@ -22,11 +22,8 @@ enum LetterShapes {
         25, 67, 97, 42, 48, 87, 30, 27, 49, 45, 49, 45, 68, 23, 46, 94, 90, 44, 0, 0, 67, 67, 0, 0,
     ]
 
-    /// For plain surfaces, from the least ink to the most.
+    /// For things that shine, from the least ink to the most.
     static let ramp: [UInt8] = Array(" .-:;+=cxoaS#8&@MB".utf8)
-
-    /// The same, three times over, for ground that shouldn't look woven.
-    static let soil: [[UInt8]] = [" .-:;+=cxoaS#8&@MB", " ,'~!*<vzensk%GBQW", " `.,^i?ru7tJSZ$RNM"].map { Array($0.utf8) }
 
     /// The character that looks most like a small patch of light. `patch` has four steps for each of its six parts.
     static let closest: [UInt8] = (0..<4096).map { patch in

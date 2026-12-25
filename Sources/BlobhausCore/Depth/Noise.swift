@@ -9,6 +9,9 @@ enum Noise {
         return Float((mixed ^ (mixed >> 16)) & 0xFFFF) / 65535
     }
 
+    /// By chance, but always the same for the same spot.
+    static func spot(_ x: Int, _ y: Int) -> Float { corner(Int32(truncatingIfNeeded: x), Int32(truncatingIfNeeded: y)) }
+
     private static let waves: UnsafeMutablePointer<Float> = {
         let table = UnsafeMutablePointer<Float>.allocate(capacity: 1024)
         for step in 0..<1024 { table[step] = Float(sin(Double(step) / 1024 * 2 * .pi)) }

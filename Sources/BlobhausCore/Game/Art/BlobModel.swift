@@ -7,7 +7,6 @@ struct BlobModel {
 
     /// The color of the edge. The body itself stays gray.
     var color: Ink
-    var word: Word?
     var body = Ink(0x8B8D98)
     var eyeColor = Ink(0xFFFFFF)
     var eyes = Eyes.open
@@ -26,7 +25,7 @@ struct BlobModel {
 
     func model() -> Model {
         var model = Model()
-        model.ball(0, middle, 0, radius, radius * 0.95, radius, skin.with(word: word))
+        model.ball(0, middle, 0, radius, radius * 0.95, radius, skin)
         for side in [-1.0, 1] {
             let swing = stride.map { sin($0 + (side > 0 ? .pi : 0)) } ?? 0
             model.ball(side * 2.2, 0.75 + max(0, swing) * 1.1, 0.8 + swing * 2, 1.5, 0.85, 2.1, limb)
