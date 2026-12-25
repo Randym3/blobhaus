@@ -6,9 +6,10 @@ public struct AdventurePilot: Sendable {
     private let hesitation: Double
     /// Lets every line of a scene stand for this long, for the video.
     private let readingTime: Double
-    private let gunslinger = AutoPilot()
+    private let gunslinger: AutoPilot
 
-    public init(heroClass: HeroClass = .knight, hesitation: Double = 0.3, readingTime: Double = 0) {
+    public init(heroClass: HeroClass = .knight, hesitation: Double = 0.3, readingTime: Double = 0, reaction: Double = 0) {
+        gunslinger = AutoPilot(reaction: reaction)
         self.heroClass = heroClass
         self.hesitation = hesitation
         self.readingTime = readingTime
@@ -109,7 +110,8 @@ public struct AdventurePilot: Sendable {
     /// Fights like the other pilot, and looks for treasure when it is quiet.
     private func fight(_ quest: Quest, _ journey: Journey) -> Controls {
         var controls: Controls
-        if quest.isCalm, quest.drops.isEmpty {
+        // Loot right next to the flag has to wait, because the flag ends the visit.
+        if quest.isCalm, quest.drops.allSatisfy({ $0.position.distance(to: Quest.flag) < 16 }) {
             controls = Controls()
             let chest = quest.chest.flatMap { $0.isOpen ? nil : $0.position }
             let canPay = quest.lockedChest != nil && (journey.sparks > 0 || Stage.named(journey.stop).vault?.lock != .spark)

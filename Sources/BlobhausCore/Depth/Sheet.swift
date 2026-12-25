@@ -2,8 +2,11 @@ import Foundation
 
 /// A page of characters in rows, each with a color of its own. This is what a diorama looks like in the end.
 public struct Sheet: Sendable {
-    /// Fits the shape of the screen, and keeps the characters big enough to tell apart.
-    static let usualColumns = 240, usualRows = 80
+    /// Fits the shape of the screen, and keeps the characters big enough to tell apart. Change it with `useBiggerCharacters`, before the first picture.
+    private(set) nonisolated(unsafe) static var usualColumns = 240, usualRows = 80
+
+    /// For the small screens of phones, where 240 characters in a row would turn into dust. It is also less work.
+    public static func useBiggerCharacters() { (usualColumns, usualRows) = (180, 60) }
 
     public let columns: Int, rows: Int
     /// Row by row. The code of the character, then red, green, and blue, in 8 bits each. 0 is empty.

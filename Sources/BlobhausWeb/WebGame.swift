@@ -5,10 +5,13 @@ import FoundationEssentials
 import Foundation
 #endif
 
-/// The turn-based game in a web page. It does what Arcade does in the Mac app.
+/// The game in a web page. It does what Arcade does in the Mac app.
 struct WebGame {
     /// The page names keys by their place in this list. Keep it the same as in Web/controls.js.
-    private static let keys: [Controls.Key] = [.up, .down, .left, .right, .confirm, .click, .back, .bag, .swap, .notebook]
+    private static let keys: [Controls.Key] = [
+        .up, .down, .left, .right, .confirm, .click, .back, .bag, .swap, .notebook,
+        .shoot, .reload, .dash, .strike, .first, .second, .finale, .potion,
+    ]
 
     var controls = Controls()
     private var wallet = Wallet()
@@ -18,7 +21,7 @@ struct WebGame {
     private var pilot: AdventurePilot?
 
     /// What the page reads next. Kept here so that it stays in place until the next call.
-    private(set) var numbers: ContiguousArray<Float> = []
+    private(set) var numbers: ContiguousArray<UInt32> = []
     private(set) var text: ContiguousArray<UInt8> = []
 
     mutating func start(saved: [UInt8], seed: UInt64) -> Bool {
@@ -37,9 +40,9 @@ struct WebGame {
         controls.forgetFreshPresses()
     }
 
-    mutating func letPilotPlay(as heroClass: Int) { pilot = AdventurePilot(heroClass: HeroClass.allCases[heroClass], timing: 0.9) }
+    mutating func letPilotPlay(as heroClass: Int) { pilot = AdventurePilot(heroClass: HeroClass.allCases[heroClass], reaction: 0.2) }
 
-    mutating func paint() -> UnsafePointer<Float>? {
+    mutating func paint() -> UnsafePointer<UInt32>? {
         writer.write(adventure.painted())
         swap(&numbers, &writer.numbers)
         return numbers.withUnsafeBufferPointer { $0.baseAddress }
@@ -51,7 +54,7 @@ struct WebGame {
         let track: String
         let music: Int, sounds: Int
         let needsSaving: Bool
-        let walks: Bool
+        let walks: Bool, fights: Bool
         let go: String?, back: String?
         let more: [Button]
         let hasList: Bool, takesTwoTaps: Bool
@@ -62,7 +65,7 @@ struct WebGame {
         let choices = adventure.choices
         let news = News(
             cues: adventure.takeCues().map(\.rawValue), track: adventure.track.rawValue, music: adventure.settings.music, sounds: adventure.settings.sounds,
-            needsSaving: adventure.needsSaving, walks: choices.walks, go: choices.go, back: choices.back,
+            needsSaving: adventure.needsSaving, walks: choices.walks, fights: choices.fights, go: choices.go, back: choices.back,
             more: choices.more.compactMap { button in Self.keys.firstIndex(of: button.key).map { News.Button(key: $0, name: button.name) } },
             hasList: choices.hasList, takesTwoTaps: choices.takesTwoTaps, cursor: choices.cursor
         )

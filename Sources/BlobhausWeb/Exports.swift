@@ -18,6 +18,7 @@ public func inbox(length: Int32) -> UnsafeMutablePointer<UInt8>? {
 @_cdecl("blobhaus_start")
 public func start(isTouch: Int32, seed: Double) -> Int32 {
     Buttons.current = isTouch == 1 ? .touch : .browserKeyboard
+    if isTouch == 1 { Sheet.useBiggerCharacters() }
     return game.start(saved: inbox, seed: UInt64(seed)) ? 1 : 0
 }
 
@@ -33,12 +34,16 @@ public func releaseAll() { game.controls.releaseAll() }
 @_cdecl("blobhaus_point")
 public func point(column: Double, row: Double) { game.controls.point(atColumn: column, row: row) }
 
+/// From now on the revolver aims by itself.
+@_cdecl("blobhaus_stop_pointing")
+public func stopPointing() { game.controls.stopPointing() }
+
 @_cdecl("blobhaus_advance")
 public func advance(seconds: Double) { game.advance(by: seconds) }
 
 /// The picture of this moment, as numbers. See PictureWriter.
 @_cdecl("blobhaus_picture")
-public func picture() -> UnsafePointer<Float>? { game.paint() }
+public func picture() -> UnsafePointer<UInt32>? { game.paint() }
 
 @_cdecl("blobhaus_picture_length")
 public func pictureLength() -> Int32 { Int32(game.numbers.count) }

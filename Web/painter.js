@@ -1,26 +1,104 @@
 // Draws the pictures that Sources/BlobhausWeb/PictureWriter.swift writes down as numbers.
-// Everything is measured in columns. A row is twice as tall as a column is wide.
+// Everything is a character. The graphics chip stamps each one from a sheet that holds them all.
 "use strict"
 
 const FONT = 'Menlo, Consolas, "DejaVu Sans Mono", "Roboto Mono", monospace'
-const LETTERS = 0, SHAPES = 1, LINES = 2, GLOW = 3 // and stamps, 4
-const FLAT = 0, FADE = 1 // and round, 2
-const SPACE = 32
+const FIRST = 32, ACROSS = 16, DOWN = 6 // the characters on the sheet, from the space to the tilde
+const NUMBERS_PER_LETTER = 6
+const PAPER = [10 / 255, 11 / 255, 16 / 255]
+
+/** Every character of the page is a small rectangle. Where it goes follows from its number. */
+const PAGE = `#version 300 es
+in uint cell;
+uniform ivec2 grid;
+out vec2 spot;
+flat out vec3 ink;
+flat out float strength;
+void main() {
+  vec2 corner = vec2(gl_VertexID & 1, gl_VertexID >> 1);
+  vec2 place = (vec2(gl_InstanceID % grid.x, gl_InstanceID / grid.x) + corner) / vec2(grid);
+  int code = int(cell >> 24) - ${FIRST};
+  spot = (vec2(code % ${ACROSS}, code / ${ACROSS}) + corner) / vec2(${ACROSS}, ${DOWN});
+  ink = vec3((cell >> 16) & 255u, (cell >> 8) & 255u, cell & 255u) / 255.0;
+  strength = 1.0;
+  gl_Position = code <= 0 ? vec4(2, 2, 0, 1) : vec4(place.x * 2.0 - 1.0, 1.0 - place.y * 2.0, 0, 1);
+}`
+
+/** Letters on top can be anywhere and have any size. */
+const TOP = `#version 300 es
+in uint code;
+in vec4 look; // x, y, size, opacity
+in uint color;
+uniform vec2 shape; // of a letter of size 1, in columns and rows
+out vec2 spot;
+flat out vec3 ink;
+flat out float strength;
+void main() {
+  vec2 corner = vec2(gl_VertexID & 1, gl_VertexID >> 1);
+  vec2 place = (look.xy + (corner - 0.5) * shape * look.z) / vec2(150, 46);
+  int number = int(code) - ${FIRST};
+  spot = (vec2(number % ${ACROSS}, number / ${ACROSS}) + corner) / vec2(${ACROSS}, ${DOWN});
+  ink = vec3((color >> 16) & 255u, (color >> 8) & 255u, color & 255u) / 255.0;
+  strength = look.w;
+  gl_Position = vec4(place.x * 2.0 - 1.0, 1.0 - place.y * 2.0, 0, 1);
+}`
+
+const INK = `#version 300 es
+precision mediump float;
+uniform sampler2D letters;
+in vec2 spot;
+flat in vec3 ink;
+flat in float strength;
+out vec4 color;
+void main() { color = vec4(ink, texture(letters, spot).r * strength); }`
 
 class Painter {
   constructor(canvas) {
     this.canvas = canvas
-    this.context = canvas.getContext("2d", { alpha: false })
-    /** The numbers of every backdrop and stamp so far. The game sends each only once. */
-    this.stills = new Map()
-    /** The same ones as images, for the current size. */
-    this.images = new Map()
-    this.lights = new Map()
-    this.columnWidth = 1
-    this.context.font = `700 100px ${FONT}`
-    /** How wide a letter is in a font of size 1, and half the height of a capital. */
-    this.letterWidth = this.context.measureText("M").width / 100
-    this.halfCapital = (this.context.measureText("H").actualBoundingBoxAscent || 73) / 200
+    canvas.addEventListener("webglcontextlost", event => event.preventDefault())
+    canvas.addEventListener("webglcontextrestored", () => this.setUp())
+    this.setUp()
+  }
+
+  setUp() {
+    const gl = this.gl = this.canvas.getContext("webgl2", { alpha: false, antialias: false, powerPreference: "low-power" })
+    if (!gl) throw new Error("This browser can't draw the game. It needs WebGL 2.")
+    this.page = this.program(PAGE, ["cell"], ["grid"])
+    this.top = this.program(TOP, ["code", "look", "color"], ["shape"])
+    this.cells = this.stream(this.page.lists, [["cell", 1, gl.UNSIGNED_INT, 0]], 4)
+    this.letters = this.stream(this.top.lists, [["code", 1, gl.UNSIGNED_INT, 0], ["look", 4, gl.FLOAT, 4], ["color", 1, gl.UNSIGNED_INT, 20]], NUMBERS_PER_LETTER * 4)
+    this.smallSheet = this.bigSheet = null
+    gl.enable(gl.BLEND)
+    gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE)
+    gl.clearColor(...PAPER, 1)
+  }
+
+  program(place, lists, numbers) {
+    const { gl } = this, program = gl.createProgram()
+    for (const [kind, text] of [[gl.VERTEX_SHADER, place], [gl.FRAGMENT_SHADER, INK]]) {
+      const shader = gl.createShader(kind)
+      gl.shaderSource(shader, text)
+      gl.compileShader(shader)
+      gl.attachShader(program, shader)
+    }
+    gl.linkProgram(program)
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error(gl.getProgramInfoLog(program))
+    const find = (names, how) => Object.fromEntries(names.map(name => [name, gl[how](program, name)]))
+    return { program, lists: find(lists, "getAttribLocation"), numbers: find(numbers, "getUniformLocation") }
+  }
+
+  /** Numbers that change with every picture, `stride` bytes for each character. */
+  stream(lists, parts, stride) {
+    const { gl } = this, list = gl.createVertexArray(), buffer = gl.createBuffer()
+    gl.bindVertexArray(list)
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffer)
+    for (const [name, count, type, start] of parts) {
+      gl.enableVertexAttribArray(lists[name])
+      if (type === gl.FLOAT) gl.vertexAttribPointer(lists[name], count, type, false, stride, start)
+      else gl.vertexAttribIPointer(lists[name], count, type, stride, start)
+      gl.vertexAttribDivisor(lists[name], 1)
+    }
+    return { list, buffer }
   }
 
   /** In real pixels. */
@@ -28,223 +106,74 @@ class Painter {
     if (this.canvas.width === width && this.canvas.height === height) return
     this.canvas.width = width
     this.canvas.height = height
-    this.columnWidth = width / 150
-    this.images.clear()
+    this.smallSheet = null
   }
 
+  /** All characters, drawn once at the size they are needed in, so they stay sharp. */
+  makeSheet(width, height, letterWidth) {
+    const { gl } = this, canvas = document.createElement("canvas"), context = canvas.getContext("2d", { willReadFrequently: true })
+    canvas.width = width * ACROSS
+    canvas.height = height * DOWN
+    context.font = `700 100px ${FONT}`
+    const size = letterWidth / context.measureText("M").width * 100, halfCapital = (context.measureText("H").actualBoundingBoxAscent || 73) / 200
+    context.font = `700 ${size}px ${FONT}`
+    context.textAlign = "center"
+    context.fillStyle = "white"
+    for (let i = 1; i < 95; i++) {
+      context.save()
+      context.beginPath()
+      context.rect((i % ACROSS) * width, Math.floor(i / ACROSS) * height, width, height)
+      context.clip()
+      context.fillText(String.fromCharCode(FIRST + i), (i % ACROSS + 0.5) * width, (Math.floor(i / ACROSS) + 0.5) * height + halfCapital * size)
+      context.restore()
+    }
+    const dots = context.getImageData(0, 0, canvas.width, canvas.height).data, ink = new Uint8Array(canvas.width * canvas.height)
+    for (let i = 0; i < ink.length; i++) ink[i] = dots[i * 4 + 3]
+    const sheet = gl.createTexture()
+    gl.bindTexture(gl.TEXTURE_2D, sheet)
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1)
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, canvas.width, canvas.height, 0, gl.RED, gl.UNSIGNED_BYTE, ink)
+    gl.generateMipmap(gl.TEXTURE_2D)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
+    return sheet
+  }
+
+  /** `numbers` are whole numbers, except for the places and sizes of letters, which the graphics chip reads as fractions. */
   show(numbers) {
-    this.numbers = numbers
-    this.at = 0
-    const [x, y, zoom, backdrop, isNew] = numbers
-    this.at = 5
-    if (isNew) this.keep(`backdrop ${backdrop}`)
-    const context = this.context, width = this.columnWidth
-    context.setTransform(1, 0, 0, 1, 0, 0)
-    context.globalAlpha = 1
-    context.fillStyle = color(numbers[this.at + 3])
-    context.fillRect(0, 0, this.canvas.width, this.canvas.height)
-    const image = this.image(`backdrop ${backdrop}`, width * zoom, true)
-    if (image) context.drawImage(image, Math.round(x * width), Math.round(y * 2 * width))
-    context.setTransform(width, 0, 0, width, 0, 0)
-    this.paintPicture(context)
-  }
-
-  /** Remembers a picture that is sent only once, and steps over it. */
-  keep(name) {
-    const length = this.numbers[this.at]
-    this.stills.set(name, this.numbers.slice(this.at, this.at + length))
-    this.at += length
-  }
-
-  /** Something that stays the same, drawn once for each size. */
-  image(name, columnWidth, isBackdrop = false) {
-    const known = this.images.get(name)
-    if (known?.columnWidth === columnWidth) return known.canvas
-    const still = this.stills.get(name)
-    if (!still) return null
-    // Phones have little room for big images, and only one backdrop is on screen.
-    if (isBackdrop) for (const [other, { canvas }] of this.images) if (other.startsWith("backdrop")) { canvas.width = 0; this.images.delete(other) }
-    const canvas = document.createElement("canvas")
-    canvas.width = Math.max(1, Math.ceil(still[1] * columnWidth))
-    canvas.height = Math.max(1, Math.ceil(still[2] * 2 * columnWidth))
-    const context = canvas.getContext("2d", { alpha: !isBackdrop })
-    if (isBackdrop) {
-      context.fillStyle = color(still[3])
-      context.fillRect(0, 0, canvas.width, canvas.height)
+    const { gl, canvas } = this
+    if (gl.isContextLost()) return
+    const [columns, rows, count] = numbers, cells = columns * rows
+    if (!this.smallSheet || this.columns !== columns) {
+      const width = Math.max(3, Math.round(canvas.width / columns)), height = Math.max(4, Math.round(canvas.height / rows))
+      if (this.smallSheet) gl.deleteTexture(this.smallSheet)
+      this.smallSheet = this.makeSheet(width, height, width)
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
+      this.columns = columns
     }
-    context.setTransform(columnWidth, 0, 0, columnWidth, 0, 0)
-    const { numbers, at } = this
-    this.numbers = still
-    this.at = 0
-    this.paintPicture(context, columnWidth)
-    Object.assign(this, { numbers, at })
-    this.images.set(name, { canvas, columnWidth })
-    return canvas
-  }
-
-  paintPicture(context, columnWidth = this.columnWidth) {
-    const end = this.at + this.numbers[this.at]
-    this.at += 4
-    context.lineCap = context.lineJoin = "round"
-    context.textAlign = "left"
-    while (this.at < end) {
-      switch (this.next()) {
-        case LETTERS: this.paintLetters(context); break
-        case SHAPES: this.paintShapes(context); break
-        case LINES: this.paintLines(context); break
-        case GLOW: this.paintGlow(context); break
-        default: this.paintStamp(context, columnWidth)
-      }
+    // Words come in many sizes, so they share one big sheet that shrinks well.
+    if (!this.bigSheet) {
+      this.bigSheet = this.makeSheet(64, 128, 48)
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR)
     }
-    context.globalAlpha = 1
+    gl.viewport(0, 0, canvas.width, canvas.height)
+    gl.clear(gl.COLOR_BUFFER_BIT)
+
+    gl.useProgram(this.page.program)
+    gl.uniform2i(this.page.numbers.grid, columns, rows)
+    this.stamp(this.cells, this.smallSheet, numbers.subarray(3, 3 + cells), cells)
+    if (!count) return
+    gl.useProgram(this.top.program)
+    gl.uniform2f(this.top.numbers.shape, 64 / 48, 128 / 48 / 2)
+    this.stamp(this.letters, this.bigSheet, numbers.subarray(3 + cells, 3 + cells + count * NUMBERS_PER_LETTER), count)
   }
 
-  next() { return this.numbers[this.at++] }
-
-  // Letters
-
-  /** Letters next to each other are drawn as one word, which is many times faster than one by one. */
-  paintLetters(context) {
-    const n = this.numbers, end = this.at + 1 + n[this.at] * 6
-    let i = this.at + 1
-    while (i < end) {
-      const x = n[i + 1], y = n[i + 2], size = n[i + 3], opacity = n[i + 4], ink = n[i + 5]
-      let word = String.fromCharCode(n[i]), length = 1
-      for (i += 6; i < end && n[i + 2] === y && n[i + 3] === size && n[i + 4] === opacity && n[i + 5] === ink; i += 6) {
-        const steps = (n[i + 1] - x) / size, place = Math.round(steps)
-        if (place < length || place > length + 4 || Math.abs(steps - place) > 0.02) break
-        word += String.fromCharCode(...Array(place - length).fill(SPACE), n[i])
-        length = place + 1
-      }
-      const points = size / this.letterWidth
-      this.setFont(context, points)
-      context.globalAlpha = opacity
-      context.fillStyle = color(ink)
-      context.fillText(word, x - size / 2, y * 2 + points * this.halfCapital)
-    }
-    this.at = end
+  stamp({ list, buffer }, sheet, numbers, count) {
+    const { gl } = this
+    gl.bindVertexArray(list)
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffer)
+    gl.bufferData(gl.ARRAY_BUFFER, numbers, gl.DYNAMIC_DRAW)
+    gl.bindTexture(gl.TEXTURE_2D, sheet)
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count)
   }
-
-  setFont(context, points) {
-    const font = `700 ${points.toFixed(2)}px ${FONT}`
-    if (context.wantedFont === font) return
-    context.font = context.wantedFont = font
-  }
-
-  // Shapes and lines
-
-  paintShapes(context) {
-    const kind = this.next()
-    context.globalAlpha = 1
-    if (kind === FLAT) {
-      context.globalAlpha = Math.min(1, this.next())
-      context.fillStyle = color(this.next())
-      this.trace(context, true)
-      return context.fill()
-    }
-    const x = this.next(), y = this.next() * 2, a = this.next(), b = this.next()
-    if (kind === FADE) {
-      context.fillStyle = this.stops(context.createLinearGradient(x, y, a, b * 2))
-      this.trace(context, true)
-      return context.fill()
-    }
-    // Rings, flattened by `b`. The clip keeps the shape as it is while the paint is flattened.
-    const fill = this.stops(context.createRadialGradient(0, 0, 0, 0, 0, Math.max(0.001, a)))
-    context.save()
-    this.trace(context, true)
-    context.translate(x, y)
-    context.scale(1, b)
-    context.fillStyle = fill
-    context.fill()
-    context.restore()
-  }
-
-  stops(fade) {
-    for (let count = this.next(); count > 0; count--) {
-      const opacity = this.next(), share = this.next()
-      fade.addColorStop(Math.min(1, Math.max(0, share)), color(this.next(), opacity))
-    }
-    return fade
-  }
-
-  paintLines(context) {
-    context.lineWidth = this.next()
-    context.globalAlpha = Math.min(1, this.next())
-    const isClosed = this.next() === 1
-    context.strokeStyle = color(this.next())
-    this.trace(context, isClosed)
-    context.stroke()
-  }
-
-  /** Smooth outlines go through the middle between each two points, and bend toward the points. */
-  trace(context, isClosed) {
-    const n = this.numbers
-    context.beginPath()
-    for (let outlines = this.next(); outlines > 0; outlines--) {
-      const isSmooth = this.next() === 1, count = this.next(), start = this.at, last = start + (count - 1) * 2
-      this.at += count * 2
-      if (count < 2) continue
-      if (!isSmooth || count < 3) {
-        context.moveTo(n[start], n[start + 1] * 2)
-        for (let i = start + 2; i <= last; i += 2) context.lineTo(n[i], n[i + 1] * 2)
-      } else if (isClosed) {
-        context.moveTo((n[last] + n[start]) / 2, n[last + 1] + n[start + 1])
-        for (let i = start; i <= last; i += 2) {
-          const after = i === last ? start : i + 2
-          context.quadraticCurveTo(n[i], n[i + 1] * 2, (n[i] + n[after]) / 2, n[i + 1] + n[after + 1])
-        }
-      } else {
-        context.moveTo(n[start], n[start + 1] * 2)
-        for (let i = start + 2; i < last; i += 2) context.quadraticCurveTo(n[i], n[i + 1] * 2, (n[i] + n[i + 2]) / 2, n[i + 1] + n[i + 3])
-        context.lineTo(n[last], n[last + 1] * 2)
-      }
-      if (isClosed) context.closePath()
-    }
-  }
-
-  // Light and stamps
-
-  paintGlow(context) {
-    const x = this.next(), y = this.next() * 2, radius = this.next(), squash = this.next(), strength = this.next(), ink = this.next()
-    context.globalAlpha = Math.min(1, strength)
-    context.drawImage(this.light(ink), x - radius, y - radius * squash, radius * 2, radius * 2 * squash)
-  }
-
-  /** One soft spot for each color. Stretching it is much faster than a new fade every time. */
-  light(ink) {
-    const known = this.lights.get(ink)
-    if (known) return known
-    if (this.lights.size > 120) this.lights.clear()
-    const canvas = document.createElement("canvas"), context = canvas.getContext("2d"), half = 64
-    canvas.width = canvas.height = half * 2
-    const fade = context.createRadialGradient(half, half, 0, half, half, half)
-    for (const share of [0, 0.25, 0.5, 0.75, 1]) fade.addColorStop(share, color(ink, (1 - share) ** 2))
-    context.fillStyle = fade
-    context.fillRect(0, 0, half * 2, half * 2)
-    this.lights.set(ink, canvas)
-    return canvas
-  }
-
-  paintStamp(context, columnWidth) {
-    const name = `stamp ${this.next()}`, x = this.next(), y = this.next() * 2, isNew = this.next()
-    if (isNew) this.keep(name)
-    const image = this.image(name, columnWidth)
-    if (!image) return
-    // Whole pixels on whole pixels, so its lines stay sharp.
-    context.save()
-    context.setTransform(1, 0, 0, 1, 0, 0)
-    context.globalAlpha = 1
-    context.drawImage(image, Math.round(x * columnWidth), Math.round(y * columnWidth))
-    context.restore()
-  }
-}
-
-const colors = new Map()
-
-/** A number such as 0xFFD23F as a web color. */
-function color(ink, opacity = 1) {
-  if (opacity < 1) return `rgba(${ink >> 16},${(ink >> 8) & 255},${ink & 255},${Math.max(0, opacity).toFixed(3)})`
-  let known = colors.get(ink)
-  if (!known) colors.set(ink, (known = "#" + (ink | 0).toString(16).padStart(6, "0")))
-  return known
 }

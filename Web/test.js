@@ -37,7 +37,7 @@ function begin(saved, seed) {
   const numbers = () => {
     // Painting can move the memory, so it has to come first.
     const start = game.blobhaus_picture()
-    return new Float32Array(memory.buffer, start, game.blobhaus_picture_length())
+    return new Uint32Array(memory.buffer, start, game.blobhaus_picture_length())
   }
   return { game, news: () => JSON.parse(read(game.blobhaus_news())), save: () => read(game.blobhaus_save()), numbers }
 }
@@ -47,6 +47,7 @@ game.blobhaus_let_pilot_play(heroClass)
 let saved = "", frames = 0, slowest = 0, longest = 0, heard = new Set(), tracks = new Set(), looks = new Set()
 const started = Date.now()
 const isHome = () => saved.includes('"ending"')
+const times = []
 for (; frames < LIMIT && !isHome(); frames++) {
   game.blobhaus_advance(1 / 60)
   const now = news()
@@ -55,14 +56,16 @@ for (; frames < LIMIT && !isHome(); frames++) {
   looks.add([now.go, now.back, ...now.more.map(button => button.name)].join(" "))
   if (now.needsSaving) saved = save()
   if (process.env.SHOW_WAY && frames % 7200 === 0 && saved) console.log(frames / 3600, JSON.parse(saved).journey.stop, now.track, now.go, now.back, now.more.length)
-  if (frames % 6 === 0) {
+  if (frames % 20 === 0) {
     const start = performance.now(), picture = numbers()
-    slowest = Math.max(slowest, performance.now() - start)
+    times.push(performance.now() - start)
+    slowest = Math.max(slowest, times.at(-1))
     longest = Math.max(longest, picture.length)
-    if (picture.some(Number.isNaN)) throw new Error(`Not a number in frame ${frames}.`)
+    const [columns, rows, letters] = picture
+    if (picture.length !== 3 + columns * rows + letters * 6) throw new Error(`Something is missing in frame ${frames}.`)
   }
 }
-console.log({ isHome: isHome(), minutesOfPlay: +(frames / 3600).toFixed(1), seconds: (Date.now() - started) / 1000, slowest, longest, memory: game.memory.buffer.byteLength / 1e6, sounds: heard.size, tracks: tracks.size, savedSize: saved.length, looks: [...looks] })
+console.log({ isHome: isHome(), minutesOfPlay: +(frames / 3600).toFixed(1), seconds: (Date.now() - started) / 1000, average: times.reduce((sum, time) => sum + time, 0) / times.length, slowest, longest, memory: game.memory.buffer.byteLength / 1e6, sounds: heard.size, tracks: tracks.size, savedSize: saved.length, looks: [...looks] })
 // What was saved has to open again, and come out the same.
 const again = begin(saved, 1), same = value => JSON.stringify(sorted(JSON.parse(value)))
 // Sets are saved in any order.

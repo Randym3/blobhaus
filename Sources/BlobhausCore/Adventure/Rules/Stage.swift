@@ -53,11 +53,25 @@ extension Stage {
     /// Enough of them for a gunfight: small ones come in twos.
     var waves: [[Enemy.ID]] {
         guard case .fights(let groups) = kind else { return [] }
-        return groups.map { group in
+        let crowds = groups.map { group in
             let small = group.filter { !Enemy.named($0).isBoss && !Enemy.named($0).isHacker }
             return Array((group + small).prefix(7))
         }
+        // Everybody from before comes back together, just before the end.
+        let reunion = Array(groups.dropLast().joined()) + crowds[0]
+        return crowds.dropLast() + [Array(reunion.prefix(7))] + crowds.suffix(1)
     }
+
+    // Everything here keeps up with a hero who has the level this stop is meant for.
+    // To see what a change does, run `blobhaus-frames balance 0.35 1 mage`.
+
+    /// What the health of enemies is multiplied by.
+    var toughness: Double { 2 + 0.15 * Double(level - 1) }
+    /// What their hits are multiplied by.
+    var bite: Double { 2 + 0.125 * Double(level - 1) }
+    /// Bosses are strong to begin with.
+    var bossToughness: Double { toughness * 0.45 }
+    var bossBite: Double { bite * 0.5 }
 
     /// Everything there is to learn here. One time through is about enough for the next stop.
     private var lesson: Int {

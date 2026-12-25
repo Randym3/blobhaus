@@ -97,11 +97,12 @@ class Game {
   release(key) { this.exports?.blobhaus_release(key) }
   releaseAll() { this.exports?.blobhaus_release_all() }
   point(column, row) { this.exports?.blobhaus_point(column, row) }
+  stopPointing() { this.exports?.blobhaus_stop_pointing() }
   advance(seconds) { this.exports.blobhaus_advance(seconds) }
 
   picture() {
     const start = this.exports.blobhaus_picture()
-    return new Float32Array(this.exports.memory.buffer, start, this.exports.blobhaus_picture_length())
+    return new Uint32Array(this.exports.memory.buffer, start, this.exports.blobhaus_picture_length())
   }
 
   news() { return JSON.parse(this.text(this.exports.blobhaus_news())) }
@@ -116,8 +117,6 @@ class Game {
 class Stage {
   constructor(painter) {
     this.painter = painter
-    /** Goes down on devices that can't keep up. */
-    this.sharpness = 1
     this.insets = document.createElement("div")
     this.insets.style.cssText = "position:fixed;visibility:hidden;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)"
     document.body.append(this.insets)
@@ -144,7 +143,7 @@ class Stage {
     const strip = isTouch ? 92 * size + 10 : 0
     const free = { width: width - inset.left - inset.right - strip, height: height - inset.top - inset.bottom }
     const column = Math.max(0.5, Math.min(free.width / COLUMNS, free.height / HEIGHT))
-    const pixels = Math.min(3, devicePixelRatio || 1) * this.sharpness
+    const pixels = Math.min(3, devicePixelRatio || 1)
     this.column = column
     this.left = inset.left + (free.width - column * COLUMNS) / 2
     this.top = inset.top + (free.height - column * HEIGHT) / 2
@@ -162,12 +161,6 @@ class Stage {
     const x = this.isTurned ? clientY : clientX, y = this.isTurned ? this.across - clientX : clientY
     return { x, y, column: (x - this.left) / this.column, row: (y - this.top) / this.column / 2 }
   }
-
-  dull() {
-    if (this.sharpness < 0.5) return
-    this.sharpness *= 0.75
-    this.arrange()
-  }
 }
 
 // Putting it together
@@ -175,8 +168,8 @@ class Stage {
 const painter = new Painter(element("picture"))
 const stage = new Stage(painter)
 let game, sound, controls, saves
-let isPlaying = false, hasBegun = false, lastFrame = 0
-const pace = { frames: 0, time: 0, painting: 0 }
+let isPlaying = false, hasBegun = false, isOdd = false, lastFrame = 0
+const pace = { frames: 0, time: 0, painting: 0, skips: false }
 
 function tell(status, hint = "") {
   element("status").textContent = status
@@ -221,6 +214,9 @@ function showFrame(now) {
     sound.play(news)
     if (news.needsSaving) save()
     const start = performance.now()
+    // The game moves 60 times a second. A device that can't draw that fast draws every other picture.
+    isOdd = !isOdd
+    if (pace.skips && isOdd) return
     painter.show(game.picture())
     watchPace(seconds * 1000, performance.now() - start)
   } catch (problem) {
@@ -229,15 +225,13 @@ function showFrame(now) {
   }
 }
 
-/** Fewer pixels when the device can't keep up. The game itself always keeps its speed. */
+/** Fewer pictures when the device can't keep up or would get warm. The game itself always keeps its speed. */
 function watchPace(time, painting) {
   pace.frames += 1
   pace.time += time
   pace.painting += painting
   if (pace.frames < 90) return
-  const average = pace.time / pace.frames
-  // Phones that save power show 30 pictures a second on purpose, and that isn't a reason.
-  if (average > 45 || (average > 24 && pace.painting / pace.frames > 9)) stage.dull()
+  if (pace.painting / pace.frames > 8) pace.skips = true
   Object.assign(pace, { frames: 0, time: 0, painting: 0 })
 }
 
@@ -246,11 +240,7 @@ async function recover() {
   await restart(saves.game)
 }
 
-async function restart(saved) {
-  painter.stills.clear()
-  painter.images.clear()
-  return game.start(saved)
-}
+function restart(saved) { return game.start(saved) }
 
 document.addEventListener("visibilitychange", () => {
   if (!hasBegun) return

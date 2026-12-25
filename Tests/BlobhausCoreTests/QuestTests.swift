@@ -46,7 +46,7 @@ final class QuestTests: XCTestCase {
         var quest = Quest()
         quest.haul.gold = 101
         XCTAssertEqual(quest.finalHaul.gold, 101)
-        quest.hurtHero(1000)
+        quest.hurtHero(1000, from: quest.hero.position)
         XCTAssertTrue(quest.hasFainted)
         XCTAssertEqual(quest.finalHaul.gold, 50)
     }
@@ -68,7 +68,7 @@ final class QuestTests: XCTestCase {
     }
 
     func testAFlakyTestOnlyTakesDamageWhileItFails() {
-        let foe = Foe(id: 1, enemy: .named(.flakyTest), position: Position(x: 50, y: 30), strength: 1, now: 0)
+        let foe = Foe(id: 1, enemy: .named(.flakyTest), position: Position(x: 50, y: 30), now: 0)
         let moments = stride(from: 2.0, to: 6, by: 0.1).map(foe.canBeHurt(at:))
         XCTAssertTrue(moments.contains(true))
         XCTAssertTrue(moments.contains(false))
@@ -76,14 +76,10 @@ final class QuestTests: XCTestCase {
 
     func testEveryEnemyHasAPictureThatFits() {
         for enemy in Enemy.all {
-            let portrait = enemy.portrait()
-            XCTAssertGreaterThan(portrait.marks.count, 10, enemy.name)
-            for mark in portrait.marks {
-                guard case .shapes(let outlines, _) = mark else { continue }
-                for point in outlines.flatMap(\.points) {
-                    XCTAssertTrue((0...portrait.columns).contains(point.x) && (0...portrait.rows).contains(point.y), "\(enemy.name) sticks out at \(point)")
-                }
-            }
+            let portrait = enemy.portrait().sheet
+            let drawn = portrait.cells.indices.filter { portrait.cells[$0] >> 24 > 32 }
+            XCTAssertGreaterThan(drawn.count, 40, enemy.name)
+            XCTAssertTrue(drawn.allSatisfy { (1..<portrait.columns - 1).contains($0 % portrait.columns) }, "\(enemy.name) sticks out")
         }
     }
 
@@ -91,8 +87,7 @@ final class QuestTests: XCTestCase {
         var quest = Quest(gear: fullGear(level: 5), seed: 4)
         let player = AutoPilot()
         for _ in 0..<600 { quest.advance(by: frame, controls: player.controls(for: quest)) }
-        XCTAssertLessThan(quest.painted().front.letterCount, 1500)
-        XCTAssertLessThan(quest.painted().front.marks.count, 1500)
+        XCTAssertLessThan(quest.painted().letters.count, 1500)
         measure { _ = quest.painted() }
     }
 
@@ -131,29 +126,24 @@ final class QuestTests: XCTestCase {
     func testThePointerAimsWhereItIsOnScreen() {
         var quest = field()
         var controls = Controls()
-        controls.point(atColumn: 75, row: 1)
-        quest.advance(by: 0.05, controls: controls)
-        let offset = quest.camera.offset(at: 0)
-        XCTAssertEqual(quest.crosshair.x * Camera.zoom + offset.x, 75, accuracy: 0.5)
+        // The body of somebody who stands far behind the hero.
+        let target = Position(x: quest.hero.position.x + 3, y: 16)
+        let spot = quest.camera.eye(at: 0).onScreen(target.raised(4.5))!.place
+        controls.point(atColumn: spot.x, row: spot.y)
+        quest.advance(by: 0.02, controls: controls)
+        XCTAssertEqual(quest.crosshair.x, target.x, accuracy: 1)
+        XCTAssertEqual(quest.crosshair.y, target.y, accuracy: 1)
         XCTAssertLessThan(quest.hero.aim.y, -0.5)
-    }
-
-    func testCalmColorsKeepTheirBrightness() {
-        let red = Ink(0xFF3B3B)
-        XCTAssertEqual(red.calmed(to: 1), red)
-        let gray = red.calmed(to: 0)
-        XCTAssertEqual(gray.red, gray.green)
-        XCTAssertEqual(gray.red, gray.blue)
-        XCTAssertGreaterThan(Calm.alarms, Calm.things)
-        XCTAssertGreaterThan(Calm.outlines, Calm.bodies)
-        XCTAssertGreaterThan(Calm.things, Calm.places)
+        controls.stopPointing()
+        quest.advance(by: 0.5, controls: controls)
+        XCTAssertGreaterThan(quest.crosshair.x, target.x + 10, "Aims at the enemy by itself")
     }
 
     func testTheScreenNeverExplainsTheJoke() {
         let secrets = Enemy.all.map(\.name) + Place.allCases.map(\.name) + ["hacker"]
         _ = play(gear: fullGear(level: 5), on: .easy, seed: 2, minutes: 2) { quest in
             guard quest.clock - quest.stageBeganAt < 0.1 else { return }
-            let painted = quest.painted(), words = (painted.backdrop.words + painted.front.words).lowercased()
+            let words = quest.painted().words.lowercased()
             for secret in secrets { XCTAssertFalse(words.contains(secret.lowercased().filter { $0 != " " }), secret) }
         }
     }
@@ -217,7 +207,7 @@ final class QuestTests: XCTestCase {
             while quest.foes[0].rush?.isLocked(at: quest.clock) != true { quest.advance(by: 1.0 / 60, controls: Controls()) }
             let walk = stepsAside ? hold(.up) : Controls()
             while quest.foes[0].rush != nil { quest.advance(by: 1.0 / 60, controls: walk) }
-            XCTAssertEqual(quest.hero.health == 100, stepsAside, "Walking is enough, even without a dash")
+            XCTAssertEqual(quest.hero.health == quest.hero.gear.health, stepsAside, "Walking is enough, even without a dash")
         }
     }
 
@@ -269,7 +259,7 @@ final class QuestTests: XCTestCase {
         func gunshot(isLeaningOut: Bool) -> Quest.GunshotEnd {
             var quest = field(covers: [boulder])
             quest.hero.position = Position(x: 46, y: 28)
-            if isLeaningOut { quest.hero.start(.shoot, now: quest.clock) }
+            if isLeaningOut { quest.hero.start(.shoot, toward: boulder.position, now: quest.clock) }
             return quest.gunshot(from: Position(x: 72, y: 28), Heading(-1, 0), at: .hero, ignoring: nil)
         }
         guard case .cover = gunshot(isLeaningOut: false) else { return XCTFail("The boulder should stop it") }
@@ -301,7 +291,7 @@ final class QuestTests: XCTestCase {
             }
         }
         XCTAssertEqual(seen, ["runs", "hides", "aims", "shoots"])
-        XCTAssertLessThan(quest.hero.health, 100, "Standing in the open is a bad idea")
+        XCTAssertLessThan(quest.hero.health, quest.hero.gear.health, "Standing in the open is a bad idea")
     }
 
     func testFoesFindTheirWayAroundEveryCover() {
@@ -313,8 +303,8 @@ final class QuestTests: XCTestCase {
                     let side = Heading(angle: angle)
                     quest.hero.position = quest.pushedOutOfCover(cover.position.moved(side, by: 20), radius: Hero.radius)
                     quest.summon(.zombieProcess, at: cover.position.moved(side.reversed, by: 20))
-                    for _ in 0..<(12 * 30) where quest.hero.health == 100 { quest.advance(by: frame, controls: Controls()) }
-                    XCTAssertLessThan(quest.hero.health, 100, "\(place) \(cover.id) \(angle)")
+                    for _ in 0..<(12 * 30) where quest.hero.health == quest.hero.gear.health { quest.advance(by: frame, controls: Controls()) }
+                    XCTAssertLessThan(quest.hero.health, quest.hero.gear.health, "\(place) \(cover.id) \(angle)")
                 }
             }
         }

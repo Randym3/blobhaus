@@ -34,16 +34,16 @@ struct Foe: Identifiable, Sendable {
     /// Only hackers have one.
     var gunfight: Gunfight?
 
-    init(id: Int, enemy: Enemy, position: Position, strength: Double, difficulty: Difficulty = .hard, now: Double) {
+    init(id: Int, enemy: Enemy, position: Position, toughness: Double = 1, bite: Double = 1, difficulty: Difficulty = .hard, now: Double) {
         self.id = id
         self.enemy = enemy
         self.position = position
         arrivedAt = now
         self.difficulty = difficulty
-        maxHealth = enemy.health * strength * difficulty.health
-        shield = Shield(difficulty.hasShields ? enemy.shield * strength : 0)
+        maxHealth = enemy.health * toughness * difficulty.health
+        shield = Shield(difficulty.hasShields ? enemy.shield * toughness : 0)
         health = maxHealth
-        damage = enemy.damage * strength * difficulty.damage
+        damage = enemy.damage * bite * difficulty.damage
         isAwake = enemy.movement != .lurks
         gunfight = enemy.movement == .takesCover ? Gunfight(phase: .running(since: now)) : nil
         nextRushAt = now + Self.arrivalTime + 2.5

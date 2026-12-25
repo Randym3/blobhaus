@@ -2,6 +2,9 @@
 struct Mission: Sendable {
     let place: Place
     let waves: [[Enemy.ID]]
+    /// What the health and the hits of enemies are multiplied by. Later stops are harder, about as fast as the hero grows.
+    var toughness = 1.0, bite = 1.0
+    var bossToughness = 1.0, bossBite = 1.0
     var treasure: Item?
     var isTreasureTaken = false
     var vault: Position?

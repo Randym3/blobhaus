@@ -1,6 +1,9 @@
 /// Plays the game by itself, with the same keys a person has. Used for the gameplay video and to test that every place can be won.
 public struct AutoPilot: Sendable {
-    public init() {}
+    /// How long it takes to notice danger, in seconds. People need about a fifth of a second.
+    private let reaction: Double
+
+    public init(reaction: Double = 0) { self.reaction = reaction }
 
     public func controls(for quest: Quest) -> Controls {
         var controls = Controls()
@@ -124,7 +127,7 @@ public struct AutoPilot: Sendable {
 
     private func mustDodge(_ quest: Quest) -> Bool {
         quest.shots.contains { shot in
-            !shot.isFromHero && shot.position.distance(to: quest.hero.position) < 15
+            !shot.isFromHero && shot.position.distance(to: quest.hero.position) < 15 - reaction * shot.speed
                 && shot.heading.agreement(with: shot.position.heading(to: quest.hero.position)) > 0.7
         }
     }
@@ -138,9 +141,9 @@ public struct AutoPilot: Sendable {
         let hero = quest.hero
         return quest.foes.first { foe in
             let ahead = foe.position.heading(to: hero.position)
-            if let rush = foe.rush, rush.isLocked(at: quest.clock) { return rush.heading.agreement(with: ahead) > 0.5 }
+            if let rush = foe.rush, rush.isLocked(at: quest.clock - reaction) { return rush.heading.agreement(with: ahead) > 0.5 }
             guard let gunfight = foe.gunfight, case .aiming(let start) = gunfight.phase, quest.canSeeHero(from: foe) else { return false }
-            return quest.clock - start > quest.difficulty.aimTime - 0.1 && gunfight.aim.agreement(with: ahead) > 0.95
+            return quest.clock - start > quest.difficulty.aimTime - min(0.1, quest.difficulty.lockTime - reaction) && gunfight.aim.agreement(with: ahead) > 0.95
         }
     }
 

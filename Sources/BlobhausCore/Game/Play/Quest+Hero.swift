@@ -102,13 +102,10 @@ extension Quest {
         }
     }
 
-    /// Keyboards only point eight ways, so a swing leans toward an enemy that is roughly ahead.
+    /// A swing turns toward whoever is closest, so backing off while you strike still hits.
     mutating func faceNearestFoe(within distance: Double) {
-        let ahead = foes.filter { foe in
-            foe.position.distance(to: hero.position) < distance + foe.radius(at: clock)
-                && hero.facing.agreement(with: hero.position.heading(to: foe.position)) > 0.55
-        }
-        if let nearest = ahead.min(by: { $0.position.distance(to: hero.position) < $1.position.distance(to: hero.position) }) {
+        let close = foes.filter { $0.position.distance(to: hero.position) < distance + $0.radius(at: clock) }
+        if let nearest = close.min(by: { $0.position.distance(to: hero.position) < $1.position.distance(to: hero.position) }) {
             hero.face(hero.position.heading(to: nearest.position))
         }
     }

@@ -21,12 +21,12 @@ find "$slim" -name '*.bak' -delete
 exports=()
 for name in $(sed -n 's/^@_cdecl("\(.*\)")$/\1/p' Sources/BlobhausWeb/Exports.swift); do exports+=(-Xlinker "--export=$name"); done
 swift build -c release --package-path "$slim" --scratch-path "$build" --swift-sdk "$sdk" --product BlobhausWeb \
-    -Xswiftc -Xclang-linker -Xswiftc -mexec-model=reactor -Xlinker --strip-all \
+    -Xcc -msimd128 -Xswiftc -Xclang-linker -Xswiftc -mexec-model=reactor -Xlinker --strip-all \
     -Xlinker -z -Xlinker stack-size=8388608 -Xlinker --stack-first -Xlinker --global-base=8392704 "${exports[@]}"
 
 mkdir -p dist/web
 cp "$build/release/BlobhausWeb.wasm" dist/web/game.wasm
 if command -v wasm-opt > /dev/null; then
-    wasm-opt -Os --enable-bulk-memory --enable-sign-ext --enable-mutable-globals --enable-nontrapping-float-to-int dist/web/game.wasm -o dist/web/game.wasm
+    wasm-opt -O2 --enable-simd --enable-bulk-memory --enable-sign-ext --enable-mutable-globals --enable-nontrapping-float-to-int dist/web/game.wasm -o dist/web/game.wasm
 fi
 python3 Web/pack.py

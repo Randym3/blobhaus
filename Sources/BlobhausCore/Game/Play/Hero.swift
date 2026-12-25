@@ -177,10 +177,10 @@ struct Hero: Sendable {
         return fury * 2.2
     }
 
-    /// Reaching a level feels good, so everything is full again.
+    /// Reaching a level feels good, so a good part of everything comes back.
     mutating func grow(into gear: Gear) {
         self.gear = gear
-        health = gear.health
+        heal(gear.health * 0.35)
         focus = gear.focus
     }
 

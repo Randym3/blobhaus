@@ -24,6 +24,9 @@ public enum Difficulty: String, CaseIterable, Identifiable, Sendable {
     var damage: Double { isHard ? 1.25 : 1 }
     /// Only a little. Enemies that take forever to fall are dull, not hard.
     var health: Double { isHard ? 1.15 : 1 }
+    /// In the quick gunfights, where gold buys strong gear. The story has numbers of its own.
+    var quickToughness: Double { isHard ? 1.6 : 1 }
+    var quickBite: Double { isHard ? 2.2 : 1 }
     /// Shortens the pauses between attacks.
     var pause: Double { isHard ? 0.7 : 1 }
     var shotSpeed: Double { isHard ? 1.25 : 1 }

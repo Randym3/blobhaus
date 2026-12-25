@@ -53,6 +53,7 @@ public struct Adventure: Sendable {
     /// Menus and scenes always move in steps of this size, like the fights.
     private static let step = 1.0 / 60
     private static let longestFrame = 0.1
+    private static let potionsAfterFainting = 3
 
     public let difficulty: Difficulty
     public internal(set) var journey: Journey
@@ -243,7 +244,7 @@ public struct Adventure: Sendable {
 
     private func mission(at stage: Stage) -> Mission {
         Mission(
-            place: stage.place, waves: stage.waves, treasure: stage.treasure, isTreasureTaken: journey.openedChests.contains(stage.id),
+            place: stage.place, waves: stage.waves, toughness: stage.toughness, bite: stage.bite, bossToughness: stage.bossToughness, bossBite: stage.bossBite, treasure: stage.treasure, isTreasureTaken: journey.openedChests.contains(stage.id),
             vault: stage.vault?.position, isVaultOpen: journey.hasOpenedVault(in: stage), spareHearts: journey.count(of: .spareHeart)
         )
     }
@@ -483,6 +484,8 @@ public struct Adventure: Sendable {
         // Fainting costs half of what this stop brought. What was learned stays.
         gold -= max(0, goldInThisStage) / 2
         goldInThisStage = 0
+        // Nobody gets stuck because they ran out.
+        while journey.count(of: .potion) < Self.potionsAfterFainting { journey.add(.potion) }
         needsSaving = true
         go(to: .map)
     }

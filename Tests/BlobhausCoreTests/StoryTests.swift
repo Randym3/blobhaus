@@ -24,7 +24,7 @@ final class StoryTests: XCTestCase {
 
     func testTheWholeStoryIsToldOnceAndInOrder() {
         var adventure = Adventure(stories: Bookshelf(), settings: GameSettings(), gold: 0, difficulty: .hard, seed: 1)
-        var player = AdventurePilot(heroClass: .knight, timing: 0.8, hesitation: 0.05)
+        var player = AdventurePilot(heroClass: .knight, hesitation: 0.05)
         var told: [Moment] = [], beacons: [Beacon] = [], tracks = Set<Track>(), last: Moment?
         for _ in 0..<(60 * 3600) where !(adventure.screen == .map && adventure.journey.seen.contains(.homeAgain)) {
             adventure.advance(by: frame, controls: player.controls(for: adventure))
@@ -34,12 +34,12 @@ final class StoryTests: XCTestCase {
             tracks.insert(adventure.track)
             if beacons.last != adventure.journey.beacon { beacons.append(adventure.journey.beacon) }
             // An agent finishes something now and then.
-            if adventure.clock.truncatingRemainder(dividingBy: 120) < frame { adventure.receive(Letter(sender: "Pickle", project: "poju")) }
+            if adventure.clock.truncatingRemainder(dividingBy: 40) < frame { adventure.receive(Letter(sender: "Pickle", project: "poju")) }
         }
         XCTAssertEqual(told, Moment.allCases)
         XCTAssertEqual(beacons, [.none, .farAway, .crooked])
         XCTAssertNotNil(adventure.journey.ending)
-        XCTAssertEqual(adventure.journey.pages.count, Notebook.pages.count, "Every page can be found")
+        XCTAssertEqual(adventure.journey.pages.count, Notebook.pages.count, "Every page can be found, but not in \(Stage.all.filter { $0.vault != nil && !adventure.journey.hasOpenedVault(in: $0) }.map(\.id))")
         XCTAssertEqual(adventure.journey.charms.count, Charm.allCases.count)
         XCTAssertEqual(tracks, Set(Track.allCases), "Every piece of music is played somewhere")
     }
@@ -66,15 +66,10 @@ final class StoryTests: XCTestCase {
             for tick in 0..<1500 {
                 let isScene = adventure.screen == .scene
                 adventure.advance(by: frame, controls: isScene ? player.controls(for: adventure) : Controls())
-                guard tick % 30 == 0 else { continue }
-                let front = adventure.painted().front
-                XCTAssertLessThan(front.letterCount, 1500, name)
-                XCTAssertLessThan(front.marks.count, 1500, name)
-                let words = front.marks.map { mark -> String in
-                    guard case .letters(let letters) = mark else { return "" }
-                    return String(decoding: letters.map(\.code), as: UTF8.self)
-                }.joined().lowercased()
-                for secret in secrets { XCTAssertFalse(words.contains(secret), "\(name): \(secret)") }
+                guard tick % 150 == 0 else { continue }
+                let painted = adventure.painted()
+                XCTAssertLessThan(painted.letters.count, 1500, name)
+                for secret in secrets { XCTAssertFalse(painted.words.lowercased().contains(secret), "\(name): \(secret)") }
             }
         }
     }

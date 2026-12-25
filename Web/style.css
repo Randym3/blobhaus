@@ -21,6 +21,18 @@ canvas { position: absolute; display: block; }
 #more { position: absolute; display: flex; flex-wrap: wrap; gap: 6px; width: calc(88px * var(--size)); right: calc(var(--right) + 6px); top: calc(var(--top) + 8px); }
 #more .arrow { flex-basis: 36% !important; }
 #more button { flex: 1 1 100%; height: calc(45px * var(--size)); padding: 0; font-size: calc(13px * var(--size)); }
+/* Two rings around the trigger. Its middle is 50 from the right and 50 from the bottom. */
+#powers { position: absolute; right: calc(var(--right) + 8px + 42px * var(--size)); bottom: calc(var(--bottom) + 8px + 42px * var(--size)); width: 0; height: 0; }
+#powers button {
+  --angle: 180deg; --reach: 86; position: absolute; width: calc(62px * var(--size)); height: calc(62px * var(--size)); margin: calc(-31px * var(--size)); padding: 0;
+  border-radius: 50%; background: rgb(27 30 43 / .5); font-size: calc(10.5px * var(--size));
+  left: calc(cos(var(--angle)) * var(--reach) * 1px * var(--size)); top: calc(sin(var(--angle)) * var(--reach) * -1px * var(--size));
+}
+#powers button[data-key="13"] { --angle: 176deg; }
+#powers button[data-key="14"] { --angle: 131deg; }
+#powers button[data-key="15"] { --angle: 86deg; }
+#powers button[data-key="16"] { --angle: 118deg; --reach: 154; }
+#powers button[data-key="12"] { --angle: 156deg; --reach: 154; }
 #stick { position: absolute; width: 124px; height: 124px; border-radius: 50%; border: 2px solid var(--edge); background: rgb(27 30 43 / .4); pointer-events: none; }
 #stick i { position: absolute; left: 50%; top: 50%; width: 54px; height: 54px; margin: -27px; border-radius: 50%; background: rgb(242 239 230 / .55); }
 [hidden] { display: none !important; }

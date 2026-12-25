@@ -61,6 +61,8 @@ public struct Quest: Sendable {
     var lockedChest: LockedChest?
     var foundAt = -10.0
     private var hasReachedFlag = false
+    /// Whoever wins right next to the flag still gets to look for chests first.
+    private var hasLeftFlag = false
     var events: [Event] = []
     /// What to play, since somebody last asked.
     var cues: [Cue] = []
@@ -121,7 +123,8 @@ public struct Quest: Sendable {
     var isCalm: Bool { foes.isEmpty }
     var isBossFight: Bool { foes.contains(where: \.enemy.isBoss) }
 
-    var strength: Double { 1 + 0.5 * Double(round - 1) }
+    private func toughness(of enemy: Enemy) -> Double { (enemy.isBoss ? mission?.bossToughness : mission?.toughness) ?? difficulty.quickToughness + 0.5 * Double(round - 1) }
+    private func bite(of enemy: Enemy) -> Double { (enemy.isBoss ? mission?.bossBite : mission?.bite) ?? difficulty.quickBite + 0.5 * Double(round - 1) }
 
     public mutating func advance(by seconds: Double, controls: Controls) {
         unplayedTime += min(seconds, Self.longestFrame)
@@ -168,7 +171,9 @@ public struct Quest: Sendable {
         } else if stage == .fighting, foes.isEmpty {
             finishWave()
         } else if stage == .cleared, mission != nil {
-            guard !hasReachedFlag, hero.position.distance(to: Self.flag) < 9 else { return }
+            let distance = hero.position.distance(to: Self.flag)
+            if distance > 13 { hasLeftFlag = true }
+            guard !hasReachedFlag, hasLeftFlag, distance < 9 else { return }
             hasReachedFlag = true
             events.append(.reachedFlag)
         } else if stage == .cleared, hero.position.x >= Double(Self.arena.columns.upperBound) {
@@ -235,7 +240,8 @@ public struct Quest: Sendable {
     mutating func summon(_ id: Enemy.ID, at position: Position) {
         guard foes.count < Limit.foes else { return }
         foesSoFar += 1
-        foes.append(Foe(id: foesSoFar, enemy: .named(id), position: pushedOutOfCover(position, radius: 6), strength: strength, difficulty: difficulty, now: clock))
+        let enemy = Enemy.named(id), spot = pushedOutOfCover(position, radius: 6)
+        foes.append(Foe(id: foesSoFar, enemy: enemy, position: spot, toughness: toughness(of: enemy), bite: bite(of: enemy), difficulty: difficulty, now: clock))
     }
 
     mutating func fire(_ shot: Shot) {

@@ -151,7 +151,7 @@ enum CodeSprinkles {
         let hinge = RoomArt.deskSpot(desk) + FurnitureModels.laptop, first = Int(clock * 2.5) + desk.column
         world.add(FurnitureModels.laptop(color: color), at: hinge + Vector(0, 0.05, 0.05), facing: Heading(-0.12, 1))
         for row in 0..<3 {
-            let line = source[(first + row) % source.count].padding(toLength: 9, withPad: " ", startingAt: 0)
+            let line = String((source[(first + row) % source.count] + "         ").prefix(9))
             world.write(line, at: hinge + Vector(-0.2, Float(6.6 - Double(row) * 2.3), 0.6), color, brightness: 1.15)
         }
         world.lamp(at: hinge + Vector(0, 5, 6), color, reach: 7, 0.8)

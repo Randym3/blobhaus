@@ -138,7 +138,6 @@ final class WorldTests: XCTestCase {
             demo.advance(by: 0.2).forEach { world.hear($0) }
             world.advance(by: 0.2)
             mostBlobs = max(mostBlobs, world.blobs.count)
-            XCTAssertLessThan(world.painted().front.marks.count, 1200)
         }
         XCTAssertEqual(mostBlobs, 4)
         XCTAssertTrue(demo.isOver)
@@ -169,44 +168,22 @@ final class WorldTests: XCTestCase {
         tell(mochi, .startedTool(ToolUse(kind: .coding, subject: "a.swift")))
         wait(15)
         var options = RoomOptions()
-        let everything = world.painted(options).front.words
-        XCTAssertTrue(everything.contains("Mochi"))
+        let everything = world.painted(options)
+        XCTAssertTrue(everything.words.contains("Mochi"))
         options.showsCode = false
-        XCTAssertNotEqual(world.painted(options).front.words, everything)
+        XCTAssertNotEqual(world.painted(options).sheet.cells, everything.sheet.cells)
         options.showsNames = false
-        XCTAssertFalse(world.painted(options).front.words.contains("Mochi"))
+        XCTAssertFalse(world.painted(options).words.contains("Mochi"))
         options.highlighted = mochi
-        XCTAssertTrue(world.painted(options).front.words.contains("Mochi"))
+        XCTAssertTrue(world.painted(options).words.contains("Mochi"))
     }
 
-    func testOnlyWhatMovesIsDrawnAgain() throws {
-        tell(mochi, .startedTool(npmTest))
-        wait(15)
-        let before = world.painted()
-        wait(0.1)
-        let after = world.painted()
-        let changes = try XCTUnwrap(after.changes(since: before))
-        let share = changes.reduce(0) { $0 + ($1.right - $1.left) * ($1.bottom - $1.top) } / (after.front.columns * after.front.rows)
-        XCTAssertGreaterThan(share, 0)
-        XCTAssertLessThan(share, 0.3)
-        // Every point of the blob and its desk is inside.
-        for mark in before.front.marks + after.front.marks {
-            guard case .shapes(let outlines, _) = mark else { continue }
-            for point in outlines.flatMap(\.points) where point.x >= 0 && point.y >= 0 {
-                XCTAssertTrue(changes.contains { ($0.left...$0.right).contains(point.x) && ($0.top...$0.bottom).contains(point.y) })
-            }
-        }
+    func testTheLightRoomHasTheSameWordsButIsBrighter() {
         var day = RoomOptions()
         day.lighting = .day
-        XCTAssertNil(world.painted(day).changes(since: before))
-    }
-
-    func testTheLightRoomHasTheSameDrawingsInOtherColors() {
-        var day = RoomOptions()
-        day.lighting = .day
-        XCTAssertEqual(world.painted(day).front.words, world.painted().front.words)
-        XCTAssertEqual(world.painted(day).front.marks.count, world.painted().front.marks.count)
-        XCTAssertNotEqual(world.painted(day).backdropName, world.painted().backdropName)
-        XCTAssertNotEqual(world.painted(day).backdrop.background, world.painted().backdrop.background)
+        let night = world.painted(), bright = world.painted(day)
+        func glow(_ frame: PictureFrame) -> Int { frame.sheet.cells.reduce(0) { $0 + Int($1 & 0xFF) + Int($1 >> 8 & 0xFF) + Int($1 >> 16 & 0xFF) } }
+        XCTAssertEqual(night.words, bright.words)
+        XCTAssertGreaterThan(glow(bright), glow(night))
     }
 }

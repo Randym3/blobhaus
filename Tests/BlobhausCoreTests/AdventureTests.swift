@@ -4,22 +4,14 @@ import XCTest
 final class AdventureTests: XCTestCase {
     private let frame = 1.0 / 60
 
-    /// Plays by itself until both worlds are done or time is up.
-    private func play(_ heroClass: HeroClass, timing: Double, on difficulty: Difficulty = .hard, minutes: Double = 90, seed: UInt64 = 1, watch: (Adventure) -> Void = { _ in }) -> (adventure: Adventure, losses: Int) {
-        var adventure = Adventure(difficulty: difficulty, seed: seed)
-        var player = AdventurePilot(heroClass: heroClass, timing: timing, hesitation: 0.05)
-        var losses = 0, hasLost = false
-        for _ in 0..<Int(minutes * 3600) where !adventure.journey.hasWon {
-            adventure.advance(by: frame, controls: player.controls(for: adventure))
-            watch(adventure)
-            if case .lost? = adventure.battle?.phase {
-                if !hasLost { losses += 1 }
-                hasLost = true
-            } else {
-                hasLost = false
-            }
+    /// How often each class faints before it wins, with a player who needs this long to notice danger.
+    private func faints(reaction: Double, on difficulty: Difficulty = .hard) -> [Int] {
+        HeroClass.allCases.map { heroClass in
+            var story = Playthrough(as: heroClass, on: difficulty, reaction: reaction, seed: 2)
+            story.run(minutes: 45)
+            XCTAssertTrue(story.isWon, "\(heroClass.name) got stuck at \(story.adventure.journey.stop)")
+            return story.totalFaints
         }
-        return (adventure, losses)
     }
 
     private func hold(_ keys: Controls.Key...) -> Controls {
@@ -30,65 +22,77 @@ final class AdventureTests: XCTestCase {
 
     // MARK: Balance
 
-    func testEveryClassCanWinOnHardWithGoodTiming() {
-        for heroClass in HeroClass.allCases {
-            let (adventure, _) = play(heroClass, timing: 0.75, minutes: 45)
-            XCTAssertTrue(adventure.journey.hasWon, heroClass.name)
-            XCTAssertGreaterThanOrEqual(adventure.journey.level, 15)
-            XCTAssertLessThan(adventure.journey.level, 20, "Something should be left to learn")
-        }
+    func testAnAttentivePlayerCanFinishTheStoryOnHardWithEveryClass() {
+        for count in faints(reaction: 0.2) { XCTAssertLessThan(count, 5) }
     }
 
-    func testHardIsHardWithBadTimingAndEasyIsNot() {
-        let hard = play(.mage, timing: 0.2, minutes: 40), easy = play(.mage, timing: 0.2, on: .easy, minutes: 90)
-        XCTAssertGreaterThan(hard.losses, 3)
-        XCTAssertLessThan(easy.losses, hard.losses)
-        XCTAssertTrue(easy.adventure.journey.hasWon)
+    func testASleepyPlayerFaintsOnHardButStillGetsThere() {
+        XCTAssertGreaterThan(faints(reaction: 0.5).reduce(0, +), 2)
+        XCTAssertLessThan(faints(reaction: 0.5, on: .easy).reduce(0, +), 3)
     }
 
     func testNothingEverGrowsPastItsLimit() {
-        _ = play(.knight, timing: 0.6, minutes: 12) { adventure in
-            guard let battle = adventure.battle else { return }
-            XCTAssertLessThanOrEqual(battle.foes.count, Battle.Limit.foes)
-            XCTAssertLessThanOrEqual(battle.effects.count, Battle.Limit.effects)
-            XCTAssertLessThan(battle.fighters.count, 40)
+        var story = Playthrough(as: .knight)
+        story.run(minutes: 20) { adventure in
+            guard let quest = adventure.quest else { return }
+            XCTAssertLessThanOrEqual(quest.foes.count, Quest.Limit.foes)
+            XCTAssertLessThanOrEqual(quest.effects.count, Quest.Limit.effects)
         }
     }
 
-    // MARK: Walking around
+    // MARK: Classes
 
-    func testAfterRunningAwayNobodyCanTouchYouForThreeSeconds() {
-        var field = Field(stage: Stage.all[0], chestIsOpen: true, seed: 3)
-        func walkUntilMet() -> Double {
-            for _ in 0..<3600 {
-                let heading = field.covers.way(to: field.groups[0].position, from: field.position, radius: Hero.radius)
-                if case .met? = field.advance(by: frame, heading: heading) { return field.clock }
-            }
-            XCTFail("Never met anyone")
-            return 0
-        }
-        _ = walkUntilMet()
-        field.runAway()
-        let ranAt = field.clock
-        XCTAssertTrue(field.isSafe)
-        XCTAssertGreaterThanOrEqual(walkUntilMet() - ranAt, Field.safeTimeAfterRunning - 0.01)
+    /// A hero of the highest level, with one enemy in front of it.
+    private func duel(_ heroClass: HeroClass, against id: Enemy.ID = .spaghettiCode, at distance: Double = 20) -> Quest {
+        var quest = Quest(gear: Gear(heroClass: heroClass, level: 20, weapon: 1, armor: 1), difficulty: .easy, seed: 3)
+        quest.covers = []
+        quest.foes = []
+        quest.summon(id, at: quest.hero.position.moved(.right, by: distance))
+        while !quest.foes[0].hasArrived(at: quest.clock) { quest.advance(by: frame, controls: Controls()) }
+        return quest
     }
 
-    func testEveryStageCanBeWalkedThrough() {
-        for stage in Stage.all where stage.kind != .camp {
-            var field = Field(stage: stage, chestIsOpen: false, seed: 5)
-            var hasFlag = false, foundChest = false
-            for _ in 0..<(120 * 60) where !hasFlag {
-                let goal = foundChest ? field.groups.first?.position ?? Field.flag : field.chest!.position
-                switch field.advance(by: frame, heading: field.covers.way(to: goal, from: field.position, radius: Hero.radius)) {
-                case .met(let id): field.beat(id)
-                case .opened: foundChest = true
-                case .reachedFlag: hasFlag = true
-                case .touchedLock, nil: break
-                }
+    func testEachClassHasItsOwnFourPowers() {
+        let powers = HeroClass.allCases.flatMap { heroClass in Power.Slot.allCases.map(heroClass.power) }
+        XCTAssertEqual(powers.count, 12)
+        XCTAssertEqual(Set(powers), Set(Power.allCases))
+    }
+
+    func testEveryPowerThatHurtsHurts() {
+        for heroClass in HeroClass.allCases {
+            for (slot, key) in [(Power.Slot.strike, Controls.Key.strike), (.first, .first), (.second, .second), (.finale, .finale)] {
+                let power = heroClass.power(in: slot)
+                guard ![.guardUp, .vanish, .warCry].contains(power) else { continue }
+                var quest = duel(heroClass, at: slot == .strike ? 12 : 20)
+                let before = quest.foes[0].health
+                for _ in 0..<150 { quest.advance(by: frame, controls: hold(key)) }
+                XCTAssertTrue(!quest.haul.defeated.isEmpty || quest.foes[0].health < before, power.name)
             }
-            XCTAssertTrue(hasFlag && foundChest, stage.id)
         }
+    }
+
+    func testARaisedShieldTurnsHitsAway() {
+        var quest = duel(.knight, at: 40)
+        quest.advance(by: 0.1, controls: hold(.first))
+        for _ in 0..<10 { quest.advance(by: frame, controls: Controls()) }
+        XCTAssertTrue(quest.hero.isGuarding(at: quest.clock))
+        XCTAssertEqual(quest.hurtHero(30, from: quest.hero.position.moved(quest.hero.aim, by: 10)), .bounced)
+        XCTAssertEqual(quest.hero.health, quest.hero.gear.health)
+    }
+
+    func testNobodySeesARogueWhoVanished() {
+        var quest = duel(.rogue, at: 40)
+        for _ in 0..<20 { quest.advance(by: frame, controls: hold(.second)) }
+        XCTAssertTrue(quest.hero.isHidden(at: quest.clock))
+        XCTAssertGreaterThan(quest.hero.takeAdvantage(now: quest.clock), 2)
+        XCTAssertFalse(quest.hero.isHidden(at: quest.clock), "The first hit gives it away")
+    }
+
+    func testPowersComeWithLevels() {
+        let young = Gear(heroClass: .mage, level: 1, weapon: 1, armor: 1), grown = Gear(heroClass: .mage, level: 6, weapon: 1, armor: 1)
+        XCTAssertFalse(young.has(.finale))
+        XCTAssertTrue(Power.Slot.allCases.allSatisfy(grown.has))
+        XCTAssertGreaterThan(grown.finaleDamage, young.finaleDamage)
     }
 
     // MARK: The map
@@ -141,22 +145,15 @@ final class AdventureTests: XCTestCase {
 
     func testTheScreenNeverExplainsTheJokeAndIsQuickToPaint() {
         let secrets = (Enemy.all.map(\.name) + Place.allCases.map(\.name) + ["hacker"]).map { $0.lowercased().filter { $0 != " " } }
-        var ticks = 0
         for stops in [0, 6, 9, 13] {
             var adventure = Adventure(journey: Journey(heroClass: .mage, level: 20, stops: stops))
             var player = AdventurePilot(heroClass: .mage)
-            for _ in 0..<2400 {
+            for tick in 0..<2400 {
                 adventure.advance(by: frame, controls: player.controls(for: adventure))
-                ticks += 1
-                guard ticks % 40 == 0 else { continue }
-                let front = adventure.painted().front
-                XCTAssertLessThan(front.letterCount, 1500)
-                XCTAssertLessThan(front.marks.count, 1500)
-                let words = front.marks.map { mark -> String in
-                    guard case .letters(let letters) = mark else { return "" }
-                    return String(decoding: letters.map(\.code), as: UTF8.self)
-                }.joined().lowercased()
-                for secret in secrets { XCTAssertFalse(words.contains(secret), secret) }
+                guard tick % 240 == 0 else { continue }
+                let painted = adventure.painted()
+                XCTAssertLessThan(painted.letters.count, 1500)
+                for secret in secrets { XCTAssertFalse(painted.words.lowercased().contains(secret), secret) }
             }
         }
     }

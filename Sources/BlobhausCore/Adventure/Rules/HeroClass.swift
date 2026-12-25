@@ -29,9 +29,9 @@ public enum HeroClass: String, CaseIterable, Codable, Identifiable, Sendable {
 
     var build: Build {
         switch self {
-        case .knight: return Build(health: 130, focus: 90, speed: 0.95, aim: 1, strike: 1.25)
-        case .mage: return Build(health: 85, focus: 130, speed: 1, aim: 0.9, strike: 0.75)
-        case .rogue: return Build(health: 95, focus: 100, speed: 1.14, aim: 1.12, strike: 0.7)
+        case .knight: return Build(health: 125, focus: 90, speed: 0.95, aim: 1, strike: 1.25)
+        case .mage: return Build(health: 118, focus: 130, speed: 1, aim: 0.9, strike: 0.75)
+        case .rogue: return Build(health: 92, focus: 100, speed: 1.14, aim: 1.12, strike: 0.7)
         }
     }
 

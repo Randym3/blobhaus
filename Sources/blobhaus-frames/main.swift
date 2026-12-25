@@ -7,6 +7,7 @@ import Foundation
 //        blobhaus-frames adventure <seconds> <frames per second> [knight|mage|rogue] [level] [stops] [bag], for the story from the map on
 //        blobhaus-frames story <seconds> <frames per second> [knight|mage|rogue], for the story from the title on
 //        blobhaus-frames scene <seconds> <frames per second> <theCrossing or another scene|title|stories|settings|notebook|letters|camp|2-1 or another stop, for its locked chest>
+//        blobhaus-frames balance <reaction in seconds> <seed> [knight|mage|rogue] [easy], plays the whole story without pictures and says how hard it was
 //        blobhaus-frames enemies, for the enemy list in ENEMIES.md
 //        blobhaus-frames portraits, for one picture of each enemy
 //        blobhaus-frames icon, for Tools/make_icon.py
@@ -47,6 +48,13 @@ default: break
 
 let numbers = words.compactMap(Double.init)
 guard numbers.count >= 2 else { stop("usage: blobhaus-frames [game|adventure|story|scene] <seconds> <frames per second>") }
+if words.first == "balance" {
+    var story = Playthrough(as: words.compactMap(HeroClass.init(rawValue:)).first ?? .knight, on: words.contains("easy") ? .easy : .hard, reaction: numbers[0], seed: UInt64(numbers[1]))
+    story.run(minutes: 60)
+    let stops = story.log.map { "\($0.stop) at \(Int($0.minutes)) min, level \($0.level), \(story.faints[$0.stop] ?? 0) faints" }
+    print(words.dropFirst().joined(separator: " "), story.isWon ? "won" : "stuck", "after \(Int(story.minutes)) min, level \(story.level), \(story.totalFaints) faints\n  " + stops.joined(separator: "\n  "))
+    exit(0)
+}
 let pictures = Int(numbers[0] * numbers[1]), step = 1.0 / 60, steps = max(1, Int((60 / numbers[1]).rounded()))
 let heroClass = words.compactMap(HeroClass.init(rawValue:)).first
 

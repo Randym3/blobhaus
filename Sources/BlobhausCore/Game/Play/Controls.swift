@@ -30,6 +30,9 @@ public struct Controls: Equatable, Sendable {
     }
     public mutating func point(atColumn column: Double, row: Double) { pointer = Position(x: column, y: row) }
 
+    /// The finger is gone, so the revolver aims by itself again.
+    public mutating func stopPointing() { pointer = nil }
+
     var heading: Heading {
         func push(_ forward: Key, _ back: Key) -> Double {
             (held.contains(forward) ? 1 : 0) - (held.contains(back) ? 1 : 0)

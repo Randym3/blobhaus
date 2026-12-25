@@ -106,7 +106,7 @@ extension Enemy {
             id: .mysteryPackage, name: "Mystery Package",
             story: "Eleven lines of code with four hundred dependencies.",
             advice: "Blows up when it reaches you. Kill it from a distance.",
-            place: .dependencySwamp, health: 18, damage: 20, speed: 14, gold: 5...9, radius: 5, movement: .chases,
+            place: .dependencySwamp, health: 18, damage: 13, speed: 14, gold: 5...9, radius: 5, movement: .chases,
             tricks: [.blowsUp]
         ),
         Enemy(
@@ -119,13 +119,13 @@ extension Enemy {
             id: .ransomer, name: "Ransomer",
             story: "Your files are fine. Your files are very expensive.",
             advice: "Takes gold if it touches you. Keep something solid between you.",
-            place: .dependencySwamp, health: 80, damage: 11, speed: 21, gold: 14...20, radius: 5, movement: .takesCover, tricks: [.takesGold(12)], shield: 50, shotsInARow: 2
+            place: .dependencySwamp, health: 80, damage: 8, speed: 21, gold: 14...20, radius: 5, movement: .takesCover, tricks: [.takesGold(12)], shield: 50, shotsInARow: 2
         ),
         Enemy(
             id: .dependencyHell, name: "Dependency Hell",
             story: "Three heads, and each needs a different version.",
             advice: "Unpacks Mystery Packages and spits venom. Keep moving.",
-            place: .dependencySwamp, isBoss: true, health: 560, damage: 18, speed: 7, gold: 130...160, radius: 14, movement: .chases,
+            place: .dependencySwamp, isBoss: true, health: 560, damage: 16, speed: 7, gold: 130...160, radius: 14, movement: .chases,
             tricks: [.summons(.mysteryPackage, every: 5), .shoots(.venom, every: 2.2)], shield: 110
         ),
 
@@ -160,7 +160,7 @@ extension Enemy {
             id: .zeroDay, name: "Zero Day",
             story: "You learn about it at the same time as everyone else.",
             advice: "Three fast shots. Dash across the gap, then finish it up close.",
-            place: .productionCave, health: 92, damage: 12, speed: 28, gold: 18...26, radius: 5, movement: .takesCover, shield: 60, shotsInARow: 3
+            place: .productionCave, health: 92, damage: 8, speed: 28, gold: 18...26, radius: 5, movement: .takesCover, shield: 60, shotsInARow: 3
         ),
         Enemy(
             id: .deadline, name: "The Deadline",

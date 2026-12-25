@@ -2,18 +2,22 @@
 "use strict"
 
 // The same order as in Sources/BlobhausWeb/WebGame.swift.
-const [UP, DOWN, LEFT, RIGHT, CONFIRM, CLICK, BACK, BAG, SWAP, NOTEBOOK] = Array(10).keys()
+const [UP, DOWN, LEFT, RIGHT, CONFIRM, CLICK, BACK, BAG, SWAP, NOTEBOOK, SHOOT, RELOAD, DASH, STRIKE, FIRST, SECOND, FINALE, POTION] = Array(18).keys()
+/** These sit around the trigger, where the right thumb reaches them. */
+const POWERS = [STRIKE, FIRST, SECOND, FINALE, DASH]
 
 // Where keys sit, not what is printed on them.
 const KEYBOARD = {
   KeyW: UP, ArrowUp: UP, KeyS: DOWN, ArrowDown: DOWN, KeyA: LEFT, ArrowLeft: LEFT, KeyD: RIGHT, ArrowRight: RIGHT,
-  Space: CONFIRM, Enter: CONFIRM, NumpadEnter: CONFIRM, KeyJ: CONFIRM, Escape: BACK, Backspace: BACK, KeyI: BAG, KeyC: SWAP, KeyN: NOTEBOOK,
+  // In menus, the sword and the trigger say yes as well.
+  Space: STRIKE, KeyJ: SHOOT, Enter: CONFIRM, NumpadEnter: CONFIRM, Escape: BACK, Backspace: BACK, KeyI: BAG, KeyC: SWAP, KeyN: NOTEBOOK,
+  KeyR: RELOAD, KeyF: FIRST, KeyE: SECOND, KeyQ: FINALE, Digit1: POTION, ShiftLeft: DASH, ShiftRight: DASH,
 }
 
 const element = id => document.getElementById(id)
 
 class Controls {
-  /** `game` has press, release, releaseAll, and point. `place` turns a spot on the screen into one on the stage and in the picture. */
+  /** `game` has press, release, releaseAll, point, and stopPointing. `place` turns a spot on the screen into one on the stage and in the picture. */
   constructor(game, place, isTouch) {
     Object.assign(this, { game, place, isTouch })
     /** What the game offers right now. See Choices in Buttons.swift. */
@@ -42,7 +46,8 @@ class Controls {
     canvas.addEventListener("pointercancel", event => this.touchUp(event, false))
     // iPhones would otherwise scroll, zoom, or select.
     for (const kind of ["touchstart", "touchmove", "gesturestart", "contextmenu", "dblclick"]) stage.addEventListener(kind, event => { if (!element("cover").contains(event.target)) event.preventDefault() }, { passive: false })
-    this.makeButton(element("go"), () => CONFIRM)
+    addEventListener("pointerup", event => { if (event.pointerType === "mouse") this.game.release(SHOOT) })
+    this.makeButton(element("go"), () => (this.choices.fights ? SHOOT : CONFIRM))
     this.makeButton(element("back"), () => BACK)
   }
 
@@ -65,6 +70,7 @@ class Controls {
       return this.showStick(spot)
     }
     this.game.point(spot.column, spot.row)
+    if (this.choices.fights) return this.game.press(SHOOT)
     // Outside of a list every tap counts right away. A block can't wait until the finger is up again.
     if (!this.choices.hasList) return this.click()
     this.finger = { id: event.pointerId, cursor: this.choices.cursor }
@@ -153,7 +159,9 @@ class Controls {
       this.steering?.held.forEach(key => this.game.release(key))
       this.steering = null
     }
-    const { walks, go, back, more } = choices, look = JSON.stringify([walks, go, back, more])
+    // A thumb steers, so the revolver aims by itself.
+    if (choices.fights && !before.fights) this.game.stopPointing()
+    const { walks, fights, back, more } = choices, go = fights ? "Shoot" : choices.go, look = JSON.stringify([walks, go, back, more])
     if (look === this.look) return
     this.look = look
     this.stick.hidden = !walks
@@ -162,7 +170,13 @@ class Controls {
       button.hidden = !name
       button.textContent = name ?? ""
     }
-    element("more").replaceChildren(...more.map(({ key, name }) => {
+    const isPower = ({ key }) => fights && POWERS.includes(key)
+    element("powers").replaceChildren(...this.makeButtons(more.filter(isPower)))
+    element("more").replaceChildren(...this.makeButtons(more.filter(button => !isPower(button))))
+  }
+
+  makeButtons(list) {
+    return list.map(({ key, name }) => {
       const button = document.createElement("button")
       button.type = "button"
       button.textContent = name
@@ -170,8 +184,9 @@ class Controls {
         button.className = "arrow"
         button.setAttribute("aria-label", name === "<" ? "Walk back" : "Walk on")
       }
+      button.dataset.key = key
       this.makeButton(button, () => key)
       return button
-    }))
+    })
   }
 }
